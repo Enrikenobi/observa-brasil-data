@@ -1,65 +1,160 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/page-header";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Coins, Landmark, Receipt, TrendingUp, Wallet } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
 import { ChartCard } from "@/components/chart-card";
 import { KpiCard } from "@/components/kpi-card";
-import { TrendingUp, Wallet, Receipt } from "lucide-react";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
-} from "recharts";
-import { composicaoReceitas, serieReceitaDespesa, formatBRL } from "@/lib/observa-data";
+import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  formatBRL,
+  getMunicipioReceitas,
+  getMunicipioSerieHistorica,
+  municipios,
+  type ReceitaMunicipal,
+  type ReceitaOrigem,
+} from "@/lib/observa-data";
 
 export const Route = createFileRoute("/receitas")({
   head: () => ({
     meta: [
       { title: "Receitas — Observa Brasil" },
-      { name: "description", content: "Análise das receitas municipais por categoria e série histórica." },
+      { name: "description", content: "Análise das receitas municipais por origem, FPM, transferências e série histórica." },
     ],
   }),
   component: ReceitasPage,
 });
 
-const COLORS = ["oklch(0.28 0.08 255)", "oklch(0.5 0.13 230)", "oklch(0.62 0.14 200)", "oklch(0.72 0.13 230)", "oklch(0.78 0.12 160)", "oklch(0.6 0.04 240)"];
+const colors = ["oklch(0.28 0.08 255)", "oklch(0.5 0.13 230)", "oklch(0.62 0.14 200)", "oklch(0.72 0.13 230)", "oklch(0.78 0.12 160)", "oklch(0.55 0.18 30)", "oklch(0.65 0.15 145)", "oklch(0.7 0.18 300)", "oklch(0.6 0.04 240)"];
+const transferOrigins: ReceitaOrigem[] = ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"];
+
+function aggregateReceitas(items: ReceitaMunicipal[]) {
+  const map = new Map<ReceitaOrigem, number>();
+  items.forEach((item) => map.set(item.origem, (map.get(item.origem) ?? 0) + item.valor));
+  return Array.from(map.entries())
+    .map(([origem, valor]) => ({ origem, valor }))
+    .sort((a, b) => b.valor - a.valor);
+}
+
+function getReceitasForScope(municipioId: string) {
+  if (municipioId === "todos") {
+    return municipios.flatMap((municipio) => getMunicipioReceitas(municipio.id));
+  }
+  return getMunicipioReceitas(municipioId);
+}
+
+function getHistoricoForScope(municipioId: string) {
+  if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
+
+  const byYear = new Map<number, { exercicio: number; receita: number; fpm: number; receitaPropria: number }>();
+  municipios.flatMap((municipio) => getMunicipioSerieHistorica(municipio.id)).forEach((row) => {
+    const current = byYear.get(row.exercicio) ?? { exercicio: row.exercicio, receita: 0, fpm: 0, receitaPropria: 0 };
+    current.receita += row.receita;
+    current.fpm += row.fpm;
+    current.receitaPropria += row.receitaPropria;
+    byYear.set(row.exercicio, current);
+  });
+
+  return Array.from(byYear.values()).sort((a, b) => a.exercicio - b.exercicio);
+}
 
 function ReceitasPage() {
+  const [municipioId, setMunicipioId] = useState("todos");
+  const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
+  const receitas = useMemo(() => aggregateReceitas(getReceitasForScope(municipioId)), [municipioId]);
+  const historico = useMemo(() => getHistoricoForScope(municipioId), [municipioId]);
+  const totalReceita = receitas.reduce((sum, receita) => sum + receita.valor, 0);
+  const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
+  const transferencias = receitas
+    .filter((receita) => transferOrigins.includes(receita.origem))
+    .reduce((sum, receita) => sum + receita.valor, 0);
+  const receitaPropria = Math.max(0, totalReceita - transferencias);
+  const maiorFonte = receitas[0];
+  const dependencia = totalReceita ? Math.round((transferencias / totalReceita) * 100) : 0;
+  const arrecadacaoPropria = totalReceita ? Math.round((receitaPropria / totalReceita) * 100) : 0;
+
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Receitas" description="Composição e evolução das receitas municipais." />
+      <PageHeader
+        title="Receitas"
+        description="Composição das receitas por origem, dependência de transferências e evolução histórica."
+        actions={
+          <Select value={municipioId} onValueChange={setMunicipioId}>
+            <SelectTrigger className="h-9 w-64"><SelectValue /></SelectTrigger>
+            <SelectContent className="max-h-72">
+              <SelectItem value="todos">Visão nacional agregada</SelectItem>
+              {municipios.map((municipio) => (
+                <SelectItem key={municipio.id} value={municipio.id}>{municipio.nome} / {municipio.uf}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <KpiCard label="Receita total" value={formatBRL(98_420)} delta={{ value: "+4,8%", positive: true }} icon={Wallet} />
-        <KpiCard label="Maior fonte" value="FPM" hint="32% do total" icon={TrendingUp} />
-        <KpiCard label="Arrecadação própria" value="38%" delta={{ value: "+1,2%", positive: true }} icon={Receipt} />
+      {selectedMunicipio && (
+        <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Município selecionado</div>
+            <div className="font-display text-lg font-semibold">{selectedMunicipio.nome}/{selectedMunicipio.uf}</div>
+          </div>
+          <Link to="/municipios/$id" params={{ id: selectedMunicipio.id }} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+            Abrir perfil
+          </Link>
+        </Card>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Receita total" value={formatBRL(totalReceita)} icon={Wallet} hint={municipioId === "todos" ? "agregado da amostra" : "exercício 2025"} />
+        <KpiCard label="Maior fonte" value={maiorFonte?.origem ?? "-"} hint={maiorFonte ? formatBRL(maiorFonte.valor) : undefined} icon={TrendingUp} />
+        <KpiCard label="FPM" value={formatBRL(fpm)} icon={Coins} hint={`${totalReceita ? Math.round((fpm / totalReceita) * 100) : 0}% da receita`} />
+        <KpiCard label="Arrecadação própria" value={`${arrecadacaoPropria}%`} icon={Receipt} hint={`${dependencia}% dependência`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Composição das receitas" description="Distribuição por origem (%)">
-          <div className="h-72 w-full">
+        <ChartCard title="Composição das receitas" description="Distribuição por origem no exercício de 2025">
+          <div className="h-80 w-full">
             <ResponsiveContainer>
-              <BarChart data={composicaoReceitas} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
+              <BarChart data={receitas} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis dataKey="categoria" stroke="oklch(0.52 0.02 250)" fontSize={11} interval={0} angle={-15} textAnchor="end" height={60} />
+                <XAxis dataKey="origem" stroke="oklch(0.52 0.02 250)" fontSize={11} interval={0} angle={-15} textAnchor="end" height={60} />
                 <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
                 <Bar dataKey="valor" radius={[4, 4, 0, 0]}>
-                  {composicaoReceitas.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                  {receitas.map((_, index) => <Cell key={index} fill={colors[index % colors.length]} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>
 
-        <ChartCard title="Receita mensal" description="Série de 12 meses (R$ milhões)">
-          <div className="h-72 w-full">
+        <ChartCard title="Evolução histórica" description="Receita total, FPM e receita própria por exercício">
+          <div className="h-80 w-full">
             <ResponsiveContainer>
-              <BarChart data={serieReceitaDespesa} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
+              <LineChart data={historico} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis dataKey="mes" stroke="oklch(0.52 0.02 250)" fontSize={11} />
+                <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
                 <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="receita" name="Receita" fill="oklch(0.5 0.13 230)" radius={[4, 4, 0, 0]} />
-              </BarChart>
+                <Line type="monotone" dataKey="receita" name="Receita total" stroke="oklch(0.5 0.13 230)" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="fpm" name="FPM" stroke="oklch(0.78 0.12 160)" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 2 }} />
+                <Line type="monotone" dataKey="receitaPropria" name="Receita própria" stroke="oklch(0.28 0.08 255)" strokeWidth={2} dot={{ r: 2 }} />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>
@@ -69,23 +164,48 @@ function ReceitasPage() {
         <table className="w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Categoria</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Origem</th>
               <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Participação</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Valor estimado</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Variação</th>
+              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Valor</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Tipo</th>
             </tr>
           </thead>
           <tbody>
-            {composicaoReceitas.map((c, i) => (
-              <tr key={c.categoria} className="border-t border-border">
-                <td className="px-4 py-3 font-medium">{c.categoria}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{c.valor}%</td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatBRL(c.valor * 984)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-[color:oklch(0.42_0.15_155)]">+{(i + 1) * 0.8}%</td>
-              </tr>
-            ))}
+            {receitas.map((receita) => {
+              const isTransfer = transferOrigins.includes(receita.origem);
+              return (
+                <tr key={receita.origem} className="border-t border-border">
+                  <td className="px-4 py-3 font-medium">{receita.origem}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{totalReceita ? Math.round((receita.valor / totalReceita) * 100) : 0}%</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatBRL(receita.valor)}</td>
+                  <td className="px-4 py-3">
+                    <Badge variant="secondary" className="text-xs">
+                      {isTransfer ? "Transferência" : "Receita própria"}
+                    </Badge>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+      </Card>
+
+      <Card className="grid gap-3 p-4 md:grid-cols-3">
+        <div className="rounded-md bg-muted/40 p-3">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Landmark className="h-3.5 w-3.5" />
+            Transferências
+          </div>
+          <div className="mt-1 font-display text-xl font-semibold tabular-nums">{formatBRL(transferencias)}</div>
+        </div>
+        <div className="rounded-md bg-muted/40 p-3">
+          <div className="text-xs text-muted-foreground">Receita própria</div>
+          <div className="mt-1 font-display text-xl font-semibold tabular-nums">{formatBRL(receitaPropria)}</div>
+        </div>
+        <div className="rounded-md bg-muted/40 p-3">
+          <div className="text-xs text-muted-foreground">Dependência fiscal</div>
+          <div className="mt-1 font-display text-xl font-semibold tabular-nums">{dependencia}%</div>
+        </div>
       </Card>
     </div>
   );
