@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Medal, Trophy } from "lucide-react";
 
@@ -10,13 +10,8 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import {
-  compareMunicipioMetric,
-  formatMunicipioMetric,
-  municipioRankingMetrics,
-  municipios,
-  type MunicipioRankingMetricKey,
-} from "@/lib/observa-data";
+import { getMunicipioAnalytics } from "@/lib/analytics";
+import { formatBRL, municipios, type Municipio } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/ranking")({
   head: () => ({
@@ -29,29 +24,81 @@ export const Route = createFileRoute("/ranking")({
 });
 
 function RankingPage() {
-  const [ind, setInd] = useState<MunicipioRankingMetricKey>("transparencia");
+  const [ind, setInd] = useState<RankingMetricKey>("score");
+  const [scope, setScope] = useState<RankingScope>("nacional");
+  const [uf, setUf] = useState("todas");
+  const [regiao, setRegiao] = useState("todas");
 
-  const sorted = useMemo(() => {
-    return [...municipios].sort(compareMunicipioMetric(ind)).slice(0, 30);
+  const rankingRows = useMemo(() => {
+    return municipios.map((municipio) => {
+      const analytics = getMunicipioAnalytics(municipio);
+      return {
+        municipio,
+        analytics,
+        value: getRankingMetricValue(municipio, ind),
+      };
+    });
   }, [ind]);
+
+  const ufs = Array.from(new Set(municipios.map((m) => m.uf))).sort();
+  const regioes = Array.from(new Set(rankingRows.map((row) => row.analytics.regiao))).sort();
+
+  const filtered = useMemo(() => {
+    return rankingRows
+      .filter((row) => scope !== "estadual" || uf === "todas" || row.municipio.uf === uf)
+      .filter((row) => scope !== "regional" || regiao === "todas" || row.analytics.regiao === regiao)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 30);
+  }, [rankingRows, regiao, scope, uf]);
+
+  const activeMetric = rankingMetrics.find((metric) => metric.key === ind) ?? rankingMetrics[0];
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Ranking Nacional"
-        description="Classificação dos municípios brasileiros por indicador selecionado."
+        title="Ranking"
+        description="Classificação dos municípios por score, indicadores fiscais, sociais e dependência de transferências."
         actions={
-          <Select value={ind} onValueChange={(v) => setInd(v as MunicipioRankingMetricKey)}>
-            <SelectTrigger className="h-9 w-56"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {municipioRankingMetrics.map((i) => <SelectItem key={i.key} value={i.key}>{i.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <>
+            <Select value={scope} onValueChange={(v) => setScope(v as RankingScope)}>
+              <SelectTrigger className="h-9 w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="nacional">Nacional</SelectItem>
+                <SelectItem value="estadual">Estadual</SelectItem>
+                <SelectItem value="regional">Regional</SelectItem>
+              </SelectContent>
+            </Select>
+            {scope === "estadual" && (
+              <Select value={uf} onValueChange={setUf}>
+                <SelectTrigger className="h-9 w-28"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">UFs</SelectItem>
+                  {ufs.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            {scope === "regional" && (
+              <Select value={regiao} onValueChange={setRegiao}>
+                <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Regiões</SelectItem>
+                  {regioes.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            <Select value={ind} onValueChange={(v) => setInd(v as RankingMetricKey)}>
+              <SelectTrigger className="h-9 w-56"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {rankingMetrics.map((i) => <SelectItem key={i.key} value={i.key}>{i.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
         }
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {sorted.slice(0, 3).map((m, i) => {
+        {filtered.slice(0, 3).map((row, i) => {
+          const m = row.municipio;
           const colors = ["bg-[color:oklch(0.85_0.13_85)]", "bg-[color:oklch(0.82_0.02_240)]", "bg-[color:oklch(0.65_0.1_45)]"];
           const Icon = i === 0 ? Trophy : Medal;
           return (
@@ -63,9 +110,10 @@ function RankingPage() {
                 <div>
                   <div className="text-xs uppercase tracking-wider text-muted-foreground">#{i + 1}</div>
                   <div className="font-display text-lg font-semibold">{m.nome}<span className="ml-1 text-xs font-normal text-muted-foreground">/{m.uf}</span></div>
+                  <div className="text-xs text-muted-foreground">{row.analytics.regiao}</div>
                 </div>
                 <div className="ml-auto font-display text-2xl font-semibold tabular-nums text-primary">
-                  {formatMunicipioMetric(m, ind)}
+                  {formatRankingMetricValue(row.value, activeMetric)}
                 </div>
               </div>
             </Card>
@@ -81,25 +129,39 @@ function RankingPage() {
                 <TableHead className="text-xs w-16">Posição</TableHead>
                 <TableHead className="text-xs">Município</TableHead>
                 <TableHead className="text-xs">UF</TableHead>
+                <TableHead className="text-xs">Região</TableHead>
                 <TableHead className="text-xs">Porte</TableHead>
-                <TableHead className="text-xs text-right">Valor</TableHead>
+                <TableHead className="text-xs text-right">{activeMetric.label}</TableHead>
+                <TableHead className="text-xs text-right">Score</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((m, i) => (
-                <TableRow key={m.id}>
+              {filtered.map((row, i) => (
+                <TableRow key={row.municipio.id}>
                   <TableCell className="font-display font-semibold text-primary tabular-nums">#{i + 1}</TableCell>
-                  <TableCell className="font-medium">{m.nome}</TableCell>
-                  <TableCell className="text-muted-foreground">{m.uf}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link
+                      to="/municipios/$id"
+                      params={{ id: row.municipio.id }}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {row.municipio.nome}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{row.municipio.uf}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{row.analytics.regiao}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{row.municipio.porte}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
-                    {formatMunicipioMetric(m, ind)}
+                    {formatRankingMetricValue(row.value, activeMetric)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums font-medium">
+                    {row.analytics.score}
                   </TableCell>
                 </TableRow>
               ))}
-              {sorted.length === 0 && (
+              {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
                     Nenhum município disponível para este indicador.
                   </TableCell>
                 </TableRow>
@@ -110,4 +172,44 @@ function RankingPage() {
       </Card>
     </div>
   );
+}
+
+type RankingScope = "nacional" | "estadual" | "regional";
+
+const rankingMetrics = [
+  { key: "score", label: "Score Municipal", unit: "score" },
+  { key: "gestaoFiscal", label: "Gestão Fiscal", unit: "score" },
+  { key: "educacao", label: "Educação", unit: "score" },
+  { key: "saude", label: "Saúde", unit: "score" },
+  { key: "transparencia", label: "Transparência", unit: "score" },
+  { key: "eficiencia", label: "Eficiência", unit: "score" },
+  { key: "autossuficiencia", label: "Autossuficiência", unit: "percent" },
+  { key: "baixaDependenciaFiscal", label: "Menor Dependência Fiscal", unit: "percent" },
+  { key: "receitaPerCapita", label: "Receita per capita", unit: "currency" },
+] as const;
+
+type RankingMetric = (typeof rankingMetrics)[number];
+type RankingMetricKey = RankingMetric["key"];
+
+function getRankingMetricValue(municipio: Municipio, metric: RankingMetricKey) {
+  const analytics = getMunicipioAnalytics(municipio);
+  const values: Record<RankingMetricKey, number> = {
+    score: analytics.score,
+    gestaoFiscal: analytics.scoreBreakdown.gestaoFiscal,
+    educacao: analytics.scoreBreakdown.educacao,
+    saude: analytics.scoreBreakdown.saude,
+    transparencia: municipio.transparencia,
+    eficiencia: municipio.eficiencia,
+    autossuficiencia: analytics.autossuficiencia,
+    baixaDependenciaFiscal: 1 - analytics.dependenciaFiscal,
+    receitaPerCapita: municipio.receitaPerCapita,
+  };
+
+  return values[metric];
+}
+
+function formatRankingMetricValue(value: number, metric: RankingMetric) {
+  if (metric.unit === "currency") return formatBRL(value);
+  if (metric.unit === "percent") return `${Math.round(value * 100)}%`;
+  return String(Math.round(value));
 }

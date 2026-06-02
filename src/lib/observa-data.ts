@@ -125,31 +125,6 @@ export const fontesDados: FonteDados[] = [
   { id: "portal-transparencia", nome: "Portal da Transparência", orgao: "Controladoria-Geral da União", periodicidade: "Mensal", ultimaAtualizacao: "2026-06-02" },
 ];
 
-export const municipioRankingMetrics = [
-  { key: "transparencia", label: "Transparência", unit: "score" },
-  { key: "eficiencia", label: "Eficiência Fiscal", unit: "score" },
-  { key: "idh", label: "IDH", unit: "decimal" },
-  { key: "receitaPerCapita", label: "Receita per capita", unit: "currency" },
-] as const satisfies ReadonlyArray<{
-  key: keyof Pick<Municipio, "transparencia" | "eficiencia" | "idh" | "receitaPerCapita">;
-  label: string;
-  unit: "score" | "decimal" | "currency";
-}>;
-
-export type MunicipioRankingMetric = (typeof municipioRankingMetrics)[number];
-export type MunicipioRankingMetricKey = MunicipioRankingMetric["key"];
-
-export function compareMunicipioMetric(metric: MunicipioRankingMetricKey) {
-  return (a: Municipio, b: Municipio) => b[metric] - a[metric];
-}
-
-export function formatMunicipioMetric(municipio: Municipio, metric: MunicipioRankingMetricKey) {
-  const value = municipio[metric];
-  if (metric === "idh") return value.toFixed(3);
-  if (metric === "receitaPerCapita") return `R$ ${formatNum(value)}`;
-  return String(value);
-}
-
 export function filterMunicipios(params: {
   query?: string;
   uf?: string;
