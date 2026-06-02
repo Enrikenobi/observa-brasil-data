@@ -10,6 +10,14 @@ export type AnalyticAlert = {
   source: string;
 };
 
+export type GlobalAnalyticAlert = AnalyticAlert & {
+  municipioId: string;
+  municipio: string;
+  uf: string;
+  category: string;
+  detectedAt: string;
+};
+
 export type ScoreBreakdown = {
   educacao: number;
   saude: number;
@@ -224,4 +232,41 @@ export function getScoreLabel(score: number) {
   if (score >= 65) return "Bom";
   if (score >= 50) return "Regular";
   return "Crítico";
+}
+
+function alertCategory(source: string) {
+  if (source.includes("dependência fiscal") || source.includes("despesa / receita")) return "Gestão Fiscal";
+  if (source.includes("transparência")) return "Transparência";
+  if (source.includes("eficiência")) return "Eficiência";
+  if (source.includes("Score")) return "Score";
+  return "Monitoramento";
+}
+
+function alertSeverityWeight(level: RiskLevel) {
+  const weights: Record<RiskLevel, number> = {
+    "Crítico": 4,
+    "Atenção": 3,
+    "Info": 2,
+    "Saudável": 1,
+  };
+  return weights[level];
+}
+
+export function getGlobalAnalyticAlerts(municipios: Municipio[]) {
+  return municipios
+    .flatMap((municipio, municipioIndex) =>
+      getMunicipioAnalytics(municipio).alerts.map((alert, alertIndex) => ({
+        ...alert,
+        municipioId: municipio.id,
+        municipio: municipio.nome,
+        uf: municipio.uf,
+        category: alertCategory(alert.source),
+        detectedAt: `2025-05-${String(28 - ((municipioIndex + alertIndex) % 18)).padStart(2, "0")}`,
+      })),
+    )
+    .sort((a, b) => {
+      const severityDiff = alertSeverityWeight(b.level) - alertSeverityWeight(a.level);
+      if (severityDiff !== 0) return severityDiff;
+      return b.detectedAt.localeCompare(a.detectedAt);
+    });
 }

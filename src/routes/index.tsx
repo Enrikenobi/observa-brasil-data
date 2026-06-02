@@ -15,8 +15,9 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { getGlobalAnalyticAlerts } from "@/lib/analytics";
 import {
-  municipios, serieReceitaDespesa, composicaoDespesas, alertas, formatBRL,
+  municipios, serieReceitaDespesa, composicaoDespesas, formatBRL,
 } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/")({
@@ -35,6 +36,8 @@ function Dashboard() {
   const totalReceita = municipios.reduce((s, m) => s + m.receita, 0);
   const totalDespesa = municipios.reduce((s, m) => s + m.despesa, 0);
   const topReceitaPC = [...municipios].sort((a, b) => b.receitaPerCapita - a.receitaPerCapita).slice(0, 10);
+  const alertas = getGlobalAnalyticAlerts(municipios);
+  const criticalAlerts = alertas.filter((a) => a.level === "Crítico").length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,7 +56,7 @@ function Dashboard() {
         <KpiCard label="Municípios monitorados" value="5.570" delta={{ value: "+0,2%", positive: true }} icon={Building2} hint="cobertura nacional" />
         <KpiCard label="Receita total (R$ mi)" value={formatBRL(totalReceita)} delta={{ value: "+4,8%", positive: true }} icon={Wallet} hint="vs. período anterior" />
         <KpiCard label="Despesa total (R$ mi)" value={formatBRL(totalDespesa)} delta={{ value: "+6,1%", positive: false }} icon={Receipt} hint="vs. período anterior" />
-        <KpiCard label="Alertas ativos" value="328" delta={{ value: "+12", positive: false }} icon={AlertTriangle} hint="últimos 30 dias" />
+        <KpiCard label="Alertas ativos" value={`${alertas.length}`} delta={{ value: `${criticalAlerts} críticos`, positive: false }} icon={AlertTriangle} hint="regras analíticas" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -126,8 +129,8 @@ function Dashboard() {
               {alertas.slice(0, 6).map((a) => (
                 <TableRow key={a.id}>
                   <TableCell className="text-sm font-medium">{a.municipio}<span className="ml-1 text-xs text-muted-foreground">/{a.uf}</span></TableCell>
-                  <TableCell className="text-sm text-muted-foreground line-clamp-1 max-w-[280px]">{a.titulo}</TableCell>
-                  <TableCell><SeverityBadge level={a.severidade} /></TableCell>
+                  <TableCell className="text-sm text-muted-foreground line-clamp-1 max-w-[280px]">{a.title}</TableCell>
+                  <TableCell><SeverityBadge level={a.level} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
