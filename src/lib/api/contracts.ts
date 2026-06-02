@@ -71,6 +71,58 @@ export const relatorioSchema = z.object({
   atualizado: z.string(),
 });
 
+export const fonteDadosSchema = z.object({
+  id: z.string(),
+  nome: z.string(),
+  orgao: z.string(),
+  periodicidade: z.enum(["Mensal", "Bimestral", "Quadrimestral", "Anual"]),
+  ultimaAtualizacao: z.string(),
+});
+
+export const receitaMunicipalSchema = z.object({
+  municipioId: z.string(),
+  exercicio: z.number().int(),
+  origem: z.enum(["FPM", "ICMS", "IPTU", "ISS", "Fundeb", "SUS", "Convênios", "Emendas", "Royalties", "Outras"]),
+  valor: z.number().nonnegative(),
+  fonteId: z.string(),
+});
+
+export const despesaMunicipalSchema = z.object({
+  municipioId: z.string(),
+  exercicio: z.number().int(),
+  funcao: z.enum(["Educação", "Saúde", "Pessoal", "Infraestrutura", "Administração", "Transporte", "Cultura", "Assistência Social", "Outras"]),
+  valor: z.number().nonnegative(),
+  fonteId: z.string(),
+});
+
+export const contratoMunicipalSchema = contratoSchema.extend({
+  municipioId: z.string(),
+  fornecedorDocumento: z.string(),
+  categoria: z.string(),
+  riscoConcentracao: z.enum(["Baixo", "Médio", "Alto"]),
+  fonteId: z.string(),
+});
+
+export const indicadorMunicipalSchema = z.object({
+  municipioId: z.string(),
+  exercicio: z.number().int(),
+  categoria: z.enum(["Educação", "Saúde", "Fiscal", "Transparência", "Economia"]),
+  nome: z.string(),
+  valor: z.number(),
+  unidade: z.string(),
+  fonteId: z.string(),
+});
+
+export const serieHistoricaMunicipalSchema = z.object({
+  municipioId: z.string(),
+  exercicio: z.number().int(),
+  receita: z.number().nonnegative(),
+  despesa: z.number().nonnegative(),
+  fpm: z.number().nonnegative(),
+  receitaPropria: z.number().nonnegative(),
+  score: z.number().min(0).max(100),
+});
+
 export const observaSnapshotSchema = z.object({
   municipios: z.array(municipioSchema),
   alertas: z.array(alertaSchema),
@@ -81,6 +133,12 @@ export const observaSnapshotSchema = z.object({
   fpmSerie: z.array(fpmSerieSchema),
   indicadoresSocio: z.array(indicadorSocioSchema),
   relatorios: z.array(relatorioSchema),
+  fontesDados: z.array(fonteDadosSchema).optional(),
+  receitasMunicipais: z.array(receitaMunicipalSchema).optional(),
+  despesasMunicipais: z.array(despesaMunicipalSchema).optional(),
+  contratosMunicipais: z.array(contratoMunicipalSchema).optional(),
+  indicadoresMunicipais: z.array(indicadorMunicipalSchema).optional(),
+  seriesHistoricasMunicipais: z.array(serieHistoricaMunicipalSchema).optional(),
 });
 
 export type ObservaSnapshot = z.infer<typeof observaSnapshotSchema>;

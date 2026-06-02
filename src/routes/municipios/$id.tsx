@@ -9,11 +9,27 @@ import {
   ShieldAlert,
   Trophy,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart as RechartsLineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { ChartCard } from "@/components/chart-card";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -26,7 +42,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getMunicipioAnalytics, getScoreLabel } from "@/lib/analytics";
-import { formatBRL, formatNum, municipios } from "@/lib/observa-data";
+import {
+  formatBRL,
+  formatDateBR,
+  formatNum,
+  getMunicipioContratos,
+  getMunicipioDespesas,
+  getMunicipioIndicadores,
+  getMunicipioReceitas,
+  getMunicipioSerieHistorica,
+  municipios,
+} from "@/lib/observa-data";
 
 export const Route = createFileRoute("/municipios/$id")({
   head: ({ params }) => {
@@ -88,9 +114,15 @@ function MunicipioProfilePage() {
   }
 
   const analytics = getMunicipioAnalytics(municipio);
+  const receitas = getMunicipioReceitas(municipio.id);
+  const despesas = getMunicipioDespesas(municipio.id);
+  const contratos = getMunicipioContratos(municipio.id);
+  const indicadores = getMunicipioIndicadores(municipio.id);
+  const serieHistorica = getMunicipioSerieHistorica(municipio.id);
   const scoreLabel = getScoreLabel(analytics.score);
   const receitaPropriaPct = Math.round(analytics.autossuficiencia * 100);
   const dependenciaPct = Math.round(analytics.dependenciaFiscal * 100);
+  const chartColors = ["oklch(0.28 0.08 255)", "oklch(0.5 0.13 230)", "oklch(0.62 0.14 200)", "oklch(0.72 0.13 230)", "oklch(0.78 0.12 160)", "oklch(0.55 0.18 30)", "oklch(0.65 0.15 145)", "oklch(0.7 0.18 300)", "oklch(0.6 0.04 240)"];
 
   const financialRows = [
     { label: "Receita total", value: formatBRL(municipio.receita) },
@@ -102,12 +134,22 @@ function MunicipioProfilePage() {
     { label: "FPM estimado", value: formatBRL(analytics.fpm) },
   ];
 
-  const socialRows = [
-    { label: "IDEB estimado", value: analytics.ideb.toFixed(1) },
-    { label: "IDHM", value: analytics.idhm.toFixed(3) },
-    { label: "Mortalidade infantil", value: `${analytics.mortalidadeInfantil.toFixed(1)} / mil` },
-    { label: "Cobertura vacinal", value: `${analytics.coberturaVacinal.toFixed(1)}%` },
-  ];
+  const socialRows = indicadores
+    .filter((indicador) => ["Educação", "Saúde", "Economia"].includes(indicador.categoria))
+    .slice(0, 4)
+    .map((indicador) => ({
+      label: indicador.nome,
+      value: `${indicador.valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${indicador.unidade}`,
+    }));
+
+  const receitaChartData = receitas.map((receita) => ({
+    nome: receita.origem,
+    valor: receita.valor,
+  }));
+  const despesaChartData = despesas.map((despesa) => ({
+    nome: despesa.funcao,
+    valor: despesa.valor,
+  }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -217,6 +259,94 @@ function MunicipioProfilePage() {
             )}
           </TableBody>
         </Table>
+      </ChartCard>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Composição das receitas" description="Origens da receita municipal no exercício de 2025">
+          <div className="h-80 w-full">
+            <ResponsiveContainer>
+              <BarChart data={receitaChartData} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
+                <XAxis dataKey="nome" stroke="oklch(0.52 0.02 250)" fontSize={11} interval={0} angle={-20} textAnchor="end" height={70} />
+                <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
+                <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                <Bar dataKey="valor" radius={[4, 4, 0, 0]}>
+                  {receitaChartData.map((_, index) => <Cell key={index} fill={chartColors[index % chartColors.length]} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartCard>
+
+        <ChartCard title="Composição das despesas" description="Funções de despesa municipal no exercício de 2025">
+          <div className="h-80 w-full">
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie data={despesaChartData} dataKey="valor" nameKey="nome" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={2}>
+                  {despesaChartData.map((_, index) => <Cell key={index} fill={chartColors[index % chartColors.length]} />)}
+                </Pie>
+                <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartCard>
+      </div>
+
+      <ChartCard title="Histórico fiscal municipal" description="Série sintética por exercício para preparar o contrato da API">
+        <div className="h-80 w-full">
+          <ResponsiveContainer>
+            <RechartsLineChart data={serieHistorica} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
+              <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
+              <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
+              <Tooltip formatter={(value, name) => name === "score" ? Number(value).toFixed(0) : formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Line type="monotone" dataKey="receita" name="Receita" stroke="oklch(0.5 0.13 230)" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="despesa" name="Despesa" stroke="oklch(0.28 0.08 255)" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="fpm" name="FPM" stroke="oklch(0.78 0.12 160)" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 2 }} />
+            </RechartsLineChart>
+          </ResponsiveContainer>
+        </div>
+      </ChartCard>
+
+      <ChartCard title="Contratos vinculados" description="Principais contratos do município e risco preliminar de concentração">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-xs">Fornecedor / Objeto</TableHead>
+                <TableHead className="text-xs">Categoria</TableHead>
+                <TableHead className="text-xs text-right">Valor</TableHead>
+                <TableHead className="text-xs">Vigência</TableHead>
+                <TableHead className="text-xs">Risco</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {contratos.map((contrato) => (
+                <TableRow key={contrato.id}>
+                  <TableCell>
+                    <div className="font-medium">{contrato.fornecedor}</div>
+                    <div className="text-xs text-muted-foreground">{contrato.objeto}</div>
+                  </TableCell>
+                  <TableCell><Badge variant="secondary" className="text-xs">{contrato.categoria}</Badge></TableCell>
+                  <TableCell className="text-right tabular-nums font-medium">{formatBRL(contrato.valor)}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{formatDateBR(contrato.inicio)} → {formatDateBR(contrato.fim)}</TableCell>
+                  <TableCell>
+                    <SeverityBadge level={contrato.riscoConcentracao === "Alto" ? "Crítico" : contrato.riscoConcentracao === "Médio" ? "Atenção" : "Saudável"} />
+                  </TableCell>
+                </TableRow>
+              ))}
+              {contratos.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                    Nenhum contrato vinculado a este município.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </ChartCard>
     </div>
   );

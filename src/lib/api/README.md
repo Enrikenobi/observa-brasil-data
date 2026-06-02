@@ -17,6 +17,12 @@ validadas.
 - FPM
 - indicadores socioeconômicos
 - relatórios
+- fontes de dados
+- receitas municipais por origem
+- despesas municipais por função
+- contratos municipais enriquecidos
+- indicadores municipais por categoria
+- séries históricas municipais
 
 O endpoint agregado inicial esperado pelo client é:
 

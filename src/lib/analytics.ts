@@ -1,4 +1,4 @@
-import type { Municipio } from "@/lib/observa-data";
+import { getMunicipioReceitas, type Municipio } from "@/lib/observa-data";
 
 export type RiskLevel = "Saudável" | "Info" | "Atenção" | "Crítico";
 
@@ -163,9 +163,14 @@ function buildAlerts(municipio: Municipio, analytics: Omit<MunicipioAnalytics, "
 
 export function getMunicipioAnalytics(municipio: Municipio): MunicipioAnalytics {
   const fiscalPressure = municipio.despesa / Math.max(municipio.receita, 1);
-  const transferRatio = clamp(0.25 + stableRatio(municipio.id, 11) * 0.55, 0, 0.9);
-  const fpmRatio = clamp(transferRatio * (0.35 + stableRatio(municipio.id, 17) * 0.35), 0, 0.65);
-  const receitaPropriaRatio = clamp(1 - transferRatio, 0.08, 0.92);
+  const receitas = getMunicipioReceitas(municipio.id);
+  const transferencias = receitas
+    .filter((receita) => ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"].includes(receita.origem))
+    .reduce((sum, receita) => sum + receita.valor, 0);
+  const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
+  const receitaPropria = Math.max(0, municipio.receita - transferencias);
+  const transferRatio = clamp(transferencias / Math.max(municipio.receita, 1), 0, 0.9);
+  const receitaPropriaRatio = clamp(receitaPropria / Math.max(municipio.receita, 1), 0.08, 0.92);
   const pibPerCapita = Math.round(municipio.receitaPerCapita * (7 + stableRatio(municipio.id, 23) * 8));
   const pib = Math.round((pibPerCapita * municipio.populacao) / 1_000_000);
   const educacao = clamp(municipio.idh * 100 + stableRatio(municipio.id, 31) * 8 - 4);
@@ -192,9 +197,9 @@ export function getMunicipioAnalytics(municipio: Municipio): MunicipioAnalytics 
     regiao: ufRegiao[municipio.uf] ?? "Não informada",
     pib,
     pibPerCapita,
-    receitaPropria: Math.round(municipio.receita * receitaPropriaRatio),
-    transferencias: Math.round(municipio.receita * transferRatio),
-    fpm: Math.round(municipio.receita * fpmRatio),
+    receitaPropria,
+    transferencias,
+    fpm,
     despesaPerCapita: Math.round((municipio.despesa * 1_000_000) / municipio.populacao),
     dependenciaFiscal: transferRatio,
     autossuficiencia: receitaPropriaRatio,
