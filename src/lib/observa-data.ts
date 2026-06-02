@@ -278,6 +278,30 @@ export function getMunicipioContratos(municipioId: string): ContratoMunicipal[] 
   });
 }
 
+export function getContratosMunicipais() {
+  return municipios.flatMap((municipio) => getMunicipioContratos(municipio.id));
+}
+
+export function searchContratosMunicipais(query: string, items = getContratosMunicipais()) {
+  const normalized = normalizeSearch(query);
+  if (!normalized) return items;
+
+  return items.filter((contrato) => {
+    const haystack = [
+      contrato.id,
+      contrato.fornecedor,
+      contrato.fornecedorDocumento,
+      contrato.objeto,
+      contrato.municipio,
+      contrato.uf,
+      contrato.categoria,
+      contrato.modalidade,
+    ].map(normalizeSearch);
+
+    return haystack.some((value) => value.includes(normalized));
+  });
+}
+
 export function getMunicipioIndicadores(municipioId: string, exercicio = 2025): IndicadorMunicipal[] {
   const municipio = municipios.find((m) => m.id === municipioId);
   if (!municipio) return [];
