@@ -47,6 +47,29 @@ export type MunicipioAnalytics = {
   alerts: AnalyticAlert[];
 };
 
+export type GeoMetricKey =
+  | "score"
+  | "dependenciaFiscal"
+  | "autossuficiencia"
+  | "educacao"
+  | "saude"
+  | "eficiencia"
+  | "transparencia"
+  | "alertas";
+
+export type RegionalAnalytics = {
+  regiao: string;
+  municipios: number;
+  score: number;
+  dependenciaFiscal: number;
+  autossuficiencia: number;
+  educacao: number;
+  saude: number;
+  eficiencia: number;
+  transparencia: number;
+  alertas: number;
+};
+
 const ufRegiao: Record<string, string> = {
   AC: "Norte",
   AL: "Nordeste",
@@ -269,4 +292,39 @@ export function getGlobalAnalyticAlerts(municipios: Municipio[]) {
       if (severityDiff !== 0) return severityDiff;
       return b.detectedAt.localeCompare(a.detectedAt);
     });
+}
+
+export function getRegionalAnalytics(municipios: Municipio[]): RegionalAnalytics[] {
+  const groups = new Map<string, Array<{ municipio: Municipio; analytics: MunicipioAnalytics }>>();
+
+  municipios.forEach((municipio) => {
+    const analytics = getMunicipioAnalytics(municipio);
+    const current = groups.get(analytics.regiao) ?? [];
+    current.push({ municipio, analytics });
+    groups.set(analytics.regiao, current);
+  });
+
+  return Array.from(groups.entries())
+    .map(([regiao, rows]) => {
+      const count = rows.length || 1;
+      return {
+        regiao,
+        municipios: rows.length,
+        score: Math.round(rows.reduce((sum, row) => sum + row.analytics.score, 0) / count),
+        dependenciaFiscal: rows.reduce((sum, row) => sum + row.analytics.dependenciaFiscal, 0) / count,
+        autossuficiencia: rows.reduce((sum, row) => sum + row.analytics.autossuficiencia, 0) / count,
+        educacao: Math.round(rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.educacao, 0) / count),
+        saude: Math.round(rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.saude, 0) / count),
+        eficiencia: Math.round(rows.reduce((sum, row) => sum + row.municipio.eficiencia, 0) / count),
+        transparencia: Math.round(rows.reduce((sum, row) => sum + row.municipio.transparencia, 0) / count),
+        alertas: rows.reduce((sum, row) => sum + row.analytics.alerts.length, 0),
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+export function getRegionalMetricValue(region: RegionalAnalytics, metric: GeoMetricKey) {
+  if (metric === "dependenciaFiscal") return Math.round(region.dependenciaFiscal * 100);
+  if (metric === "autossuficiencia") return Math.round(region.autossuficiencia * 100);
+  return region[metric];
 }
