@@ -10,7 +10,13 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { municipios } from "@/data/mock";
+import {
+  compareMunicipioMetric,
+  formatMunicipioMetric,
+  municipioRankingMetrics,
+  municipios,
+  type MunicipioRankingMetricKey,
+} from "@/lib/observa-data";
 
 export const Route = createFileRoute("/ranking")({
   head: () => ({
@@ -22,18 +28,11 @@ export const Route = createFileRoute("/ranking")({
   component: RankingPage,
 });
 
-const indicadores = [
-  { key: "transparencia", label: "Transparência" },
-  { key: "eficiencia", label: "Eficiência Fiscal" },
-  { key: "idh", label: "IDH" },
-  { key: "receitaPerCapita", label: "Receita per capita" },
-] as const;
-
 function RankingPage() {
-  const [ind, setInd] = useState<(typeof indicadores)[number]["key"]>("transparencia");
+  const [ind, setInd] = useState<MunicipioRankingMetricKey>("transparencia");
 
   const sorted = useMemo(() => {
-    return [...municipios].sort((a, b) => (b as any)[ind] - (a as any)[ind]).slice(0, 30);
+    return [...municipios].sort(compareMunicipioMetric(ind)).slice(0, 30);
   }, [ind]);
 
   return (
@@ -42,10 +41,10 @@ function RankingPage() {
         title="Ranking Nacional"
         description="Classificação dos municípios brasileiros por indicador selecionado."
         actions={
-          <Select value={ind} onValueChange={(v) => setInd(v as typeof ind)}>
+          <Select value={ind} onValueChange={(v) => setInd(v as MunicipioRankingMetricKey)}>
             <SelectTrigger className="h-9 w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {indicadores.map((i) => <SelectItem key={i.key} value={i.key}>{i.label}</SelectItem>)}
+              {municipioRankingMetrics.map((i) => <SelectItem key={i.key} value={i.key}>{i.label}</SelectItem>)}
             </SelectContent>
           </Select>
         }
@@ -66,7 +65,7 @@ function RankingPage() {
                   <div className="font-display text-lg font-semibold">{m.nome}<span className="ml-1 text-xs font-normal text-muted-foreground">/{m.uf}</span></div>
                 </div>
                 <div className="ml-auto font-display text-2xl font-semibold tabular-nums text-primary">
-                  {ind === "idh" ? (m as any)[ind].toFixed(3) : ind === "receitaPerCapita" ? `R$ ${(m as any)[ind].toLocaleString("pt-BR")}` : (m as any)[ind]}
+                  {formatMunicipioMetric(m, ind)}
                 </div>
               </div>
             </Card>
@@ -94,10 +93,17 @@ function RankingPage() {
                   <TableCell className="text-muted-foreground">{m.uf}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
-                    {ind === "idh" ? (m as any)[ind].toFixed(3) : ind === "receitaPerCapita" ? `R$ ${(m as any)[ind].toLocaleString("pt-BR")}` : (m as any)[ind]}
+                    {formatMunicipioMetric(m, ind)}
                   </TableCell>
                 </TableRow>
               ))}
+              {sorted.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                    Nenhum município disponível para este indicador.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>

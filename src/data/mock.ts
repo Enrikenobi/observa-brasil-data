@@ -158,7 +158,3 @@ export const relatorios = [
   { id: "R006", titulo: "FPM em Detalhe", descricao: "Série histórica e impacto fiscal nas pequenas cidades.", paginas: 56, atualizado: "2025-04-10" },
 ];
 
-export const formatBRL = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-
-export const formatNum = (n: number) => n.toLocaleString("pt-BR");

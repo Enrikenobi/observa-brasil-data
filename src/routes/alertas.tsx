@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { alertas } from "@/data/mock";
+import { alertas, formatDateBR } from "@/lib/observa-data";
 import { Calendar, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/alertas")({
@@ -46,13 +46,18 @@ function AlertasPage() {
                 <p className="mt-1 text-sm text-muted-foreground">{a.descricao}</p>
                 <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{a.municipio} / {a.uf}</span>
-                  <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{new Date(a.data).toLocaleDateString("pt-BR")}</span>
+                  <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDateBR(a.data)}</span>
                 </div>
               </div>
               <Button variant="outline" size="sm" className="h-8 text-xs">Detalhes</Button>
             </div>
           </Card>
         ))}
+        {filtered.length === 0 && (
+          <Card className="p-8 text-center text-sm text-muted-foreground">
+            Nenhum alerta encontrado para o filtro selecionado.
+          </Card>
+        )}
       </div>
     </div>
   );

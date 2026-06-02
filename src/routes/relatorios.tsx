@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { relatorios } from "@/data/mock";
+import { formatDateBR, relatorios } from "@/lib/observa-data";
 import { FileText, Download } from "lucide-react";
 
 export const Route = createFileRoute("/relatorios")({
@@ -31,7 +31,7 @@ function RelatoriosPage() {
               <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{r.descricao}</p>
             </div>
             <div className="mt-auto flex items-center justify-between text-xs text-muted-foreground">
-              <span>{r.paginas} páginas · {new Date(r.atualizado).toLocaleDateString("pt-BR")}</span>
+              <span>{r.paginas} páginas · {formatDateBR(r.atualizado)}</span>
             </div>
             <Button size="sm" className="h-9 gap-1.5"><Download className="h-3.5 w-3.5" />Baixar PDF</Button>
           </Card>

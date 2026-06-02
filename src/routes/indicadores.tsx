@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { indicadoresSocio } from "@/data/mock";
+import { indicadoresSocio } from "@/lib/observa-data";
 import { TrendingUp, TrendingDown } from "lucide-react";
 
 export const Route = createFileRoute("/indicadores")({

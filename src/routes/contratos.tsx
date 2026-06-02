@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { contratos, formatBRL } from "@/data/mock";
+import { formatBRL, formatDateBR, searchContratos } from "@/lib/observa-data";
 import { useState } from "react";
 
 export const Route = createFileRoute("/contratos")({
@@ -21,9 +21,7 @@ export const Route = createFileRoute("/contratos")({
 
 function ContratosPage() {
   const [q, setQ] = useState("");
-  const filtered = contratos.filter((c) =>
-    !q || c.fornecedor.toLowerCase().includes(q.toLowerCase()) || c.objeto.toLowerCase().includes(q.toLowerCase()) || c.municipio.toLowerCase().includes(q.toLowerCase())
-  );
+  const filtered = searchContratos(q);
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,13 +60,20 @@ function ContratosPage() {
                   <TableCell><Badge variant="secondary" className="text-xs">{c.modalidade}</Badge></TableCell>
                   <TableCell className="text-right tabular-nums font-medium">{formatBRL(c.valor)}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {new Date(c.inicio).toLocaleDateString("pt-BR")} → {new Date(c.fim).toLocaleDateString("pt-BR")}
+                    {formatDateBR(c.inicio)} → {formatDateBR(c.fim)}
                   </TableCell>
                   <TableCell>
                     <SeverityBadge level={c.status === "Vigente" ? "Saudável" : c.status === "Suspenso" ? "Crítico" : "Info"} />
                   </TableCell>
                 </TableRow>
               ))}
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                    Nenhum contrato encontrado.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>

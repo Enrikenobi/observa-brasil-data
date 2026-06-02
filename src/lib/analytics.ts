@@ -1,0 +1,222 @@
+import type { Municipio } from "@/lib/observa-data";
+
+export type RiskLevel = "Saudável" | "Info" | "Atenção" | "Crítico";
+
+export type AnalyticAlert = {
+  id: string;
+  title: string;
+  description: string;
+  level: RiskLevel;
+  source: string;
+};
+
+export type ScoreBreakdown = {
+  educacao: number;
+  saude: number;
+  gestaoFiscal: number;
+  infraestrutura: number;
+  transparencia: number;
+};
+
+export type MunicipioAnalytics = {
+  regiao: string;
+  pib: number;
+  pibPerCapita: number;
+  receitaPropria: number;
+  transferencias: number;
+  fpm: number;
+  despesaPerCapita: number;
+  dependenciaFiscal: number;
+  autossuficiencia: number;
+  dependenciaFiscalLabel: string;
+  autossuficienciaLabel: string;
+  ideb: number;
+  idhm: number;
+  mortalidadeInfantil: number;
+  coberturaVacinal: number;
+  score: number;
+  scoreBreakdown: ScoreBreakdown;
+  alerts: AnalyticAlert[];
+};
+
+const ufRegiao: Record<string, string> = {
+  AC: "Norte",
+  AL: "Nordeste",
+  AM: "Norte",
+  AP: "Norte",
+  BA: "Nordeste",
+  CE: "Nordeste",
+  DF: "Centro-Oeste",
+  ES: "Sudeste",
+  GO: "Centro-Oeste",
+  MA: "Nordeste",
+  MG: "Sudeste",
+  MS: "Centro-Oeste",
+  MT: "Centro-Oeste",
+  PA: "Norte",
+  PB: "Nordeste",
+  PE: "Nordeste",
+  PI: "Nordeste",
+  PR: "Sul",
+  RJ: "Sudeste",
+  RN: "Nordeste",
+  RO: "Norte",
+  RR: "Norte",
+  RS: "Sul",
+  SC: "Sul",
+  SE: "Nordeste",
+  SP: "Sudeste",
+  TO: "Norte",
+};
+
+function clamp(value: number, min = 0, max = 100) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function seedFromId(id: string) {
+  return Number(id) || id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+}
+
+function stableRatio(id: string, offset: number) {
+  const value = Math.sin(seedFromId(id) + offset) * 10000;
+  return value - Math.floor(value);
+}
+
+function classifyDependenciaFiscal(value: number) {
+  if (value < 0.2) return "Muito Baixa";
+  if (value < 0.4) return "Baixa";
+  if (value < 0.6) return "Média";
+  if (value < 0.8) return "Alta";
+  return "Muito Alta";
+}
+
+function classifyAutossuficiencia(value: number) {
+  if (value >= 0.7) return "Excelente";
+  if (value >= 0.5) return "Boa";
+  if (value >= 0.3) return "Regular";
+  return "Crítica";
+}
+
+function buildAlerts(municipio: Municipio, analytics: Omit<MunicipioAnalytics, "alerts">) {
+  const alerts: AnalyticAlert[] = [];
+
+  if (municipio.despesa > municipio.receita) {
+    alerts.push({
+      id: `${municipio.id}-deficit`,
+      title: "Despesa acima da receita",
+      description: "A despesa estimada supera a receita total, exigindo análise fiscal detalhada.",
+      level: "Crítico",
+      source: "Regra fiscal: despesa / receita",
+    });
+  }
+
+  if (analytics.dependenciaFiscal >= 0.8) {
+    alerts.push({
+      id: `${municipio.id}-fpm`,
+      title: "Dependência fiscal muito alta",
+      description: "FPM e transferências representam parcela crítica da receita municipal.",
+      level: "Crítico",
+      source: "Indicador de dependência fiscal",
+    });
+  } else if (analytics.dependenciaFiscal >= 0.6) {
+    alerts.push({
+      id: `${municipio.id}-fpm-atencao`,
+      title: "Dependência fiscal alta",
+      description: "O município depende fortemente de transferências para sustentar sua operação.",
+      level: "Atenção",
+      source: "Indicador de dependência fiscal",
+    });
+  }
+
+  if (municipio.transparencia < 55) {
+    alerts.push({
+      id: `${municipio.id}-transparencia`,
+      title: "Transparência abaixo do recomendado",
+      description: "O índice de transparência está em faixa baixa para fiscalização cidadã.",
+      level: "Atenção",
+      source: "Índice de transparência",
+    });
+  }
+
+  if (municipio.eficiencia < 55 && municipio.receitaPerCapita > 2500) {
+    alerts.push({
+      id: `${municipio.id}-eficiencia`,
+      title: "Receita per capita alta com baixa eficiência",
+      description: "O município arrecada bem por habitante, mas apresenta eficiência reduzida.",
+      level: "Atenção",
+      source: "Regra analítica: receita per capita x eficiência",
+    });
+  }
+
+  if (analytics.score < 45) {
+    alerts.push({
+      id: `${municipio.id}-score`,
+      title: "Score municipal crítico",
+      description: "A combinação de indicadores fiscais e sociais coloca o município em faixa crítica.",
+      level: "Crítico",
+      source: "Score Municipal Observa Brasil",
+    });
+  }
+
+  return alerts;
+}
+
+export function getMunicipioAnalytics(municipio: Municipio): MunicipioAnalytics {
+  const fiscalPressure = municipio.despesa / Math.max(municipio.receita, 1);
+  const transferRatio = clamp(0.25 + stableRatio(municipio.id, 11) * 0.55, 0, 0.9);
+  const fpmRatio = clamp(transferRatio * (0.35 + stableRatio(municipio.id, 17) * 0.35), 0, 0.65);
+  const receitaPropriaRatio = clamp(1 - transferRatio, 0.08, 0.92);
+  const pibPerCapita = Math.round(municipio.receitaPerCapita * (7 + stableRatio(municipio.id, 23) * 8));
+  const pib = Math.round((pibPerCapita * municipio.populacao) / 1_000_000);
+  const educacao = clamp(municipio.idh * 100 + stableRatio(municipio.id, 31) * 8 - 4);
+  const saude = clamp(72 + stableRatio(municipio.id, 37) * 20 - fiscalPressure * 8);
+  const gestaoFiscal = clamp(100 - Math.abs(1 - fiscalPressure) * 85 - transferRatio * 20);
+  const infraestrutura = clamp(45 + municipio.eficiencia * 0.45 + stableRatio(municipio.id, 41) * 15);
+  const transparencia = municipio.transparencia;
+  const scoreBreakdown = {
+    educacao,
+    saude,
+    gestaoFiscal,
+    infraestrutura,
+    transparencia,
+  };
+  const score = Math.round(
+    scoreBreakdown.educacao * 0.3 +
+      scoreBreakdown.saude * 0.25 +
+      scoreBreakdown.gestaoFiscal * 0.2 +
+      scoreBreakdown.infraestrutura * 0.15 +
+      scoreBreakdown.transparencia * 0.1,
+  );
+
+  const analyticsWithoutAlerts = {
+    regiao: ufRegiao[municipio.uf] ?? "Não informada",
+    pib,
+    pibPerCapita,
+    receitaPropria: Math.round(municipio.receita * receitaPropriaRatio),
+    transferencias: Math.round(municipio.receita * transferRatio),
+    fpm: Math.round(municipio.receita * fpmRatio),
+    despesaPerCapita: Math.round((municipio.despesa * 1_000_000) / municipio.populacao),
+    dependenciaFiscal: transferRatio,
+    autossuficiencia: receitaPropriaRatio,
+    dependenciaFiscalLabel: classifyDependenciaFiscal(transferRatio),
+    autossuficienciaLabel: classifyAutossuficiencia(receitaPropriaRatio),
+    ideb: Math.round((4.2 + educacao / 35) * 10) / 10,
+    idhm: municipio.idh,
+    mortalidadeInfantil: Math.round((18 - saude / 10 + stableRatio(municipio.id, 43) * 3) * 10) / 10,
+    coberturaVacinal: Math.round(clamp(saude + 8, 50, 98) * 10) / 10,
+    score,
+    scoreBreakdown,
+  };
+
+  return {
+    ...analyticsWithoutAlerts,
+    alerts: buildAlerts(municipio, analyticsWithoutAlerts),
+  };
+}
+
+export function getScoreLabel(score: number) {
+  if (score >= 80) return "Excelente";
+  if (score >= 65) return "Bom";
+  if (score >= 50) return "Regular";
+  return "Crítico";
+}

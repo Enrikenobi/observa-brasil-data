@@ -1,0 +1,40 @@
+# Integração de dados
+
+O app ainda consome dados fictícios via `src/lib/observa-data.ts`, que isola
+`src/data/mock.ts` das telas. Quando a API real estiver disponível, mantenha as
+telas importando da camada de domínio e troque a implementação por consultas
+validadas.
+
+## Contrato esperado
+
+`contracts.ts` define os schemas Zod para os principais payloads:
+
+- municípios
+- alertas
+- contratos
+- séries de receita/despesa
+- composições por categoria
+- FPM
+- indicadores socioeconômicos
+- relatórios
+
+O endpoint agregado inicial esperado pelo client é:
+
+```txt
+GET /snapshot
+```
+
+Configure a URL pública da API com:
+
+```txt
+VITE_OBSERVA_API_URL=https://api.exemplo.gov.br
+```
+
+## Migração sugerida
+
+1. Implementar o endpoint `/snapshot` ou endpoints equivalentes por módulo.
+2. Validar respostas com `observaSnapshotSchema` antes de alimentar a UI.
+3. Migrar `src/lib/observa-data.ts` para usar TanStack Query ou server
+   functions, preservando os exports consumidos pelas rotas.
+4. Remover `src/data/mock.ts` apenas depois que as telas principais tiverem
+   estados de carregamento, erro e vazio validados.

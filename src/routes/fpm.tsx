@@ -6,7 +6,7 @@ import { Coins } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { fpmSerie, formatBRL } from "@/data/mock";
+import { fpmSerie, formatBRL } from "@/lib/observa-data";
 import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/fpm")({

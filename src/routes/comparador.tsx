@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { municipios, formatBRL, formatNum } from "@/data/mock";
+import { municipios, formatBRL, formatNum, type Municipio } from "@/lib/observa-data";
 import {
   RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, ResponsiveContainer, Tooltip, Legend,
 } from "recharts";
@@ -51,16 +51,16 @@ function ComparadorPage() {
   ];
 
   const rows = [
-    { label: "UF", get: (m: typeof ma) => m.uf },
-    { label: "População", get: (m: typeof ma) => formatNum(m.populacao) },
-    { label: "Porte", get: (m: typeof ma) => m.porte },
-    { label: "IDH", get: (m: typeof ma) => m.idh.toFixed(3) },
-    { label: "Receita (R$ mi)", get: (m: typeof ma) => formatBRL(m.receita) },
-    { label: "Despesa (R$ mi)", get: (m: typeof ma) => formatBRL(m.despesa) },
-    { label: "Receita per capita", get: (m: typeof ma) => `R$ ${formatNum(m.receitaPerCapita)}` },
-    { label: "Transparência", get: (m: typeof ma) => m.transparencia },
-    { label: "Eficiência", get: (m: typeof ma) => m.eficiencia },
-    { label: "Status fiscal", get: (m: typeof ma) => m.status },
+    { label: "UF", get: (m: Municipio) => m.uf },
+    { label: "População", get: (m: Municipio) => formatNum(m.populacao) },
+    { label: "Porte", get: (m: Municipio) => m.porte },
+    { label: "IDH", get: (m: Municipio) => m.idh.toFixed(3) },
+    { label: "Receita (R$ mi)", get: (m: Municipio) => formatBRL(m.receita) },
+    { label: "Despesa (R$ mi)", get: (m: Municipio) => formatBRL(m.despesa) },
+    { label: "Receita per capita", get: (m: Municipio) => `R$ ${formatNum(m.receitaPerCapita)}` },
+    { label: "Transparência", get: (m: Municipio) => m.transparencia },
+    { label: "Eficiência", get: (m: Municipio) => m.eficiencia },
+    { label: "Status fiscal", get: (m: Municipio) => m.status },
   ];
 
   return (

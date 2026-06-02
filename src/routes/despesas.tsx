@@ -6,7 +6,7 @@ import { Receipt, Users, Activity } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell, PieChart, Pie,
 } from "recharts";
-import { composicaoDespesas, serieReceitaDespesa, formatBRL } from "@/data/mock";
+import { composicaoDespesas, serieReceitaDespesa, formatBRL } from "@/lib/observa-data";
 import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/despesas")({

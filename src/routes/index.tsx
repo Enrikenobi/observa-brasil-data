@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import {
   municipios, serieReceitaDespesa, composicaoDespesas, alertas, formatBRL,
-} from "@/data/mock";
+} from "@/lib/observa-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({

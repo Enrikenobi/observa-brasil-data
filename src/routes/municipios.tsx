@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
@@ -12,7 +12,8 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { municipios, formatNum, formatBRL } from "@/data/mock";
+import { getMunicipioAnalytics } from "@/lib/analytics";
+import { filterMunicipios, formatNum, formatBRL, municipios } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/municipios")({
   head: () => ({
@@ -30,12 +31,7 @@ function MunicipiosPage() {
   const [porte, setPorte] = useState<string>("todos");
 
   const filtered = useMemo(() => {
-    return municipios.filter((m) => {
-      if (uf !== "todas" && m.uf !== uf) return false;
-      if (porte !== "todos" && m.porte !== porte) return false;
-      if (q && !m.nome.toLowerCase().includes(q.toLowerCase())) return false;
-      return true;
-    });
+    return filterMunicipios({ query: q, uf, porte });
   }, [q, uf, porte]);
 
   const ufs = Array.from(new Set(municipios.map((m) => m.uf))).sort();
@@ -82,24 +78,37 @@ function MunicipiosPage() {
                 <TableHead className="text-xs text-right">Receita (R$ mi)</TableHead>
                 <TableHead className="text-xs text-right">Despesa (R$ mi)</TableHead>
                 <TableHead className="text-xs">Porte</TableHead>
+                <TableHead className="text-xs text-right">Score</TableHead>
                 <TableHead className="text-xs">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((m) => (
-                <TableRow key={m.id} className="hover:bg-muted/40">
-                  <TableCell className="font-medium">{m.nome}</TableCell>
-                  <TableCell className="text-muted-foreground">{m.uf}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNum(m.populacao)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{m.idh.toFixed(3)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatBRL(m.receita)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatBRL(m.despesa)}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
-                  <TableCell><SeverityBadge level={m.status === "Saudável" ? "Saudável" : m.status === "Atenção" ? "Atenção" : "Crítico"} /></TableCell>
-                </TableRow>
-              ))}
+              {filtered.map((m) => {
+                const analytics = getMunicipioAnalytics(m);
+                return (
+                  <TableRow key={m.id} className="hover:bg-muted/40">
+                    <TableCell className="font-medium">
+                      <Link
+                        to="/municipios/$id"
+                        params={{ id: m.id }}
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        {m.nome}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{m.uf}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatNum(m.populacao)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{m.idh.toFixed(3)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatBRL(m.receita)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatBRL(m.despesa)}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
+                    <TableCell className="text-right tabular-nums font-medium">{analytics.score}</TableCell>
+                    <TableCell><SeverityBadge level={m.status === "Saudável" ? "Saudável" : m.status === "Atenção" ? "Atenção" : "Crítico"} /></TableCell>
+                  </TableRow>
+                );
+              })}
               {filtered.length === 0 && (
-                <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground py-10">Nenhum município encontrado.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground py-10">Nenhum município encontrado.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
