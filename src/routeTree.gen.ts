@@ -13,7 +13,6 @@ import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as MunicipiosRouteImport } from './routes/municipios'
-import { Route as MunicipiosIdRouteImport } from './routes/municipios/$id'
 import { Route as MetodologiaRouteImport } from './routes/metodologia'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as IndicadoresRouteImport } from './routes/indicadores'
@@ -23,6 +22,7 @@ import { Route as ContratosRouteImport } from './routes/contratos'
 import { Route as ComparadorRouteImport } from './routes/comparador'
 import { Route as AlertasRouteImport } from './routes/alertas'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as MunicipiosIdRouteImport } from './routes/municipios/$id'
 
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
@@ -42,11 +42,6 @@ const RankingRoute = RankingRouteImport.update({
 const MunicipiosRoute = MunicipiosRouteImport.update({
   id: '/municipios',
   path: '/municipios',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MunicipiosIdRoute = MunicipiosIdRouteImport.update({
-  id: '/municipios/$id',
-  path: '/municipios/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MetodologiaRoute = MetodologiaRouteImport.update({
@@ -94,6 +89,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MunicipiosIdRoute = MunicipiosIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => MunicipiosRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -105,11 +105,11 @@ export interface FileRoutesByFullPath {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
-  '/municipios': typeof MunicipiosRoute
-  '/municipios/$id': typeof MunicipiosIdRoute
+  '/municipios': typeof MunicipiosRouteWithChildren
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/municipios/$id': typeof MunicipiosIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -121,11 +121,11 @@ export interface FileRoutesByTo {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
-  '/municipios': typeof MunicipiosRoute
-  '/municipios/$id': typeof MunicipiosIdRoute
+  '/municipios': typeof MunicipiosRouteWithChildren
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/municipios/$id': typeof MunicipiosIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -138,11 +138,11 @@ export interface FileRoutesById {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
-  '/municipios': typeof MunicipiosRoute
-  '/municipios/$id': typeof MunicipiosIdRoute
+  '/municipios': typeof MunicipiosRouteWithChildren
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/municipios/$id': typeof MunicipiosIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -157,10 +157,10 @@ export interface FileRouteTypes {
     | '/mapa'
     | '/metodologia'
     | '/municipios'
-    | '/municipios/$id'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/municipios/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -173,10 +173,10 @@ export interface FileRouteTypes {
     | '/mapa'
     | '/metodologia'
     | '/municipios'
-    | '/municipios/$id'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/municipios/$id'
   id:
     | '__root__'
     | '/'
@@ -189,10 +189,10 @@ export interface FileRouteTypes {
     | '/mapa'
     | '/metodologia'
     | '/municipios'
-    | '/municipios/$id'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/municipios/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -205,8 +205,7 @@ export interface RootRouteChildren {
   IndicadoresRoute: typeof IndicadoresRoute
   MapaRoute: typeof MapaRoute
   MetodologiaRoute: typeof MetodologiaRoute
-  MunicipiosRoute: typeof MunicipiosRoute
-  MunicipiosIdRoute: typeof MunicipiosIdRoute
+  MunicipiosRoute: typeof MunicipiosRouteWithChildren
   RankingRoute: typeof RankingRoute
   ReceitasRoute: typeof ReceitasRoute
   RelatoriosRoute: typeof RelatoriosRoute
@@ -240,13 +239,6 @@ declare module '@tanstack/react-router' {
       path: '/municipios'
       fullPath: '/municipios'
       preLoaderRoute: typeof MunicipiosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/municipios/$id': {
-      id: '/municipios/$id'
-      path: '/municipios/$id'
-      fullPath: '/municipios/$id'
-      preLoaderRoute: typeof MunicipiosIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/metodologia': {
@@ -312,8 +304,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/municipios/$id': {
+      id: '/municipios/$id'
+      path: '/$id'
+      fullPath: '/municipios/$id'
+      preLoaderRoute: typeof MunicipiosIdRouteImport
+      parentRoute: typeof MunicipiosRoute
+    }
   }
 }
+
+interface MunicipiosRouteChildren {
+  MunicipiosIdRoute: typeof MunicipiosIdRoute
+}
+
+const MunicipiosRouteChildren: MunicipiosRouteChildren = {
+  MunicipiosIdRoute: MunicipiosIdRoute,
+}
+
+const MunicipiosRouteWithChildren = MunicipiosRoute._addFileChildren(
+  MunicipiosRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -325,8 +336,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndicadoresRoute: IndicadoresRoute,
   MapaRoute: MapaRoute,
   MetodologiaRoute: MetodologiaRoute,
-  MunicipiosRoute: MunicipiosRoute,
-  MunicipiosIdRoute: MunicipiosIdRoute,
+  MunicipiosRoute: MunicipiosRouteWithChildren,
   RankingRoute: RankingRoute,
   ReceitasRoute: ReceitasRoute,
   RelatoriosRoute: RelatoriosRoute,
