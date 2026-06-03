@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { BrazilMapPlaceholder } from "@/components/brazil-map-placeholder";
@@ -7,11 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  getRegionalAnalytics,
   getRegionalMetricValue,
   type GeoMetricKey,
 } from "@/lib/analytics";
-import { municipios } from "@/lib/observa-data";
+import { useRegionalAnalyticsData } from "@/hooks/use-observa-data";
 
 export const Route = createFileRoute("/mapa")({
   head: () => ({
@@ -37,7 +36,7 @@ const metricOptions = [
 function MapaPage() {
   const [metric, setMetric] = useState<GeoMetricKey>("score");
   const [year, setYear] = useState("2025");
-  const regions = useMemo(() => getRegionalAnalytics(municipios), []);
+  const { data: regions } = useRegionalAnalyticsData();
   const selectedMetric = metricOptions.find((item) => item.key === metric) ?? metricOptions[0];
   const values = Object.fromEntries(
     regions.map((region) => [region.regiao, getRegionalMetricValue(region, metric)]),

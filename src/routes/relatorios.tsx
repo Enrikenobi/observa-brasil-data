@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Download, FileText, Filter, Sparkles } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useReportsData } from "@/hooks/use-observa-data";
 import { formatDateBR } from "@/lib/observa-data";
-import { getAnalyticReports, type ReportKind } from "@/lib/reports";
+import type { ReportKind } from "@/lib/reports";
 
 export const Route = createFileRoute("/relatorios")({
   head: () => ({
@@ -26,7 +27,7 @@ const filters: ReportFilter[] = ["Todos", "Municipal", "Comparativo", "Executivo
 
 function RelatoriosPage() {
   const [filter, setFilter] = useState<ReportFilter>("Todos");
-  const reports = useMemo(() => getAnalyticReports(), []);
+  const { data: reports } = useReportsData();
   const filtered = reports.filter((report) => filter === "Todos" || report.kind === filter);
   const executive = reports.find((report) => report.kind === "Executivo");
 

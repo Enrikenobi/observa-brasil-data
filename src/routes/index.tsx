@@ -15,10 +15,8 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { getGlobalAnalyticAlerts } from "@/lib/analytics";
-import {
-  municipios, serieReceitaDespesa, composicaoDespesas, formatBRL,
-} from "@/lib/observa-data";
+import { useDashboardData } from "@/hooks/use-observa-data";
+import { formatBRL } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -33,10 +31,16 @@ export const Route = createFileRoute("/")({
 const PIE_COLORS = ["oklch(0.28 0.08 255)", "oklch(0.5 0.13 230)", "oklch(0.72 0.13 230)", "oklch(0.62 0.14 200)", "oklch(0.78 0.12 160)", "oklch(0.7 0.04 240)"];
 
 function Dashboard() {
-  const totalReceita = municipios.reduce((s, m) => s + m.receita, 0);
-  const totalDespesa = municipios.reduce((s, m) => s + m.despesa, 0);
-  const topReceitaPC = [...municipios].sort((a, b) => b.receitaPerCapita - a.receitaPerCapita).slice(0, 10);
-  const alertas = getGlobalAnalyticAlerts(municipios);
+  const { data } = useDashboardData();
+  const {
+    alertas,
+    composicaoDespesas,
+    municipios,
+    serieReceitaDespesa,
+    topReceitaPerCapita,
+    totalDespesa,
+    totalReceita,
+  } = data;
   const criticalAlerts = alertas.filter((a) => a.level === "Crítico").length;
 
   return (
@@ -105,7 +109,7 @@ function Dashboard() {
         <ChartCard title="Top 10 — Receita per capita" description="Municípios com maior arrecadação por habitante">
           <div className="h-80 w-full">
             <ResponsiveContainer>
-              <BarChart data={topReceitaPC} layout="vertical" margin={{ top: 5, right: 12, left: 60, bottom: 0 }}>
+              <BarChart data={topReceitaPerCapita} layout="vertical" margin={{ top: 5, right: 12, left: 60, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" horizontal={false} />
                 <XAxis type="number" stroke="oklch(0.52 0.02 250)" fontSize={11} />
                 <YAxis type="category" dataKey="nome" stroke="oklch(0.52 0.02 250)" fontSize={11} width={120} />

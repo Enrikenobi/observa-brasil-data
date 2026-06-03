@@ -45,6 +45,13 @@ VITE_OBSERVA_API_URL=https://api.exemplo.gov.br
 4. Remover `src/data/mock.ts` apenas depois que as telas principais tiverem
    estados de carregamento, erro e vazio validados.
 
+## Camada de leitura no frontend
+
+`src/hooks/use-observa-data.ts` concentra os primeiros hooks de leitura do app.
+Eles ainda retornam dados locais, mas ja usam o formato `data`, `isLoading`,
+`error`, `source` e `updatedAt` para facilitar a futura troca por TanStack
+Query ou `createServerFn` sem reescrever as telas.
+
 ## Documentos relacionados
 
 - `docs/data-sync.md` descreve pipeline, fontes, validacao, versionamento e

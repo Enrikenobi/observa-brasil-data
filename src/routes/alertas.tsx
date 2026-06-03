@@ -4,8 +4,8 @@ import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { getGlobalAnalyticAlerts } from "@/lib/analytics";
-import { formatDateBR, municipios } from "@/lib/observa-data";
+import { useAlertsData } from "@/hooks/use-observa-data";
+import { formatDateBR } from "@/lib/observa-data";
 import { Calendar, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/alertas")({
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/alertas")({
 
 function AlertasPage() {
   const [filtro, setFiltro] = useState<"Todos" | "Crítico" | "Atenção" | "Info">("Todos");
-  const alertas = getGlobalAnalyticAlerts(municipios);
+  const { data: alertas } = useAlertsData();
   const filtered = alertas.filter((a) => filtro === "Todos" || a.level === filtro);
   const criticalCount = alertas.filter((a) => a.level === "Crítico").length;
   const attentionCount = alertas.filter((a) => a.level === "Atenção").length;
