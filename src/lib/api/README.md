@@ -44,3 +44,10 @@ VITE_OBSERVA_API_URL=https://api.exemplo.gov.br
    functions, preservando os exports consumidos pelas rotas.
 4. Remover `src/data/mock.ts` apenas depois que as telas principais tiverem
    estados de carregamento, erro e vazio validados.
+
+## Documentos relacionados
+
+- `docs/data-sync.md` descreve pipeline, fontes, validacao, versionamento e
+  regras de qualidade de dados.
+- `docs/api-contract.md` descreve endpoints esperados, filtros, metadados e
+  padrao de erros.
