@@ -41,16 +41,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getMunicipioAnalytics, getScoreLabel } from "@/lib/analytics";
+import { useMunicipioProfileData } from "@/hooks/use-observa-data";
+import { getScoreLabel } from "@/lib/analytics";
 import {
   formatBRL,
   formatDateBR,
   formatNum,
-  getMunicipioContratos,
-  getMunicipioDespesas,
-  getMunicipioIndicadores,
-  getMunicipioReceitas,
-  getMunicipioSerieHistorica,
   municipios,
 } from "@/lib/observa-data";
 
@@ -95,9 +91,18 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 
 function MunicipioProfilePage() {
   const { id } = Route.useParams();
-  const municipio = municipios.find((m) => m.id === id);
+  const { data } = useMunicipioProfileData(id);
+  const {
+    analytics,
+    contratos,
+    despesas,
+    indicadores,
+    municipio,
+    receitas,
+    serieHistorica,
+  } = data;
 
-  if (!municipio) {
+  if (!municipio || !analytics) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
@@ -113,12 +118,6 @@ function MunicipioProfilePage() {
     );
   }
 
-  const analytics = getMunicipioAnalytics(municipio);
-  const receitas = getMunicipioReceitas(municipio.id);
-  const despesas = getMunicipioDespesas(municipio.id);
-  const contratos = getMunicipioContratos(municipio.id);
-  const indicadores = getMunicipioIndicadores(municipio.id);
-  const serieHistorica = getMunicipioSerieHistorica(municipio.id);
   const scoreLabel = getScoreLabel(analytics.score);
   const receitaPropriaPct = Math.round(analytics.autossuficiencia * 100);
   const dependenciaPct = Math.round(analytics.dependenciaFiscal * 100);

@@ -2,11 +2,19 @@ import { useMemo } from "react";
 
 import {
   getGlobalAnalyticAlerts,
+  getMunicipioAnalytics,
   getRegionalAnalytics,
 } from "@/lib/analytics";
 import {
   composicaoDespesas,
   dataSource,
+  filterMunicipios,
+  getContratosMunicipais,
+  getMunicipioContratos,
+  getMunicipioDespesas,
+  getMunicipioIndicadores,
+  getMunicipioReceitas,
+  getMunicipioSerieHistorica,
   municipios,
   serieReceitaDespesa,
 } from "@/lib/observa-data";
@@ -32,6 +40,45 @@ function localState<T>(data: T): DataState<T> {
 
 export function useMunicipiosData() {
   return useMemo(() => localState(municipios), []);
+}
+
+export function useMunicipiosIndexData(filters: { query: string; uf: string; porte: string }) {
+  return useMemo(() => {
+    const ufs = Array.from(new Set(municipios.map((municipio) => municipio.uf))).sort();
+    return localState({
+      filtered: filterMunicipios(filters),
+      municipios,
+      ufs,
+    });
+  }, [filters.query, filters.uf, filters.porte]);
+}
+
+export function useMunicipioProfileData(id: string) {
+  return useMemo(() => {
+    const municipio = municipios.find((item) => item.id === id) ?? null;
+
+    if (!municipio) {
+      return localState({
+        analytics: null,
+        contratos: [],
+        despesas: [],
+        indicadores: [],
+        municipio,
+        receitas: [],
+        serieHistorica: [],
+      });
+    }
+
+    return localState({
+      analytics: getMunicipioAnalytics(municipio),
+      contratos: getMunicipioContratos(municipio.id),
+      despesas: getMunicipioDespesas(municipio.id),
+      indicadores: getMunicipioIndicadores(municipio.id),
+      municipio,
+      receitas: getMunicipioReceitas(municipio.id),
+      serieHistorica: getMunicipioSerieHistorica(municipio.id),
+    });
+  }, [id]);
 }
 
 export function useDashboardData() {
@@ -65,4 +112,11 @@ export function useRegionalAnalyticsData() {
 
 export function useReportsData() {
   return useMemo(() => localState(getAnalyticReports()), []);
+}
+
+export function useContratosData() {
+  return useMemo(() => localState({
+    contratos: getContratosMunicipais(),
+    municipios,
+  }), []);
 }

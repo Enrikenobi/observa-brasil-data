@@ -21,11 +21,12 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMunicipiosData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
   getMunicipioReceitas,
   getMunicipioSerieHistorica,
-  municipios,
+  type Municipio,
   type ReceitaMunicipal,
   type ReceitaOrigem,
 } from "@/lib/observa-data";
@@ -51,14 +52,14 @@ function aggregateReceitas(items: ReceitaMunicipal[]) {
     .sort((a, b) => b.valor - a.valor);
 }
 
-function getReceitasForScope(municipioId: string) {
+function getReceitasForScope(municipioId: string, municipios: Municipio[]) {
   if (municipioId === "todos") {
     return municipios.flatMap((municipio) => getMunicipioReceitas(municipio.id));
   }
   return getMunicipioReceitas(municipioId);
 }
 
-function getHistoricoForScope(municipioId: string) {
+function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
   if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
 
   const byYear = new Map<number, { exercicio: number; receita: number; fpm: number; receitaPropria: number }>();
@@ -75,9 +76,10 @@ function getHistoricoForScope(municipioId: string) {
 
 function ReceitasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
+  const { data: municipios } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
-  const receitas = useMemo(() => aggregateReceitas(getReceitasForScope(municipioId)), [municipioId]);
-  const historico = useMemo(() => getHistoricoForScope(municipioId), [municipioId]);
+  const receitas = useMemo(() => aggregateReceitas(getReceitasForScope(municipioId, municipios)), [municipioId, municipios]);
+  const historico = useMemo(() => getHistoricoForScope(municipioId, municipios), [municipioId, municipios]);
   const totalReceita = receitas.reduce((sum, receita) => sum + receita.valor, 0);
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const transferencias = receitas

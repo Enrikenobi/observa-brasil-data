@@ -25,13 +25,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMunicipiosData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
   getMunicipioDespesas,
   getMunicipioSerieHistorica,
-  municipios,
   type DespesaFuncao,
   type DespesaMunicipal,
+  type Municipio,
 } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/despesas")({
@@ -55,14 +56,14 @@ function aggregateDespesas(items: DespesaMunicipal[]) {
     .sort((a, b) => b.valor - a.valor);
 }
 
-function getDespesasForScope(municipioId: string) {
+function getDespesasForScope(municipioId: string, municipios: Municipio[]) {
   if (municipioId === "todos") {
     return municipios.flatMap((municipio) => getMunicipioDespesas(municipio.id));
   }
   return getMunicipioDespesas(municipioId);
 }
 
-function getHistoricoForScope(municipioId: string) {
+function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
   if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
 
   const byYear = new Map<number, { exercicio: number; receita: number; despesa: number; score: number }>();
@@ -81,9 +82,10 @@ function getHistoricoForScope(municipioId: string) {
 
 function DespesasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
+  const { data: municipios } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
-  const despesas = useMemo(() => aggregateDespesas(getDespesasForScope(municipioId)), [municipioId]);
-  const historico = useMemo(() => getHistoricoForScope(municipioId), [municipioId]);
+  const despesas = useMemo(() => aggregateDespesas(getDespesasForScope(municipioId, municipios)), [municipioId, municipios]);
+  const historico = useMemo(() => getHistoricoForScope(municipioId, municipios), [municipioId, municipios]);
   const totalDespesa = despesas.reduce((sum, despesa) => sum + despesa.valor, 0);
   const totalReceita = municipioId === "todos"
     ? municipios.reduce((sum, municipio) => sum + municipio.receita, 0)

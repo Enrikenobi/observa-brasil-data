@@ -52,6 +52,10 @@ Eles ainda retornam dados locais, mas ja usam o formato `data`, `isLoading`,
 `error`, `source` e `updatedAt` para facilitar a futura troca por TanStack
 Query ou `createServerFn` sem reescrever as telas.
 
+Cobertura atual: dashboard, lista de municipios, perfil municipal, alertas,
+mapa regional, relatorios e contratos. As paginas fiscais ja recebem a lista
+base por hook e mantem apenas agregacoes de apresentacao no proprio componente.
+
 ## Documentos relacionados
 
 - `docs/data-sync.md` descreve pipeline, fontes, validacao, versionamento e

@@ -23,11 +23,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMunicipiosData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
   getMunicipioReceitas,
   getMunicipioSerieHistorica,
-  municipios,
   type Municipio,
 } from "@/lib/observa-data";
 
@@ -77,7 +77,7 @@ function getFpmProfile(municipio: Municipio) {
   };
 }
 
-function getHistoricoForScope(municipioId: string) {
+function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
   if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
 
   const byYear = new Map<number, { exercicio: number; receita: number; fpm: number; receitaPropria: number }>();
@@ -94,10 +94,11 @@ function getHistoricoForScope(municipioId: string) {
 
 function FpmPage() {
   const [municipioId, setMunicipioId] = useState("todos");
+  const { data: municipios } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
-  const profiles = useMemo(() => municipios.map(getFpmProfile), []);
+  const profiles = useMemo(() => municipios.map(getFpmProfile), [municipios]);
   const scopedProfiles = municipioId === "todos" ? profiles : profiles.filter((profile) => profile.municipio.id === municipioId);
-  const historico = useMemo(() => getHistoricoForScope(municipioId), [municipioId]);
+  const historico = useMemo(() => getHistoricoForScope(municipioId, municipios), [municipioId, municipios]);
   const totalFpm = scopedProfiles.reduce((sum, profile) => sum + profile.fpm, 0);
   const totalReceita = scopedProfiles.reduce((sum, profile) => sum + profile.municipio.receita, 0);
   const totalTransferencias = scopedProfiles.reduce((sum, profile) => sum + profile.transferencias, 0);

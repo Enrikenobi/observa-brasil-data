@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMunicipiosData } from "@/hooks/use-observa-data";
 import {
   Table,
   TableBody,
@@ -46,7 +47,6 @@ import {
   getMunicipioContratos,
   getMunicipioDespesas,
   getMunicipioReceitas,
-  municipios,
   type Municipio,
 } from "@/lib/observa-data";
 
@@ -62,7 +62,15 @@ export const Route = createFileRoute("/comparador")({
 
 const colors = ["oklch(0.28 0.08 255)", "oklch(0.62 0.14 200)", "oklch(0.78 0.12 160)"];
 
-function MunicipioSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function MunicipioSelect({
+  municipios,
+  value,
+  onChange,
+}: {
+  municipios: Municipio[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
@@ -105,6 +113,7 @@ function ComparadorPage() {
   const [a, setA] = useState("0001");
   const [b, setB] = useState("0002");
   const [c, setC] = useState("0003");
+  const { data: municipios } = useMunicipiosData();
 
   const selected = useMemo(() => {
     return [a, b, c]
@@ -175,9 +184,9 @@ function ComparadorPage() {
       <PageHeader title="Comparador" description="Compare municípios por score, finanças, resultados sociais, alertas e contratos." />
 
       <div className="grid gap-3 md:grid-cols-3">
-        <MunicipioSelect value={a} onChange={setA} />
-        <MunicipioSelect value={b} onChange={setB} />
-        <MunicipioSelect value={c} onChange={setC} />
+        <MunicipioSelect municipios={municipios} value={a} onChange={setA} />
+        <MunicipioSelect municipios={municipios} value={b} onChange={setB} />
+        <MunicipioSelect municipios={municipios} value={c} onChange={setC} />
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

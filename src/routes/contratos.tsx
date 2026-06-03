@@ -22,11 +22,10 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useContratosData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
   formatDateBR,
-  getContratosMunicipais,
-  municipios,
   searchContratosMunicipais,
   type ContratoMunicipal,
 } from "@/lib/observa-data";
@@ -86,8 +85,9 @@ function ContratosPage() {
   const [municipioId, setMunicipioId] = useState("todos");
   const [categoria, setCategoria] = useState("todas");
   const [risco, setRisco] = useState<RiskFilter>("Todos");
+  const { data } = useContratosData();
+  const { contratos: allContratos, municipios } = data;
 
-  const allContratos = useMemo(() => getContratosMunicipais(), []);
   const categorias = Array.from(new Set(allContratos.map((contrato) => contrato.categoria))).sort();
 
   const filtered = useMemo(() => {

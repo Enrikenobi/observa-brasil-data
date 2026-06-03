@@ -10,8 +10,9 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { useMunicipiosData } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
-import { formatBRL, municipios, type Municipio } from "@/lib/observa-data";
+import { formatBRL, type Municipio } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/ranking")({
   head: () => ({
@@ -28,6 +29,7 @@ function RankingPage() {
   const [scope, setScope] = useState<RankingScope>("nacional");
   const [uf, setUf] = useState("todas");
   const [regiao, setRegiao] = useState("todas");
+  const { data: municipios } = useMunicipiosData();
 
   const rankingRows = useMemo(() => {
     return municipios.map((municipio) => {

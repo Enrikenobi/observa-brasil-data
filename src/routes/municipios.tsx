@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Search } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
@@ -12,8 +12,9 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { useMunicipiosIndexData } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
-import { filterMunicipios, formatNum, formatBRL, municipios } from "@/lib/observa-data";
+import { formatNum, formatBRL } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/municipios")({
   head: () => ({
@@ -29,12 +30,8 @@ function MunicipiosPage() {
   const [q, setQ] = useState("");
   const [uf, setUf] = useState<string>("todas");
   const [porte, setPorte] = useState<string>("todos");
-
-  const filtered = useMemo(() => {
-    return filterMunicipios({ query: q, uf, porte });
-  }, [q, uf, porte]);
-
-  const ufs = Array.from(new Set(municipios.map((m) => m.uf))).sort();
+  const { data } = useMunicipiosIndexData({ query: q, uf, porte });
+  const { filtered, municipios, ufs } = data;
 
   return (
     <div className="flex flex-col gap-6">
