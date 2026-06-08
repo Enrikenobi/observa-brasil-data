@@ -1,4 +1,4 @@
-import { getMunicipioReceitas, type Municipio } from "@/lib/observa-data";
+import { getMunicipioReceitas, type Municipio, type ReceitaMunicipal } from "@/lib/observa-data";
 
 export type RiskLevel = "Saudável" | "Info" | "Atenção" | "Crítico";
 
@@ -100,6 +100,11 @@ const ufRegiao: Record<string, string> = {
   TO: "Norte",
 };
 
+type AnalyticsOptions = {
+  receitas?: ReceitaMunicipal[];
+  receitasByMunicipio?: Map<string, ReceitaMunicipal[]>;
+};
+
 function clamp(value: number, min = 0, max = 100) {
   return Math.min(max, Math.max(min, value));
 }
@@ -193,9 +198,20 @@ function buildAlerts(municipio: Municipio, analytics: Omit<MunicipioAnalytics, "
   return alerts;
 }
 
-export function getMunicipioAnalytics(municipio: Municipio): MunicipioAnalytics {
+function getReceitasForMunicipio(municipioId: string, options?: AnalyticsOptions) {
+  return (
+    options?.receitas ??
+    options?.receitasByMunicipio?.get(municipioId) ??
+    getMunicipioReceitas(municipioId)
+  );
+}
+
+export function getMunicipioAnalytics(
+  municipio: Municipio,
+  options?: AnalyticsOptions,
+): MunicipioAnalytics {
   const fiscalPressure = municipio.despesa / Math.max(municipio.receita, 1);
-  const receitas = getMunicipioReceitas(municipio.id);
+  const receitas = getReceitasForMunicipio(municipio.id, options);
   const transferencias = receitas
     .filter((receita) => ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"].includes(receita.origem))
     .reduce((sum, receita) => sum + receita.valor, 0);
@@ -282,10 +298,10 @@ function alertSeverityWeight(level: RiskLevel) {
   return weights[level];
 }
 
-export function getGlobalAnalyticAlerts(municipios: Municipio[]) {
+export function getGlobalAnalyticAlerts(municipios: Municipio[], options?: AnalyticsOptions) {
   return municipios
     .flatMap((municipio, municipioIndex) =>
-      getMunicipioAnalytics(municipio).alerts.map((alert, alertIndex) => ({
+      getMunicipioAnalytics(municipio, options).alerts.map((alert, alertIndex) => ({
         ...alert,
         municipioId: municipio.id,
         municipio: municipio.nome,
@@ -301,11 +317,14 @@ export function getGlobalAnalyticAlerts(municipios: Municipio[]) {
     });
 }
 
-export function getRegionalAnalytics(municipios: Municipio[]): RegionalAnalytics[] {
+export function getRegionalAnalytics(
+  municipios: Municipio[],
+  options?: AnalyticsOptions,
+): RegionalAnalytics[] {
   const groups = new Map<string, Array<{ municipio: Municipio; analytics: MunicipioAnalytics }>>();
 
   municipios.forEach((municipio) => {
-    const analytics = getMunicipioAnalytics(municipio);
+    const analytics = getMunicipioAnalytics(municipio, options);
     const current = groups.get(analytics.regiao) ?? [];
     current.push({ municipio, analytics });
     groups.set(analytics.regiao, current);

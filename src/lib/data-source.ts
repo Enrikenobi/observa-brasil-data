@@ -1,7 +1,7 @@
 export type ObservaDataSourceMode = "mock" | "api";
 
 export type ObservaDataSourceInfo = {
-  kind: "mock" | "api-fallback";
+  kind: "mock" | "api" | "api-fallback";
   label: string;
   updatedAt: string;
   requestedMode: ObservaDataSourceMode;
@@ -27,21 +27,38 @@ export function getObservaApiBaseUrl() {
   return import.meta.env.VITE_OBSERVA_API_URL?.replace(/\/$/, "");
 }
 
+export function getApiDataSource(updatedAt: string): ObservaDataSourceInfo {
+  return {
+    kind: "api",
+    label: "API Observa Brasil",
+    updatedAt,
+    requestedMode: "api",
+    apiBaseUrl: getObservaApiBaseUrl(),
+    isFallback: false,
+  };
+}
+
+export function getApiFallbackDataSource(label: string): ObservaDataSourceInfo {
+  return {
+    kind: "api-fallback",
+    label,
+    updatedAt: mockDataSource.updatedAt,
+    requestedMode: "api",
+    apiBaseUrl: getObservaApiBaseUrl(),
+    isFallback: true,
+  };
+}
+
 export function getActiveDataSource(): ObservaDataSourceInfo {
   const requestedMode = getObservaDataSourceMode();
   const apiBaseUrl = getObservaApiBaseUrl();
 
   if (requestedMode === "api") {
-    return {
-      kind: "api-fallback",
-      label: apiBaseUrl
-        ? "API configurada; usando mock ate ativar consultas"
+    return getApiFallbackDataSource(
+      apiBaseUrl
+        ? "API configurada; aguardando carregamento"
         : "API selecionada sem URL; usando mock",
-      updatedAt: mockDataSource.updatedAt,
-      requestedMode,
-      apiBaseUrl,
-      isFallback: true,
-    };
+    );
   }
 
   return {

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import {
@@ -5,19 +6,17 @@ import {
   getMunicipioAnalytics,
   getRegionalAnalytics,
 } from "@/lib/analytics";
-import { getActiveDataSource, type ObservaDataSourceInfo } from "@/lib/data-source";
 import {
-  composicaoDespesas,
-  filterMunicipios,
-  getContratosMunicipais,
-  getMunicipioContratos,
-  getMunicipioDespesas,
-  getMunicipioIndicadores,
-  getMunicipioReceitas,
-  getMunicipioSerieHistorica,
-  municipios,
-  serieReceitaDespesa,
-} from "@/lib/observa-data";
+  getObservaApiBaseUrl,
+  getObservaDataSourceMode,
+  type ObservaDataSourceInfo,
+} from "@/lib/data-source";
+import {
+  getInitialObservaDomainData,
+  getObservaDomainData,
+  type ObservaRepositoryResult,
+} from "@/lib/data-repository";
+import { normalizeSearch, type ReceitaMunicipal } from "@/lib/observa-data";
 import { getAnalyticReports } from "@/lib/reports";
 
 type DataState<T> = {
@@ -28,20 +27,75 @@ type DataState<T> = {
   updatedAt: string;
 };
 
-function localState<T>(data: T): DataState<T> {
-  const source = getActiveDataSource();
+function toError(error: unknown) {
+  if (!error) return null;
+  return error instanceof Error ? error : new Error("Falha ao carregar dados.");
+}
 
+function useObservaDomainQuery() {
+  const requestedMode = getObservaDataSourceMode();
+  const apiBaseUrl = getObservaApiBaseUrl();
+
+  return useQuery({
+    queryKey: ["observa-domain-data", requestedMode, apiBaseUrl ?? ""],
+    queryFn: getObservaDomainData,
+    initialData: getInitialObservaDomainData,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+function repositoryState<T>(
+  repository: ObservaRepositoryResult,
+  data: T,
+  queryError: unknown,
+  isLoading: boolean,
+): DataState<T> {
   return {
     data,
-    error: null,
-    isLoading: false,
-    source,
-    updatedAt: source.updatedAt,
+    error: toError(queryError),
+    isLoading,
+    source: repository.source,
+    updatedAt: repository.source.updatedAt,
   };
 }
 
+function buildReceitasByMunicipio(receitas: ReceitaMunicipal[]) {
+  const map = new Map<string, ReceitaMunicipal[]>();
+  receitas.forEach((receita) => {
+    const current = map.get(receita.municipioId) ?? [];
+    current.push(receita);
+    map.set(receita.municipioId, current);
+  });
+  return map;
+}
+
+function filterMunicipiosData({
+  municipios,
+  porte,
+  query,
+  uf,
+}: {
+  municipios: ObservaRepositoryResult["data"]["municipios"];
+  query?: string;
+  uf?: string;
+  porte?: string;
+}) {
+  const normalized = normalizeSearch(query ?? "");
+
+  return municipios.filter((municipio) => {
+    if (uf && uf !== "todas" && municipio.uf !== uf) return false;
+    if (porte && porte !== "todos" && municipio.porte !== porte) return false;
+    if (normalized && !normalizeSearch(municipio.nome).includes(normalized)) return false;
+    return true;
+  });
+}
+
 export function useMunicipiosData() {
-  return useMemo(() => localState(municipios), []);
+  const query = useObservaDomainQuery();
+  return useMemo(
+    () => repositoryState(query.data, query.data.data.municipios, query.error, query.isLoading),
+    [query.data, query.error, query.isLoading],
+  );
 }
 
 export function useMunicipiosIndexData({
@@ -53,84 +107,150 @@ export function useMunicipiosIndexData({
   uf: string;
   porte: string;
 }) {
+  const queryResult = useObservaDomainQuery();
   return useMemo(() => {
+    const { municipios } = queryResult.data.data;
     const ufs = Array.from(new Set(municipios.map((municipio) => municipio.uf))).sort();
-    return localState({
-      filtered: filterMunicipios({ query, uf, porte }),
-      municipios,
-      ufs,
-    });
-  }, [query, uf, porte]);
+    return repositoryState(
+      queryResult.data,
+      {
+        filtered: filterMunicipiosData({ municipios, query, uf, porte }),
+        municipios,
+        ufs,
+      },
+      queryResult.error,
+      queryResult.isLoading,
+    );
+  }, [porte, query, queryResult.data, queryResult.error, queryResult.isLoading, uf]);
 }
 
 export function useMunicipioProfileData(id: string) {
+  const query = useObservaDomainQuery();
+
   return useMemo(() => {
-    const municipio = municipios.find((item) => item.id === id) ?? null;
+    const domain = query.data.data;
+    const municipio = domain.municipios.find((item) => item.id === id) ?? null;
+    const receitas = domain.receitasMunicipais.filter((item) => item.municipioId === id);
 
     if (!municipio) {
-      return localState({
-        analytics: null,
-        contratos: [],
-        despesas: [],
-        indicadores: [],
-        municipio,
-        receitas: [],
-        serieHistorica: [],
-      });
+      return repositoryState(
+        query.data,
+        {
+          analytics: null,
+          contratos: [],
+          despesas: [],
+          indicadores: [],
+          municipio,
+          receitas: [],
+          serieHistorica: [],
+        },
+        query.error,
+        query.isLoading,
+      );
     }
 
-    return localState({
-      analytics: getMunicipioAnalytics(municipio),
-      contratos: getMunicipioContratos(municipio.id),
-      despesas: getMunicipioDespesas(municipio.id),
-      indicadores: getMunicipioIndicadores(municipio.id),
-      municipio,
-      receitas: getMunicipioReceitas(municipio.id),
-      serieHistorica: getMunicipioSerieHistorica(municipio.id),
-    });
-  }, [id]);
+    return repositoryState(
+      query.data,
+      {
+        analytics: getMunicipioAnalytics(municipio, { receitas }),
+        contratos: domain.contratosMunicipais.filter((item) => item.municipioId === id),
+        despesas: domain.despesasMunicipais.filter((item) => item.municipioId === id),
+        indicadores: domain.indicadoresMunicipais.filter((item) => item.municipioId === id),
+        municipio,
+        receitas,
+        serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
+      },
+      query.error,
+      query.isLoading,
+    );
+  }, [id, query.data, query.error, query.isLoading]);
 }
 
 export function useDashboardData() {
+  const query = useObservaDomainQuery();
+
   return useMemo(() => {
-    const alertas = getGlobalAnalyticAlerts(municipios);
-    const totalReceita = municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
-    const totalDespesa = municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
-    const topReceitaPerCapita = [...municipios]
+    const domain = query.data.data;
+    const receitasByMunicipio = buildReceitasByMunicipio(domain.receitasMunicipais);
+    const alertas = getGlobalAnalyticAlerts(domain.municipios, { receitasByMunicipio });
+    const totalReceita = domain.municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
+    const totalDespesa = domain.municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
+    const topReceitaPerCapita = [...domain.municipios]
       .sort((a, b) => b.receitaPerCapita - a.receitaPerCapita)
       .slice(0, 10);
 
-    return localState({
-      alertas,
-      composicaoDespesas,
-      municipios,
-      serieReceitaDespesa,
-      topReceitaPerCapita,
-      totalDespesa,
-      totalReceita,
-    });
-  }, []);
+    return repositoryState(
+      query.data,
+      {
+        alertas,
+        composicaoDespesas: domain.composicaoDespesas,
+        municipios: domain.municipios,
+        serieReceitaDespesa: domain.serieReceitaDespesa,
+        topReceitaPerCapita,
+        totalDespesa,
+        totalReceita,
+      },
+      query.error,
+      query.isLoading,
+    );
+  }, [query.data, query.error, query.isLoading]);
 }
 
 export function useAlertsData() {
-  return useMemo(() => localState(getGlobalAnalyticAlerts(municipios)), []);
+  const query = useObservaDomainQuery();
+
+  return useMemo(() => {
+    const domain = query.data.data;
+    return repositoryState(
+      query.data,
+      getGlobalAnalyticAlerts(domain.municipios, {
+        receitasByMunicipio: buildReceitasByMunicipio(domain.receitasMunicipais),
+      }),
+      query.error,
+      query.isLoading,
+    );
+  }, [query.data, query.error, query.isLoading]);
 }
 
 export function useRegionalAnalyticsData() {
-  return useMemo(() => localState(getRegionalAnalytics(municipios)), []);
+  const query = useObservaDomainQuery();
+
+  return useMemo(() => {
+    const domain = query.data.data;
+    return repositoryState(
+      query.data,
+      getRegionalAnalytics(domain.municipios, {
+        receitasByMunicipio: buildReceitasByMunicipio(domain.receitasMunicipais),
+      }),
+      query.error,
+      query.isLoading,
+    );
+  }, [query.data, query.error, query.isLoading]);
 }
 
 export function useReportsData() {
-  return useMemo(() => localState(getAnalyticReports()), []);
+  const query = useObservaDomainQuery();
+
+  return useMemo(
+    () => repositoryState(query.data, getAnalyticReports(), query.error, query.isLoading),
+    [query.data, query.error, query.isLoading],
+  );
 }
 
 export function useContratosData() {
+  const query = useObservaDomainQuery();
+
   return useMemo(
     () =>
-      localState({
-        contratos: getContratosMunicipais(),
-        municipios,
-      }),
-    [],
+      repositoryState(
+        query.data,
+        {
+          contratos: query.data.data.contratosMunicipais,
+          municipios: query.data.data.municipios,
+        },
+        query.error,
+        query.isLoading,
+      ),
+    [query.data, query.error, query.isLoading],
   );
 }
