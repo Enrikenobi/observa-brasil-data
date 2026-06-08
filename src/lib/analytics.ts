@@ -183,7 +183,8 @@ function buildAlerts(municipio: Municipio, analytics: Omit<MunicipioAnalytics, "
     alerts.push({
       id: `${municipio.id}-score`,
       title: "Score municipal crítico",
-      description: "A combinação de indicadores fiscais e sociais coloca o município em faixa crítica.",
+      description:
+        "A combinação de indicadores fiscais e sociais coloca o município em faixa crítica.",
       level: "Crítico",
       source: "Score Municipal Observa Brasil",
     });
@@ -202,12 +203,16 @@ export function getMunicipioAnalytics(municipio: Municipio): MunicipioAnalytics 
   const receitaPropria = Math.max(0, municipio.receita - transferencias);
   const transferRatio = clamp(transferencias / Math.max(municipio.receita, 1), 0, 0.9);
   const receitaPropriaRatio = clamp(receitaPropria / Math.max(municipio.receita, 1), 0.08, 0.92);
-  const pibPerCapita = Math.round(municipio.receitaPerCapita * (7 + stableRatio(municipio.id, 23) * 8));
+  const pibPerCapita = Math.round(
+    municipio.receitaPerCapita * (7 + stableRatio(municipio.id, 23) * 8),
+  );
   const pib = Math.round((pibPerCapita * municipio.populacao) / 1_000_000);
   const educacao = clamp(municipio.idh * 100 + stableRatio(municipio.id, 31) * 8 - 4);
   const saude = clamp(72 + stableRatio(municipio.id, 37) * 20 - fiscalPressure * 8);
   const gestaoFiscal = clamp(100 - Math.abs(1 - fiscalPressure) * 85 - transferRatio * 20);
-  const infraestrutura = clamp(45 + municipio.eficiencia * 0.45 + stableRatio(municipio.id, 41) * 15);
+  const infraestrutura = clamp(
+    45 + municipio.eficiencia * 0.45 + stableRatio(municipio.id, 41) * 15,
+  );
   const transparencia = municipio.transparencia;
   const scoreBreakdown = {
     educacao,
@@ -238,7 +243,8 @@ export function getMunicipioAnalytics(municipio: Municipio): MunicipioAnalytics 
     autossuficienciaLabel: classifyAutossuficiencia(receitaPropriaRatio),
     ideb: Math.round((4.2 + educacao / 35) * 10) / 10,
     idhm: municipio.idh,
-    mortalidadeInfantil: Math.round((18 - saude / 10 + stableRatio(municipio.id, 43) * 3) * 10) / 10,
+    mortalidadeInfantil:
+      Math.round((18 - saude / 10 + stableRatio(municipio.id, 43) * 3) * 10) / 10,
     coberturaVacinal: Math.round(clamp(saude + 8, 50, 98) * 10) / 10,
     score,
     scoreBreakdown,
@@ -258,7 +264,8 @@ export function getScoreLabel(score: number) {
 }
 
 function alertCategory(source: string) {
-  if (source.includes("dependência fiscal") || source.includes("despesa / receita")) return "Gestão Fiscal";
+  if (source.includes("dependência fiscal") || source.includes("despesa / receita"))
+    return "Gestão Fiscal";
   if (source.includes("transparência")) return "Transparência";
   if (source.includes("eficiência")) return "Eficiência";
   if (source.includes("Score")) return "Score";
@@ -267,10 +274,10 @@ function alertCategory(source: string) {
 
 function alertSeverityWeight(level: RiskLevel) {
   const weights: Record<RiskLevel, number> = {
-    "Crítico": 4,
-    "Atenção": 3,
-    "Info": 2,
-    "Saudável": 1,
+    Crítico: 4,
+    Atenção: 3,
+    Info: 2,
+    Saudável: 1,
   };
   return weights[level];
 }
@@ -311,12 +318,22 @@ export function getRegionalAnalytics(municipios: Municipio[]): RegionalAnalytics
         regiao,
         municipios: rows.length,
         score: Math.round(rows.reduce((sum, row) => sum + row.analytics.score, 0) / count),
-        dependenciaFiscal: rows.reduce((sum, row) => sum + row.analytics.dependenciaFiscal, 0) / count,
-        autossuficiencia: rows.reduce((sum, row) => sum + row.analytics.autossuficiencia, 0) / count,
-        educacao: Math.round(rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.educacao, 0) / count),
-        saude: Math.round(rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.saude, 0) / count),
-        eficiencia: Math.round(rows.reduce((sum, row) => sum + row.municipio.eficiencia, 0) / count),
-        transparencia: Math.round(rows.reduce((sum, row) => sum + row.municipio.transparencia, 0) / count),
+        dependenciaFiscal:
+          rows.reduce((sum, row) => sum + row.analytics.dependenciaFiscal, 0) / count,
+        autossuficiencia:
+          rows.reduce((sum, row) => sum + row.analytics.autossuficiencia, 0) / count,
+        educacao: Math.round(
+          rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.educacao, 0) / count,
+        ),
+        saude: Math.round(
+          rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.saude, 0) / count,
+        ),
+        eficiencia: Math.round(
+          rows.reduce((sum, row) => sum + row.municipio.eficiencia, 0) / count,
+        ),
+        transparencia: Math.round(
+          rows.reduce((sum, row) => sum + row.municipio.transparencia, 0) / count,
+        ),
         alertas: rows.reduce((sum, row) => sum + row.analytics.alerts.length, 0),
       };
     })

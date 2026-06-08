@@ -1,11 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import {
-  Building2,
-  CircleDollarSign,
-  Landmark,
-  ShieldCheck,
-} from "lucide-react";
+import { Building2, CircleDollarSign, Landmark, ShieldCheck } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -30,7 +25,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useMunicipiosData } from "@/hooks/use-observa-data";
 import {
   Table,
@@ -54,7 +55,10 @@ export const Route = createFileRoute("/comparador")({
   head: () => ({
     meta: [
       { title: "Comparador — Observa Brasil" },
-      { name: "description", content: "Compare indicadores fiscais e sociais entre municípios brasileiros." },
+      {
+        name: "description",
+        content: "Compare indicadores fiscais e sociais entre municípios brasileiros.",
+      },
     ],
   }),
   component: ComparadorPage,
@@ -73,9 +77,15 @@ function MunicipioSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+      <SelectTrigger className="h-9">
+        <SelectValue />
+      </SelectTrigger>
       <SelectContent className="max-h-72">
-        {municipios.map((m) => <SelectItem key={m.id} value={m.id}>{m.nome} / {m.uf}</SelectItem>)}
+        {municipios.map((m) => (
+          <SelectItem key={m.id} value={m.id}>
+            {m.nome} / {m.uf}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
@@ -120,7 +130,7 @@ function ComparadorPage() {
       .map((id) => municipios.find((m) => m.id === id))
       .filter((m): m is Municipio => Boolean(m))
       .map(buildComparisonColumn);
-  }, [a, b, c]);
+  }, [a, b, c, municipios]);
 
   const radarData = [
     {
@@ -165,13 +175,34 @@ function ComparadorPage() {
   const rows = [
     { label: "UF", get: (col: (typeof selected)[number]) => col.municipio.uf },
     { label: "Região", get: (col: (typeof selected)[number]) => col.analytics.regiao },
-    { label: "População", get: (col: (typeof selected)[number]) => formatNum(col.municipio.populacao) },
+    {
+      label: "População",
+      get: (col: (typeof selected)[number]) => formatNum(col.municipio.populacao),
+    },
     { label: "Porte", get: (col: (typeof selected)[number]) => col.municipio.porte },
-    { label: "Score", get: (col: (typeof selected)[number]) => `${col.analytics.score} · ${getScoreLabel(col.analytics.score)}` },
-    { label: "Dependência fiscal", get: (col: (typeof selected)[number]) => `${formatPercent(col.analytics.dependenciaFiscal)} · ${col.analytics.dependenciaFiscalLabel}` },
-    { label: "Autossuficiência", get: (col: (typeof selected)[number]) => `${formatPercent(col.analytics.autossuficiencia)} · ${col.analytics.autossuficienciaLabel}` },
-    { label: "Receita total", get: (col: (typeof selected)[number]) => formatBRL(col.municipio.receita) },
-    { label: "Despesa total", get: (col: (typeof selected)[number]) => formatBRL(col.municipio.despesa) },
+    {
+      label: "Score",
+      get: (col: (typeof selected)[number]) =>
+        `${col.analytics.score} · ${getScoreLabel(col.analytics.score)}`,
+    },
+    {
+      label: "Dependência fiscal",
+      get: (col: (typeof selected)[number]) =>
+        `${formatPercent(col.analytics.dependenciaFiscal)} · ${col.analytics.dependenciaFiscalLabel}`,
+    },
+    {
+      label: "Autossuficiência",
+      get: (col: (typeof selected)[number]) =>
+        `${formatPercent(col.analytics.autossuficiencia)} · ${col.analytics.autossuficienciaLabel}`,
+    },
+    {
+      label: "Receita total",
+      get: (col: (typeof selected)[number]) => formatBRL(col.municipio.receita),
+    },
+    {
+      label: "Despesa total",
+      get: (col: (typeof selected)[number]) => formatBRL(col.municipio.despesa),
+    },
     { label: "FPM", get: (col: (typeof selected)[number]) => formatBRL(col.fpm) },
     { label: "Educação", get: (col: (typeof selected)[number]) => formatBRL(col.educacao) },
     { label: "Saúde", get: (col: (typeof selected)[number]) => formatBRL(col.saude) },
@@ -181,7 +212,10 @@ function ComparadorPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Comparador" description="Compare municípios por score, finanças, resultados sociais, alertas e contratos." />
+      <PageHeader
+        title="Comparador"
+        description="Compare municípios por score, finanças, resultados sociais, alertas e contratos."
+      />
 
       <div className="grid gap-3 md:grid-cols-3">
         <MunicipioSelect municipios={municipios} value={a} onChange={setA} />
@@ -194,14 +228,31 @@ function ComparadorPage() {
           <Card key={col.municipio.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="font-display text-lg font-semibold">{col.municipio.nome}<span className="ml-1 text-xs text-muted-foreground">/{col.municipio.uf}</span></div>
-                <div className="text-xs text-muted-foreground">{col.analytics.regiao} · {col.municipio.porte}</div>
+                <div className="font-display text-lg font-semibold">
+                  {col.municipio.nome}
+                  <span className="ml-1 text-xs text-muted-foreground">/{col.municipio.uf}</span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {col.analytics.regiao} · {col.municipio.porte}
+                </div>
               </div>
-              <Badge variant="secondary" className="tabular-nums">{col.analytics.score}</Badge>
+              <Badge variant="secondary" className="tabular-nums">
+                {col.analytics.score}
+              </Badge>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <KpiCard label="Dependência" value={formatPercent(col.analytics.dependenciaFiscal)} hint={col.analytics.dependenciaFiscalLabel} icon={Landmark} />
-              <KpiCard label="Autossuf." value={formatPercent(col.analytics.autossuficiencia)} hint={col.analytics.autossuficienciaLabel} icon={CircleDollarSign} />
+              <KpiCard
+                label="Dependência"
+                value={formatPercent(col.analytics.dependenciaFiscal)}
+                hint={col.analytics.dependenciaFiscalLabel}
+                icon={Landmark}
+              />
+              <KpiCard
+                label="Autossuf."
+                value={formatPercent(col.analytics.autossuficiencia)}
+                hint={col.analytics.autossuficienciaLabel}
+                icon={CircleDollarSign}
+              />
             </div>
             <div className="mt-4 space-y-2">
               <div className="flex items-center justify-between text-xs">
@@ -211,7 +262,9 @@ function ComparadorPage() {
               <Progress value={col.analytics.score} />
             </div>
             <Button asChild variant="outline" size="sm" className="mt-4 w-full">
-              <Link to="/municipios/$id" params={{ id: col.municipio.id }}>Abrir perfil</Link>
+              <Link to="/municipios/$id" params={{ id: col.municipio.id }}>
+                Abrir perfil
+              </Link>
             </Button>
           </Card>
         ))}
@@ -226,8 +279,12 @@ function ComparadorPage() {
                   <TableHead className="text-xs">Indicador</TableHead>
                   {selected.map((col) => (
                     <TableHead key={col.municipio.id} className="text-xs">
-                      <span className="block font-display text-sm" style={{ color: col.color }}>{col.municipio.nome}</span>
-                      <span className="text-[10px] font-normal text-muted-foreground">/{col.municipio.uf}</span>
+                      <span className="block font-display text-sm" style={{ color: col.color }}>
+                        {col.municipio.nome}
+                      </span>
+                      <span className="text-[10px] font-normal text-muted-foreground">
+                        /{col.municipio.uf}
+                      </span>
                     </TableHead>
                   ))}
                 </TableRow>
@@ -237,7 +294,9 @@ function ComparadorPage() {
                   <TableRow key={row.label}>
                     <TableCell className="text-xs text-muted-foreground">{row.label}</TableCell>
                     {selected.map((col) => (
-                      <TableCell key={col.municipio.id} className="font-medium tabular-nums">{row.get(col)}</TableCell>
+                      <TableCell key={col.municipio.id} className="font-medium tabular-nums">
+                        {row.get(col)}
+                      </TableCell>
                     ))}
                   </TableRow>
                 ))}
@@ -247,19 +306,48 @@ function ComparadorPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="font-display text-base">Radar analítico</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="font-display text-base">Radar analítico</CardTitle>
+          </CardHeader>
           <CardContent>
             <div className="h-80 w-full">
               <ResponsiveContainer>
                 <RadarChart data={radarData}>
                   <PolarGrid stroke="oklch(0.91 0.01 240)" />
-                  <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11, fill: "oklch(0.52 0.02 250)" }} />
+                  <PolarAngleAxis
+                    dataKey="axis"
+                    tick={{ fontSize: 11, fill: "oklch(0.52 0.02 250)" }}
+                  />
                   <PolarRadiusAxis tick={{ fontSize: 10 }} angle={90} domain={[0, 100]} />
-                  <Radar name={selected[0]?.municipio.nome ?? "A"} dataKey="A" stroke={colors[0]} fill={colors[0]} fillOpacity={0.25} />
-                  <Radar name={selected[1]?.municipio.nome ?? "B"} dataKey="B" stroke={colors[1]} fill={colors[1]} fillOpacity={0.2} />
-                  <Radar name={selected[2]?.municipio.nome ?? "C"} dataKey="C" stroke={colors[2]} fill={colors[2]} fillOpacity={0.2} />
+                  <Radar
+                    name={selected[0]?.municipio.nome ?? "A"}
+                    dataKey="A"
+                    stroke={colors[0]}
+                    fill={colors[0]}
+                    fillOpacity={0.25}
+                  />
+                  <Radar
+                    name={selected[1]?.municipio.nome ?? "B"}
+                    dataKey="B"
+                    stroke={colors[1]}
+                    fill={colors[1]}
+                    fillOpacity={0.2}
+                  />
+                  <Radar
+                    name={selected[2]?.municipio.nome ?? "C"}
+                    dataKey="C"
+                    stroke={colors[2]}
+                    fill={colors[2]}
+                    fillOpacity={0.2}
+                  />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 8,
+                      border: "1px solid oklch(0.91 0.01 240)",
+                      fontSize: 12,
+                    }}
+                  />
                 </RadarChart>
               </ResponsiveContainer>
             </div>
@@ -267,24 +355,47 @@ function ComparadorPage() {
         </Card>
       </div>
 
-      <ChartCard title="Receita, despesa e FPM" description="Comparação fiscal direta entre municípios selecionados">
+      <ChartCard
+        title="Receita, despesa e FPM"
+        description="Comparação fiscal direta entre municípios selecionados"
+      >
         <div className="h-80 w-full">
           <ResponsiveContainer>
             <BarChart data={barData} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
               <XAxis dataKey="municipio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
               <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-              <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+              <Tooltip
+                formatter={(value) => formatBRL(Number(value))}
+                contentStyle={{
+                  borderRadius: 8,
+                  border: "1px solid oklch(0.91 0.01 240)",
+                  fontSize: 12,
+                }}
+              />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="receita" name="Receita" fill="oklch(0.5 0.13 230)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="despesa" name="Despesa" fill="oklch(0.28 0.08 255)" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="receita"
+                name="Receita"
+                fill="oklch(0.5 0.13 230)"
+                radius={[4, 4, 0, 0]}
+              />
+              <Bar
+                dataKey="despesa"
+                name="Despesa"
+                fill="oklch(0.28 0.08 255)"
+                radius={[4, 4, 0, 0]}
+              />
               <Bar dataKey="fpm" name="FPM" fill="oklch(0.78 0.12 160)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </ChartCard>
 
-      <ChartCard title="Alertas comparados" description="Principais eventos gerados pelo motor analítico para cada município">
+      <ChartCard
+        title="Alertas comparados"
+        description="Principais eventos gerados pelo motor analítico para cada município"
+      >
         <div className="grid gap-3 md:grid-cols-3">
           {selected.map((col) => (
             <Card key={col.municipio.id} className="p-4">
@@ -315,7 +426,10 @@ function ComparadorPage() {
         </div>
       </ChartCard>
 
-      <ChartCard title="Contratos e concentração" description="Volume contratado e quantidade de contratos vinculados">
+      <ChartCard
+        title="Contratos e concentração"
+        description="Volume contratado e quantidade de contratos vinculados"
+      >
         <div className="grid gap-3 md:grid-cols-3">
           {selected.map((col) => (
             <Card key={col.municipio.id} className="p-4">

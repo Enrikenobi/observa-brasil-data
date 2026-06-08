@@ -1,4 +1,8 @@
-import { getGlobalAnalyticAlerts, getMunicipioAnalytics, getRegionalAnalytics } from "@/lib/analytics";
+import {
+  getGlobalAnalyticAlerts,
+  getMunicipioAnalytics,
+  getRegionalAnalytics,
+} from "@/lib/analytics";
 import {
   fontesDados,
   formatBRL,
@@ -37,7 +41,8 @@ function municipalReport(municipio: Municipio): AnalyticReport {
     id: `municipal-${municipio.id}`,
     kind: "Municipal",
     title: `Relatório Municipal — ${municipio.nome}/${municipio.uf}`,
-    description: "Leitura fiscal, social e contratual do município com score, dependência fiscal e alertas analíticos.",
+    description:
+      "Leitura fiscal, social e contratual do município com score, dependência fiscal e alertas analíticos.",
     updatedAt: "2026-06-02",
     pages: 36 + analytics.alerts.length * 2,
     subject: `${municipio.nome}/${municipio.uf}`,
@@ -50,7 +55,10 @@ function municipalReport(municipio: Municipio): AnalyticReport {
       { label: "Receita total", value: formatBRL(municipio.receita) },
       { label: "Despesa total", value: formatBRL(municipio.despesa) },
       { label: "Despesa com pessoal", value: formatBRL(pessoal) },
-      { label: "Contratos", value: formatBRL(contratos.reduce((sum, contrato) => sum + contrato.valor, 0)) },
+      {
+        label: "Contratos",
+        value: formatBRL(contratos.reduce((sum, contrato) => sum + contrato.valor, 0)),
+      },
     ],
     sources: ["SICONFI", "IBGE Cidades", "DATASUS", "INEP", "Portal da Transparência"],
   };
@@ -61,14 +69,18 @@ function executiveReport(): AnalyticReport {
   const regions = getRegionalAnalytics(municipios);
   const totalReceita = municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
   const totalDespesa = municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
-  const avgScore = Math.round(municipios.reduce((sum, municipio) => sum + getMunicipioAnalytics(municipio).score, 0) / municipios.length);
+  const avgScore = Math.round(
+    municipios.reduce((sum, municipio) => sum + getMunicipioAnalytics(municipio).score, 0) /
+      municipios.length,
+  );
   const topRegion = regions[0];
 
   return {
     id: "executivo-nacional",
     kind: "Executivo",
     title: "Relatório Executivo Nacional",
-    description: "Síntese nacional de gestão fiscal, score municipal, alertas e distribuição regional.",
+    description:
+      "Síntese nacional de gestão fiscal, score municipal, alertas e distribuição regional.",
     updatedAt: "2026-06-02",
     pages: 42,
     subject: "Brasil",
@@ -98,7 +110,8 @@ function comparativeReport(): AnalyticReport {
     id: "comparativo-score",
     kind: "Comparativo",
     title: "Relatório Comparativo de Score Municipal",
-    description: "Comparação entre municípios por score, dependência fiscal, autossuficiência e alertas.",
+    description:
+      "Comparação entre municípios por score, dependência fiscal, autossuficiência e alertas.",
     updatedAt: "2026-06-02",
     pages: 58,
     subject: "Ranking comparativo",
@@ -126,7 +139,8 @@ function technicalReport(): AnalyticReport {
     id: "tecnico-metodologico",
     kind: "Técnico",
     title: "Relatório Técnico do Motor Analítico",
-    description: "Metodologia dos indicadores, regras de alerta, contratos, fontes e limitações da base demonstrativa.",
+    description:
+      "Metodologia dos indicadores, regras de alerta, contratos, fontes e limitações da base demonstrativa.",
     updatedAt: "2026-06-02",
     pages: 74,
     subject: "Metodologia analítica",

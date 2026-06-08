@@ -20,7 +20,13 @@ import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useMunicipiosData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
@@ -35,13 +41,27 @@ export const Route = createFileRoute("/receitas")({
   head: () => ({
     meta: [
       { title: "Receitas — Observa Brasil" },
-      { name: "description", content: "Análise das receitas municipais por origem, FPM, transferências e série histórica." },
+      {
+        name: "description",
+        content:
+          "Análise das receitas municipais por origem, FPM, transferências e série histórica.",
+      },
     ],
   }),
   component: ReceitasPage,
 });
 
-const colors = ["oklch(0.28 0.08 255)", "oklch(0.5 0.13 230)", "oklch(0.62 0.14 200)", "oklch(0.72 0.13 230)", "oklch(0.78 0.12 160)", "oklch(0.55 0.18 30)", "oklch(0.65 0.15 145)", "oklch(0.7 0.18 300)", "oklch(0.6 0.04 240)"];
+const colors = [
+  "oklch(0.28 0.08 255)",
+  "oklch(0.5 0.13 230)",
+  "oklch(0.62 0.14 200)",
+  "oklch(0.72 0.13 230)",
+  "oklch(0.78 0.12 160)",
+  "oklch(0.55 0.18 30)",
+  "oklch(0.65 0.15 145)",
+  "oklch(0.7 0.18 300)",
+  "oklch(0.6 0.04 240)",
+];
 const transferOrigins: ReceitaOrigem[] = ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"];
 
 function aggregateReceitas(items: ReceitaMunicipal[]) {
@@ -62,14 +82,24 @@ function getReceitasForScope(municipioId: string, municipios: Municipio[]) {
 function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
   if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
 
-  const byYear = new Map<number, { exercicio: number; receita: number; fpm: number; receitaPropria: number }>();
-  municipios.flatMap((municipio) => getMunicipioSerieHistorica(municipio.id)).forEach((row) => {
-    const current = byYear.get(row.exercicio) ?? { exercicio: row.exercicio, receita: 0, fpm: 0, receitaPropria: 0 };
-    current.receita += row.receita;
-    current.fpm += row.fpm;
-    current.receitaPropria += row.receitaPropria;
-    byYear.set(row.exercicio, current);
-  });
+  const byYear = new Map<
+    number,
+    { exercicio: number; receita: number; fpm: number; receitaPropria: number }
+  >();
+  municipios
+    .flatMap((municipio) => getMunicipioSerieHistorica(municipio.id))
+    .forEach((row) => {
+      const current = byYear.get(row.exercicio) ?? {
+        exercicio: row.exercicio,
+        receita: 0,
+        fpm: 0,
+        receitaPropria: 0,
+      };
+      current.receita += row.receita;
+      current.fpm += row.fpm;
+      current.receitaPropria += row.receitaPropria;
+      byYear.set(row.exercicio, current);
+    });
 
   return Array.from(byYear.values()).sort((a, b) => a.exercicio - b.exercicio);
 }
@@ -78,8 +108,14 @@ function ReceitasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
   const { data: municipios } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
-  const receitas = useMemo(() => aggregateReceitas(getReceitasForScope(municipioId, municipios)), [municipioId, municipios]);
-  const historico = useMemo(() => getHistoricoForScope(municipioId, municipios), [municipioId, municipios]);
+  const receitas = useMemo(
+    () => aggregateReceitas(getReceitasForScope(municipioId, municipios)),
+    [municipioId, municipios],
+  );
+  const historico = useMemo(
+    () => getHistoricoForScope(municipioId, municipios),
+    [municipioId, municipios],
+  );
   const totalReceita = receitas.reduce((sum, receita) => sum + receita.valor, 0);
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const transferencias = receitas
@@ -97,11 +133,15 @@ function ReceitasPage() {
         description="Composição das receitas por origem, dependência de transferências e evolução histórica."
         actions={
           <Select value={municipioId} onValueChange={setMunicipioId}>
-            <SelectTrigger className="h-9 w-64"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-64">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent className="max-h-72">
               <SelectItem value="todos">Visão nacional agregada</SelectItem>
               {municipios.map((municipio) => (
-                <SelectItem key={municipio.id} value={municipio.id}>{municipio.nome} / {municipio.uf}</SelectItem>
+                <SelectItem key={municipio.id} value={municipio.id}>
+                  {municipio.nome} / {municipio.uf}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -111,51 +151,131 @@ function ReceitasPage() {
       {selectedMunicipio && (
         <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="text-xs uppercase tracking-wider text-muted-foreground">Município selecionado</div>
-            <div className="font-display text-lg font-semibold">{selectedMunicipio.nome}/{selectedMunicipio.uf}</div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">
+              Município selecionado
+            </div>
+            <div className="font-display text-lg font-semibold">
+              {selectedMunicipio.nome}/{selectedMunicipio.uf}
+            </div>
           </div>
-          <Link to="/municipios/$id" params={{ id: selectedMunicipio.id }} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+          <Link
+            to="/municipios/$id"
+            params={{ id: selectedMunicipio.id }}
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
             Abrir perfil
           </Link>
         </Card>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Receita total" value={formatBRL(totalReceita)} icon={Wallet} hint={municipioId === "todos" ? "agregado da amostra" : "exercício 2025"} />
-        <KpiCard label="Maior fonte" value={maiorFonte?.origem ?? "-"} hint={maiorFonte ? formatBRL(maiorFonte.valor) : undefined} icon={TrendingUp} />
-        <KpiCard label="FPM" value={formatBRL(fpm)} icon={Coins} hint={`${totalReceita ? Math.round((fpm / totalReceita) * 100) : 0}% da receita`} />
-        <KpiCard label="Arrecadação própria" value={`${arrecadacaoPropria}%`} icon={Receipt} hint={`${dependencia}% dependência`} />
+        <KpiCard
+          label="Receita total"
+          value={formatBRL(totalReceita)}
+          icon={Wallet}
+          hint={municipioId === "todos" ? "agregado da amostra" : "exercício 2025"}
+        />
+        <KpiCard
+          label="Maior fonte"
+          value={maiorFonte?.origem ?? "-"}
+          hint={maiorFonte ? formatBRL(maiorFonte.valor) : undefined}
+          icon={TrendingUp}
+        />
+        <KpiCard
+          label="FPM"
+          value={formatBRL(fpm)}
+          icon={Coins}
+          hint={`${totalReceita ? Math.round((fpm / totalReceita) * 100) : 0}% da receita`}
+        />
+        <KpiCard
+          label="Arrecadação própria"
+          value={`${arrecadacaoPropria}%`}
+          icon={Receipt}
+          hint={`${dependencia}% dependência`}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Composição das receitas" description="Distribuição por origem no exercício de 2025">
+        <ChartCard
+          title="Composição das receitas"
+          description="Distribuição por origem no exercício de 2025"
+        >
           <div className="h-80 w-full">
             <ResponsiveContainer>
               <BarChart data={receitas} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis dataKey="origem" stroke="oklch(0.52 0.02 250)" fontSize={11} interval={0} angle={-15} textAnchor="end" height={60} />
+                <XAxis
+                  dataKey="origem"
+                  stroke="oklch(0.52 0.02 250)"
+                  fontSize={11}
+                  interval={0}
+                  angle={-15}
+                  textAnchor="end"
+                  height={60}
+                />
                 <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                <Tooltip
+                  formatter={(value) => formatBRL(Number(value))}
+                  contentStyle={{
+                    borderRadius: 8,
+                    border: "1px solid oklch(0.91 0.01 240)",
+                    fontSize: 12,
+                  }}
+                />
                 <Bar dataKey="valor" radius={[4, 4, 0, 0]}>
-                  {receitas.map((_, index) => <Cell key={index} fill={colors[index % colors.length]} />)}
+                  {receitas.map((_, index) => (
+                    <Cell key={index} fill={colors[index % colors.length]} />
+                  ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>
 
-        <ChartCard title="Evolução histórica" description="Receita total, FPM e receita própria por exercício">
+        <ChartCard
+          title="Evolução histórica"
+          description="Receita total, FPM e receita própria por exercício"
+        >
           <div className="h-80 w-full">
             <ResponsiveContainer>
               <LineChart data={historico} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
                 <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
                 <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip formatter={(value) => formatBRL(Number(value))} contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.91 0.01 240)", fontSize: 12 }} />
+                <Tooltip
+                  formatter={(value) => formatBRL(Number(value))}
+                  contentStyle={{
+                    borderRadius: 8,
+                    border: "1px solid oklch(0.91 0.01 240)",
+                    fontSize: 12,
+                  }}
+                />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="receita" name="Receita total" stroke="oklch(0.5 0.13 230)" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="fpm" name="FPM" stroke="oklch(0.78 0.12 160)" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 2 }} />
-                <Line type="monotone" dataKey="receitaPropria" name="Receita própria" stroke="oklch(0.28 0.08 255)" strokeWidth={2} dot={{ r: 2 }} />
+                <Line
+                  type="monotone"
+                  dataKey="receita"
+                  name="Receita total"
+                  stroke="oklch(0.5 0.13 230)"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="fpm"
+                  name="FPM"
+                  stroke="oklch(0.78 0.12 160)"
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  dot={{ r: 2 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="receitaPropria"
+                  name="Receita própria"
+                  stroke="oklch(0.28 0.08 255)"
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -166,10 +286,18 @@ function ReceitasPage() {
         <table className="w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Origem</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Participação</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Valor</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Tipo</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                Origem
+              </th>
+              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                Participação
+              </th>
+              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                Valor
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                Tipo
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -178,7 +306,9 @@ function ReceitasPage() {
               return (
                 <tr key={receita.origem} className="border-t border-border">
                   <td className="px-4 py-3 font-medium">{receita.origem}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{totalReceita ? Math.round((receita.valor / totalReceita) * 100) : 0}%</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {totalReceita ? Math.round((receita.valor / totalReceita) * 100) : 0}%
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatBRL(receita.valor)}</td>
                   <td className="px-4 py-3">
                     <Badge variant="secondary" className="text-xs">
@@ -198,11 +328,15 @@ function ReceitasPage() {
             <Landmark className="h-3.5 w-3.5" />
             Transferências
           </div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">{formatBRL(transferencias)}</div>
+          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+            {formatBRL(transferencias)}
+          </div>
         </div>
         <div className="rounded-md bg-muted/40 p-3">
           <div className="text-xs text-muted-foreground">Receita própria</div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">{formatBRL(receitaPropria)}</div>
+          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+            {formatBRL(receitaPropria)}
+          </div>
         </div>
         <div className="rounded-md bg-muted/40 p-3">
           <div className="text-xs text-muted-foreground">Dependência fiscal</div>

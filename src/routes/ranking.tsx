@@ -5,10 +5,19 @@ import { Medal, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
 import { useMunicipiosData } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
@@ -18,7 +27,11 @@ export const Route = createFileRoute("/ranking")({
   head: () => ({
     meta: [
       { title: "Ranking Nacional — Observa Brasil" },
-      { name: "description", content: "Classificação nacional dos municípios por transparência, eficiência fiscal e indicadores sociais." },
+      {
+        name: "description",
+        content:
+          "Classificação nacional dos municípios por transparência, eficiência fiscal e indicadores sociais.",
+      },
     ],
   }),
   component: RankingPage,
@@ -40,7 +53,7 @@ function RankingPage() {
         value: getRankingMetricValue(municipio, ind),
       };
     });
-  }, [ind]);
+  }, [ind, municipios]);
 
   const ufs = Array.from(new Set(municipios.map((m) => m.uf))).sort();
   const regioes = Array.from(new Set(rankingRows.map((row) => row.analytics.regiao))).sort();
@@ -48,7 +61,9 @@ function RankingPage() {
   const filtered = useMemo(() => {
     return rankingRows
       .filter((row) => scope !== "estadual" || uf === "todas" || row.municipio.uf === uf)
-      .filter((row) => scope !== "regional" || regiao === "todas" || row.analytics.regiao === regiao)
+      .filter(
+        (row) => scope !== "regional" || regiao === "todas" || row.analytics.regiao === regiao,
+      )
       .sort((a, b) => b.value - a.value)
       .slice(0, 30);
   }, [rankingRows, regiao, scope, uf]);
@@ -63,7 +78,9 @@ function RankingPage() {
         actions={
           <>
             <Select value={scope} onValueChange={(v) => setScope(v as RankingScope)}>
-              <SelectTrigger className="h-9 w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 w-36">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="nacional">Nacional</SelectItem>
                 <SelectItem value="estadual">Estadual</SelectItem>
@@ -72,26 +89,44 @@ function RankingPage() {
             </Select>
             {scope === "estadual" && (
               <Select value={uf} onValueChange={setUf}>
-                <SelectTrigger className="h-9 w-28"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 w-28">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todas">UFs</SelectItem>
-                  {ufs.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                  {ufs.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             )}
             {scope === "regional" && (
               <Select value={regiao} onValueChange={setRegiao}>
-                <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 w-44">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todas">Regiões</SelectItem>
-                  {regioes.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                  {regioes.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             )}
             <Select value={ind} onValueChange={(v) => setInd(v as RankingMetricKey)}>
-              <SelectTrigger className="h-9 w-56"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 w-56">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {rankingMetrics.map((i) => <SelectItem key={i.key} value={i.key}>{i.label}</SelectItem>)}
+                {rankingMetrics.map((i) => (
+                  <SelectItem key={i.key} value={i.key}>
+                    {i.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </>
@@ -101,17 +136,28 @@ function RankingPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         {filtered.slice(0, 3).map((row, i) => {
           const m = row.municipio;
-          const colors = ["bg-[color:oklch(0.85_0.13_85)]", "bg-[color:oklch(0.82_0.02_240)]", "bg-[color:oklch(0.65_0.1_45)]"];
+          const colors = [
+            "bg-[color:oklch(0.85_0.13_85)]",
+            "bg-[color:oklch(0.82_0.02_240)]",
+            "bg-[color:oklch(0.65_0.1_45)]",
+          ];
           const Icon = i === 0 ? Trophy : Medal;
           return (
             <Card key={m.id} className="p-5">
               <div className="flex items-center gap-3">
-                <div className={`flex h-12 w-12 items-center justify-center rounded-full ${colors[i]} text-white`}>
+                <div
+                  className={`flex h-12 w-12 items-center justify-center rounded-full ${colors[i]} text-white`}
+                >
                   <Icon className="h-6 w-6" />
                 </div>
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">#{i + 1}</div>
-                  <div className="font-display text-lg font-semibold">{m.nome}<span className="ml-1 text-xs font-normal text-muted-foreground">/{m.uf}</span></div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                    #{i + 1}
+                  </div>
+                  <div className="font-display text-lg font-semibold">
+                    {m.nome}
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">/{m.uf}</span>
+                  </div>
                   <div className="text-xs text-muted-foreground">{row.analytics.regiao}</div>
                 </div>
                 <div className="ml-auto font-display text-2xl font-semibold tabular-nums text-primary">
@@ -140,7 +186,9 @@ function RankingPage() {
             <TableBody>
               {filtered.map((row, i) => (
                 <TableRow key={row.municipio.id}>
-                  <TableCell className="font-display font-semibold text-primary tabular-nums">#{i + 1}</TableCell>
+                  <TableCell className="font-display font-semibold text-primary tabular-nums">
+                    #{i + 1}
+                  </TableCell>
                   <TableCell className="font-medium">
                     <Link
                       to="/municipios/$id"
@@ -151,8 +199,12 @@ function RankingPage() {
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{row.municipio.uf}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{row.analytics.regiao}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{row.municipio.porte}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {row.analytics.regiao}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {row.municipio.porte}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
                     {formatRankingMetricValue(row.value, activeMetric)}
                   </TableCell>
@@ -163,7 +215,10 @@ function RankingPage() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell
+                    colSpan={7}
+                    className="py-10 text-center text-sm text-muted-foreground"
+                  >
                     Nenhum município disponível para este indicador.
                   </TableCell>
                 </TableRow>

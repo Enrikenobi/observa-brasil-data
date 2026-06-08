@@ -82,7 +82,18 @@ export const fonteDadosSchema = z.object({
 export const receitaMunicipalSchema = z.object({
   municipioId: z.string(),
   exercicio: z.number().int(),
-  origem: z.enum(["FPM", "ICMS", "IPTU", "ISS", "Fundeb", "SUS", "Convênios", "Emendas", "Royalties", "Outras"]),
+  origem: z.enum([
+    "FPM",
+    "ICMS",
+    "IPTU",
+    "ISS",
+    "Fundeb",
+    "SUS",
+    "Convênios",
+    "Emendas",
+    "Royalties",
+    "Outras",
+  ]),
   valor: z.number().nonnegative(),
   fonteId: z.string(),
 });
@@ -90,7 +101,17 @@ export const receitaMunicipalSchema = z.object({
 export const despesaMunicipalSchema = z.object({
   municipioId: z.string(),
   exercicio: z.number().int(),
-  funcao: z.enum(["Educação", "Saúde", "Pessoal", "Infraestrutura", "Administração", "Transporte", "Cultura", "Assistência Social", "Outras"]),
+  funcao: z.enum([
+    "Educação",
+    "Saúde",
+    "Pessoal",
+    "Infraestrutura",
+    "Administração",
+    "Transporte",
+    "Cultura",
+    "Assistência Social",
+    "Outras",
+  ]),
   valor: z.number().nonnegative(),
   fonteId: z.string(),
 });

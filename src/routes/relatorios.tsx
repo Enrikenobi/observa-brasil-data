@@ -6,7 +6,13 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useReportsData } from "@/hooks/use-observa-data";
 import { formatDateBR } from "@/lib/observa-data";
 import type { ReportKind } from "@/lib/reports";
@@ -15,7 +21,10 @@ export const Route = createFileRoute("/relatorios")({
   head: () => ({
     meta: [
       { title: "Relatórios — Observa Brasil" },
-      { name: "description", content: "Biblioteca de relatórios analíticos sobre gestão pública municipal." },
+      {
+        name: "description",
+        content: "Biblioteca de relatórios analíticos sobre gestão pública municipal.",
+      },
     ],
   }),
   component: RelatoriosPage,
@@ -43,7 +52,11 @@ function RelatoriosPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {filters.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+              {filters.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {item}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         }
@@ -62,8 +75,12 @@ function RelatoriosPage() {
               <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {executive.metrics.map((metric) => (
                   <div key={metric.label} className="rounded-md bg-muted/40 p-3">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{metric.label}</div>
-                    <div className="mt-1 font-display text-lg font-semibold tabular-nums">{metric.value}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      {metric.label}
+                    </div>
+                    <div className="mt-1 font-display text-lg font-semibold tabular-nums">
+                      {metric.value}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -88,7 +105,9 @@ function RelatoriosPage() {
 
             <div>
               <h3 className="font-display text-base font-semibold leading-snug">{report.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{report.description}</p>
+              <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
+                {report.description}
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -102,14 +121,19 @@ function RelatoriosPage() {
 
             <div className="space-y-2">
               {report.highlights.slice(0, 3).map((highlight) => (
-                <div key={highlight} className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-muted-foreground">
+                <div
+                  key={highlight}
+                  className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-muted-foreground"
+                >
                   {highlight}
                 </div>
               ))}
             </div>
 
             <div className="mt-auto flex items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span>{report.pages} páginas · {formatDateBR(report.updatedAt)}</span>
+              <span>
+                {report.pages} páginas · {formatDateBR(report.updatedAt)}
+              </span>
               <span>{report.sources.length} fontes</span>
             </div>
 

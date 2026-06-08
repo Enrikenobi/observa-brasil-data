@@ -5,18 +5,24 @@ import { PageHeader } from "@/components/page-header";
 import { BrazilMapPlaceholder } from "@/components/brazil-map-placeholder";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  getRegionalMetricValue,
-  type GeoMetricKey,
-} from "@/lib/analytics";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { getRegionalMetricValue, type GeoMetricKey } from "@/lib/analytics";
 import { useRegionalAnalyticsData } from "@/hooks/use-observa-data";
 
 export const Route = createFileRoute("/mapa")({
   head: () => ({
     meta: [
       { title: "Mapa Interativo — Observa Brasil" },
-      { name: "description", content: "Visualização geográfica dos indicadores municipais por região." },
+      {
+        name: "description",
+        content: "Visualização geográfica dos indicadores municipais por região.",
+      },
     ],
   }),
   component: MapaPage,
@@ -41,9 +47,12 @@ function MapaPage() {
   const values = Object.fromEntries(
     regions.map((region) => [region.regiao, getRegionalMetricValue(region, metric)]),
   );
-  const sorted = [...regions].sort((a, b) => getRegionalMetricValue(b, metric) - getRegionalMetricValue(a, metric));
+  const sorted = [...regions].sort(
+    (a, b) => getRegionalMetricValue(b, metric) - getRegionalMetricValue(a, metric),
+  );
   const nationalAverage = Math.round(
-    sorted.reduce((sum, region) => sum + getRegionalMetricValue(region, metric), 0) / Math.max(sorted.length, 1),
+    sorted.reduce((sum, region) => sum + getRegionalMetricValue(region, metric), 0) /
+      Math.max(sorted.length, 1),
   );
 
   return (
@@ -60,18 +69,26 @@ function MapaPage() {
 
         <div className="flex flex-col gap-4">
           <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold">Indicador</CardTitle></CardHeader>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">Indicador</CardTitle>
+            </CardHeader>
             <CardContent className="space-y-3">
               <Select value={metric} onValueChange={(value) => setMetric(value as GeoMetricKey)}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   {metricOptions.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                    <SelectItem key={option.key} value={option.key}>
+                      {option.label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Select value={year} onValueChange={setYear}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="2025">2025</SelectItem>
                   <SelectItem value="2024">2024</SelectItem>
@@ -81,31 +98,47 @@ function MapaPage() {
               <div className="rounded-md bg-muted/40 p-3 text-sm">
                 <div className="text-xs text-muted-foreground">Média nacional regional</div>
                 <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-primary">
-                  {nationalAverage}{selectedMetric.suffix}
+                  {nationalAverage}
+                  {selectedMetric.suffix}
                 </div>
               </div>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold">Resumo por região</CardTitle></CardHeader>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">Resumo por região</CardTitle>
+            </CardHeader>
             <CardContent className="space-y-3 text-sm">
               {sorted.map((region, index) => {
                 const value = getRegionalMetricValue(region, metric);
-                const width = metric === "alertas" ? Math.min(100, value * 10) : Math.min(100, value);
+                const width =
+                  metric === "alertas" ? Math.min(100, value * 10) : Math.min(100, value);
                 return (
                   <div key={region.regiao} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">{region.regiao}</span>
                       <div className="flex items-center gap-2">
-                        {index === 0 && <Badge variant="secondary" className="text-[10px]">top</Badge>}
-                        <span className="tabular-nums font-medium">{value}{selectedMetric.suffix}</span>
+                        {index === 0 && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            top
+                          </Badge>
+                        )}
+                        <span className="tabular-nums font-medium">
+                          {value}
+                          {selectedMetric.suffix}
+                        </span>
                       </div>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${width}%` }} />
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width: `${width}%` }}
+                      />
                     </div>
-                    <div className="text-[10px] text-muted-foreground">{region.municipios} municípios monitorados · {region.alertas} alertas</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {region.municipios} municípios monitorados · {region.alertas} alertas
+                    </div>
                   </div>
                 );
               })}

@@ -42,15 +42,23 @@ export function useMunicipiosData() {
   return useMemo(() => localState(municipios), []);
 }
 
-export function useMunicipiosIndexData(filters: { query: string; uf: string; porte: string }) {
+export function useMunicipiosIndexData({
+  query,
+  uf,
+  porte,
+}: {
+  query: string;
+  uf: string;
+  porte: string;
+}) {
   return useMemo(() => {
     const ufs = Array.from(new Set(municipios.map((municipio) => municipio.uf))).sort();
     return localState({
-      filtered: filterMunicipios(filters),
+      filtered: filterMunicipios({ query, uf, porte }),
       municipios,
       ufs,
     });
-  }, [filters.query, filters.uf, filters.porte]);
+  }, [query, uf, porte]);
 }
 
 export function useMunicipioProfileData(id: string) {
@@ -115,8 +123,12 @@ export function useReportsData() {
 }
 
 export function useContratosData() {
-  return useMemo(() => localState({
-    contratos: getContratosMunicipais(),
-    municipios,
-  }), []);
+  return useMemo(
+    () =>
+      localState({
+        contratos: getContratosMunicipais(),
+        municipios,
+      }),
+    [],
+  );
 }

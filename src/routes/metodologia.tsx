@@ -11,7 +11,11 @@ export const Route = createFileRoute("/metodologia")({
   head: () => ({
     meta: [
       { title: "Metodologia — Observa Brasil" },
-      { name: "description", content: "Fontes, critérios, fórmulas e regras analíticas utilizadas pela plataforma Observa Brasil." },
+      {
+        name: "description",
+        content:
+          "Fontes, critérios, fórmulas e regras analíticas utilizadas pela plataforma Observa Brasil.",
+      },
     ],
   }),
   component: MetodologiaPage,
@@ -100,10 +104,10 @@ function MetodologiaPage() {
               <h2 className="font-display text-xl font-semibold">Visão Geral</h2>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              O Observa Brasil organiza dados públicos municipais em uma camada canônica,
-              calcula indicadores derivados e gera alertas auditáveis. Nesta fase, os dados
-              ainda são demonstrativos, mas o desenho técnico já separa fonte, cálculo,
-              classificação e explicação para preparar a sincronização com APIs reais.
+              O Observa Brasil organiza dados públicos municipais em uma camada canônica, calcula
+              indicadores derivados e gera alertas auditáveis. Nesta fase, os dados ainda são
+              demonstrativos, mas o desenho técnico já separa fonte, cálculo, classificação e
+              explicação para preparar a sincronização com APIs reais.
             </p>
           </Card>
 
@@ -136,14 +140,17 @@ function MetodologiaPage() {
               <h2 className="font-display text-xl font-semibold">Score Municipal</h2>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              O score combina dimensões fiscais, sociais e de transparência em uma escala de 0 a 100.
-              Os pesos são iniciais e deverão ser versionados quando a API real entrar em produção.
+              O score combina dimensões fiscais, sociais e de transparência em uma escala de 0 a
+              100. Os pesos são iniciais e deverão ser versionados quando a API real entrar em
+              produção.
             </p>
             <div className="mt-5 grid gap-3 md:grid-cols-5">
               {scoreWeights.map((item) => (
                 <div key={item.label} className="rounded-md border border-border p-3">
                   <div className="text-xs text-muted-foreground">{item.label}</div>
-                  <div className="mt-1 font-display text-xl font-semibold tabular-nums">{item.value}%</div>
+                  <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+                    {item.value}%
+                  </div>
                   <Progress value={item.value} className="mt-3" />
                 </div>
               ))}
@@ -159,8 +166,12 @@ function MetodologiaPage() {
               {alertRules.map((rule) => (
                 <div key={rule.title} className="rounded-md border border-border p-4">
                   <div className="font-display text-sm font-semibold">{rule.title}</div>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{rule.description}</p>
-                  <Badge variant="secondary" className="mt-3 text-[10px]">{rule.source}</Badge>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {rule.description}
+                  </p>
+                  <Badge variant="secondary" className="mt-3 text-[10px]">
+                    {rule.source}
+                  </Badge>
                 </div>
               ))}
             </div>
@@ -175,7 +186,10 @@ function MetodologiaPage() {
             </div>
             <div className="mt-3 space-y-2">
               {fiscalClasses.map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm">
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm"
+                >
                   <span className="text-muted-foreground">{item.range}</span>
                   <span className="font-medium">{item.label}</span>
                 </div>
@@ -193,7 +207,9 @@ function MetodologiaPage() {
                 <div key={fonte.id} className="border-l-2 border-accent pl-3">
                   <div className="text-sm font-medium">{fonte.nome}</div>
                   <div className="text-xs text-muted-foreground">{fonte.orgao}</div>
-                  <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{fonte.periodicidade}</div>
+                  <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {fonte.periodicidade}
+                  </div>
                 </div>
               ))}
             </div>
@@ -208,9 +224,9 @@ function MetodologiaPage() {
           <Card className="p-4">
             <div className="text-xs uppercase tracking-wider text-muted-foreground">Limitações</div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Os valores atuais são fictícios e determinísticos. Em produção, cada indicador
-              deverá registrar fonte, competência, data de carga, qualidade e divergências
-              entre bases oficiais.
+              Os valores atuais são fictícios e determinísticos. Em produção, cada indicador deverá
+              registrar fonte, competência, data de carga, qualidade e divergências entre bases
+              oficiais.
             </p>
           </Card>
         </aside>

@@ -33,7 +33,9 @@ export function TopBar() {
           <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-destructive" />
         </Button>
         <Avatar className="h-8 w-8">
-          <AvatarFallback className="bg-primary text-primary-foreground text-xs font-medium">AN</AvatarFallback>
+          <AvatarFallback className="bg-primary text-primary-foreground text-xs font-medium">
+            AN
+          </AvatarFallback>
         </Avatar>
       </div>
     </header>

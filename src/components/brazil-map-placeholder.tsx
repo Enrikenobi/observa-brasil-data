@@ -34,7 +34,12 @@ export function BrazilMapPlaceholder({
       <svg viewBox="0 0 500 420" className="h-full w-full">
         <defs>
           <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="oklch(0.92 0.01 240)" strokeWidth="0.5" />
+            <path
+              d="M 20 0 L 0 0 0 20"
+              fill="none"
+              stroke="oklch(0.92 0.01 240)"
+              strokeWidth="0.5"
+            />
           </pattern>
         </defs>
         <rect width="500" height="420" fill="url(#grid)" />
@@ -46,28 +51,34 @@ export function BrazilMapPlaceholder({
               const intensity = intensityFor(value);
               return (
                 <>
-            <rect
-              x={r.x} y={r.y} width={r.w} height={r.h}
-              rx={8}
-              fill={color(intensity)}
-              stroke="oklch(0.28 0.08 255)"
-              strokeWidth="1.5"
-              opacity={0.9}
-            />
-            <text
-              x={r.x + r.w / 2} y={r.y + r.h / 2 + 4}
-              textAnchor="middle"
-              className="fill-white font-display text-[13px] font-semibold"
-            >
-              {r.nome}
-            </text>
-            <text
-              x={r.x + r.w / 2} y={r.y + r.h / 2 + 22}
-              textAnchor="middle"
-              className="fill-white/80 text-[10px]"
-            >
-              {value}{valueSuffix}
-            </text>
+                  <rect
+                    x={r.x}
+                    y={r.y}
+                    width={r.w}
+                    height={r.h}
+                    rx={8}
+                    fill={color(intensity)}
+                    stroke="oklch(0.28 0.08 255)"
+                    strokeWidth="1.5"
+                    opacity={0.9}
+                  />
+                  <text
+                    x={r.x + r.w / 2}
+                    y={r.y + r.h / 2 + 4}
+                    textAnchor="middle"
+                    className="fill-white font-display text-[13px] font-semibold"
+                  >
+                    {r.nome}
+                  </text>
+                  <text
+                    x={r.x + r.w / 2}
+                    y={r.y + r.h / 2 + 22}
+                    textAnchor="middle"
+                    className="fill-white/80 text-[10px]"
+                  >
+                    {value}
+                    {valueSuffix}
+                  </text>
                 </>
               );
             })()}
@@ -81,7 +92,12 @@ export function BrazilMapPlaceholder({
 
       <div className="absolute bottom-3 right-3 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs shadow-sm">
         <span className="text-muted-foreground">Baixo</span>
-        <div className="h-2 w-32 rounded-full" style={{ background: "linear-gradient(to right, oklch(0.85 0.13 230), oklch(0.35 0.13 230))" }} />
+        <div
+          className="h-2 w-32 rounded-full"
+          style={{
+            background: "linear-gradient(to right, oklch(0.85 0.13 230), oklch(0.35 0.13 230))",
+          }}
+        />
         <span className="text-muted-foreground">Alto</span>
       </div>
     </div>

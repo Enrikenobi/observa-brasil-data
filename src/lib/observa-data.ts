@@ -89,11 +89,7 @@ export type SerieHistoricaMunicipal = {
   score: number;
 };
 
-export type {
-  Alerta,
-  Contrato,
-  Municipio,
-};
+export type { Alerta, Contrato, Municipio };
 
 export {
   alertas,
@@ -118,18 +114,44 @@ export const dataSource = {
 } as const;
 
 export const fontesDados: FonteDados[] = [
-  { id: "siconfi", nome: "SICONFI", orgao: "Secretaria do Tesouro Nacional", periodicidade: "Bimestral", ultimaAtualizacao: "2026-06-02" },
-  { id: "ibge", nome: "IBGE Cidades", orgao: "IBGE", periodicidade: "Anual", ultimaAtualizacao: "2026-06-02" },
-  { id: "datasus", nome: "DATASUS", orgao: "Ministério da Saúde", periodicidade: "Mensal", ultimaAtualizacao: "2026-06-02" },
-  { id: "inep", nome: "INEP", orgao: "Ministério da Educação", periodicidade: "Anual", ultimaAtualizacao: "2026-06-02" },
-  { id: "portal-transparencia", nome: "Portal da Transparência", orgao: "Controladoria-Geral da União", periodicidade: "Mensal", ultimaAtualizacao: "2026-06-02" },
+  {
+    id: "siconfi",
+    nome: "SICONFI",
+    orgao: "Secretaria do Tesouro Nacional",
+    periodicidade: "Bimestral",
+    ultimaAtualizacao: "2026-06-02",
+  },
+  {
+    id: "ibge",
+    nome: "IBGE Cidades",
+    orgao: "IBGE",
+    periodicidade: "Anual",
+    ultimaAtualizacao: "2026-06-02",
+  },
+  {
+    id: "datasus",
+    nome: "DATASUS",
+    orgao: "Ministério da Saúde",
+    periodicidade: "Mensal",
+    ultimaAtualizacao: "2026-06-02",
+  },
+  {
+    id: "inep",
+    nome: "INEP",
+    orgao: "Ministério da Educação",
+    periodicidade: "Anual",
+    ultimaAtualizacao: "2026-06-02",
+  },
+  {
+    id: "portal-transparencia",
+    nome: "Portal da Transparência",
+    orgao: "Controladoria-Geral da União",
+    periodicidade: "Mensal",
+    ultimaAtualizacao: "2026-06-02",
+  },
 ];
 
-export function filterMunicipios(params: {
-  query?: string;
-  uf?: string;
-  porte?: string;
-}) {
+export function filterMunicipios(params: { query?: string; uf?: string; porte?: string }) {
   const query = normalizeSearch(params.query ?? "");
 
   return municipios.filter((municipio) => {
@@ -176,7 +198,9 @@ function distributeTotal<T extends string>(
 
   return entries.map((entry, index) => {
     const isLast = index === entries.length - 1;
-    const value = isLast ? Math.max(0, total - allocated) : Math.round((total * entry.weight) / weightTotal);
+    const value = isLast
+      ? Math.max(0, total - allocated)
+      : Math.round((total * entry.weight) / weightTotal);
     allocated += value;
     return { key: entry.key, valor: value };
   });
@@ -250,7 +274,9 @@ export function getMunicipioContratos(municipioId: string): ContratoMunicipal[] 
   const municipio = municipios.find((m) => m.id === municipioId);
   if (!municipio) return [];
 
-  const base = contratos.filter((contrato) => contrato.municipio === municipio.nome && contrato.uf === municipio.uf);
+  const base = contratos.filter(
+    (contrato) => contrato.municipio === municipio.nome && contrato.uf === municipio.uf,
+  );
   const fallback = contratos.slice(0, 3).map((contrato, index) => ({
     ...contrato,
     id: `${contrato.id}-${municipio.id}`,
@@ -302,20 +328,72 @@ export function searchContratosMunicipais(query: string, items = getContratosMun
   });
 }
 
-export function getMunicipioIndicadores(municipioId: string, exercicio = 2025): IndicadorMunicipal[] {
+export function getMunicipioIndicadores(
+  municipioId: string,
+  exercicio = 2025,
+): IndicadorMunicipal[] {
   const municipio = municipios.find((m) => m.id === municipioId);
   if (!municipio) return [];
 
   const health = Math.round((72 + stableRatio(municipio.id, 37) * 20) * 10) / 10;
-  const ideb = Math.round((4.2 + municipio.idh * 2.3 + stableRatio(municipio.id, 31) * 0.4) * 10) / 10;
+  const ideb =
+    Math.round((4.2 + municipio.idh * 2.3 + stableRatio(municipio.id, 31) * 0.4) * 10) / 10;
 
   return [
-    { municipioId, exercicio, categoria: "Educação", nome: "IDEB Anos Iniciais", valor: ideb, unidade: "nota", fonteId: "inep" },
-    { municipioId, exercicio, categoria: "Saúde", nome: "Cobertura Vacinal", valor: Math.min(98, health + 8), unidade: "%", fonteId: "datasus" },
-    { municipioId, exercicio, categoria: "Saúde", nome: "Mortalidade Infantil", valor: Math.max(4, 18 - health / 10), unidade: "por mil", fonteId: "datasus" },
-    { municipioId, exercicio, categoria: "Fiscal", nome: "Transparência", valor: municipio.transparencia, unidade: "score", fonteId: "portal-transparencia" },
-    { municipioId, exercicio, categoria: "Fiscal", nome: "Eficiência Fiscal", valor: municipio.eficiencia, unidade: "score", fonteId: "siconfi" },
-    { municipioId, exercicio, categoria: "Economia", nome: "IDHM", valor: municipio.idh, unidade: "índice", fonteId: "ibge" },
+    {
+      municipioId,
+      exercicio,
+      categoria: "Educação",
+      nome: "IDEB Anos Iniciais",
+      valor: ideb,
+      unidade: "nota",
+      fonteId: "inep",
+    },
+    {
+      municipioId,
+      exercicio,
+      categoria: "Saúde",
+      nome: "Cobertura Vacinal",
+      valor: Math.min(98, health + 8),
+      unidade: "%",
+      fonteId: "datasus",
+    },
+    {
+      municipioId,
+      exercicio,
+      categoria: "Saúde",
+      nome: "Mortalidade Infantil",
+      valor: Math.max(4, 18 - health / 10),
+      unidade: "por mil",
+      fonteId: "datasus",
+    },
+    {
+      municipioId,
+      exercicio,
+      categoria: "Fiscal",
+      nome: "Transparência",
+      valor: municipio.transparencia,
+      unidade: "score",
+      fonteId: "portal-transparencia",
+    },
+    {
+      municipioId,
+      exercicio,
+      categoria: "Fiscal",
+      nome: "Eficiência Fiscal",
+      valor: municipio.eficiencia,
+      unidade: "score",
+      fonteId: "siconfi",
+    },
+    {
+      municipioId,
+      exercicio,
+      categoria: "Economia",
+      nome: "IDHM",
+      valor: municipio.idh,
+      unidade: "índice",
+      fonteId: "ibge",
+    },
   ];
 }
 
@@ -326,7 +404,9 @@ export function getMunicipioSerieHistorica(municipioId: string): SerieHistoricaM
   return [2021, 2022, 2023, 2024, 2025].map((exercicio, index) => {
     const factor = 0.82 + index * 0.045 + stableRatio(municipio.id, 70 + index) * 0.025;
     const receita = Math.round(municipio.receita * factor);
-    const despesa = Math.round(municipio.despesa * (factor + stableRatio(municipio.id, 80 + index) * 0.04 - 0.015));
+    const despesa = Math.round(
+      municipio.despesa * (factor + stableRatio(municipio.id, 80 + index) * 0.04 - 0.015),
+    );
     const receitasAno = distributeTotal(receita, receitaWeights(municipio));
     const fpm = receitasAno.find((entry) => entry.key === "FPM")?.valor ?? 0;
     const receitaPropria = receitasAno
@@ -340,7 +420,18 @@ export function getMunicipioSerieHistorica(municipioId: string): SerieHistoricaM
       despesa,
       fpm,
       receitaPropria,
-      score: Math.round(Math.min(100, Math.max(0, municipio.eficiencia * 0.45 + municipio.transparencia * 0.3 + municipio.idh * 25 + index))),
+      score: Math.round(
+        Math.min(
+          100,
+          Math.max(
+            0,
+            municipio.eficiencia * 0.45 +
+              municipio.transparencia * 0.3 +
+              municipio.idh * 25 +
+              index,
+          ),
+        ),
+      ),
     };
   });
 }

@@ -8,7 +8,10 @@ export const Route = createFileRoute("/indicadores")({
   head: () => ({
     meta: [
       { title: "Indicadores — Observa Brasil" },
-      { name: "description", content: "Indicadores socioeconômicos consolidados dos municípios brasileiros." },
+      {
+        name: "description",
+        content: "Indicadores socioeconômicos consolidados dos municípios brasileiros.",
+      },
     ],
   }),
   component: IndicadoresPage,
@@ -17,7 +20,10 @@ export const Route = createFileRoute("/indicadores")({
 function IndicadoresPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Indicadores" description="Painel de indicadores socioeconômicos com variação frente ao período anterior." />
+      <PageHeader
+        title="Indicadores"
+        description="Painel de indicadores socioeconômicos com variação frente ao período anterior."
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {indicadoresSocio.map((ind) => {
@@ -25,11 +31,21 @@ function IndicadoresPage() {
           const Icon = positive ? TrendingUp : TrendingDown;
           return (
             <Card key={ind.nome} className="p-5 gap-2">
-              <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{ind.nome}</div>
-              <div className="font-display text-3xl font-semibold tracking-tight tabular-nums">{ind.valor}</div>
+              <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                {ind.nome}
+              </div>
+              <div className="font-display text-3xl font-semibold tracking-tight tabular-nums">
+                {ind.valor}
+              </div>
               <div className="flex items-center gap-1.5 text-xs">
-                <Icon className={`h-3.5 w-3.5 ${positive ? "text-[color:oklch(0.42_0.15_155)]" : "text-destructive"}`} />
-                <span className={`tabular-nums font-medium ${positive ? "text-[color:oklch(0.42_0.15_155)]" : "text-destructive"}`}>{ind.delta}</span>
+                <Icon
+                  className={`h-3.5 w-3.5 ${positive ? "text-[color:oklch(0.42_0.15_155)]" : "text-destructive"}`}
+                />
+                <span
+                  className={`tabular-nums font-medium ${positive ? "text-[color:oklch(0.42_0.15_155)]" : "text-destructive"}`}
+                >
+                  {ind.delta}
+                </span>
                 <span className="text-muted-foreground">vs ano anterior</span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{ind.descricao}</p>

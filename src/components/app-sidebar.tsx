@@ -1,14 +1,31 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  LayoutDashboard, Building2, Trophy, Map, GitCompare,
-  TrendingUp, TrendingDown, FileSignature, Coins,
-  Activity, AlertTriangle, FileText, BookOpen,
+  LayoutDashboard,
+  Building2,
+  Trophy,
+  Map,
+  GitCompare,
+  TrendingUp,
+  TrendingDown,
+  FileSignature,
+  Coins,
+  Activity,
+  AlertTriangle,
+  FileText,
+  BookOpen,
 } from "lucide-react";
 
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
-  SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton,
-  SidebarMenuItem, SidebarFooter,
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarFooter,
 } from "@/components/ui/sidebar";
 
 const groups = [
@@ -54,8 +71,12 @@ export function AppSidebar() {
             <span className="font-display text-sm font-bold">OB</span>
           </div>
           <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="font-display text-sm font-semibold text-sidebar-foreground">Observa Brasil</span>
-            <span className="text-[10px] uppercase tracking-wider text-sidebar-foreground/60">Dados públicos municipais</span>
+            <span className="font-display text-sm font-semibold text-sidebar-foreground">
+              Observa Brasil
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-sidebar-foreground/60">
+              Dados públicos municipais
+            </span>
           </div>
         </div>
       </SidebarHeader>

@@ -7,10 +7,19 @@ import { SeverityBadge } from "@/components/severity-badge";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
 import { useMunicipiosIndexData } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
@@ -20,7 +29,11 @@ export const Route = createFileRoute("/municipios")({
   head: () => ({
     meta: [
       { title: "Municípios — Observa Brasil" },
-      { name: "description", content: "Lista nacional de municípios monitorados, com filtros por UF, porte e status fiscal." },
+      {
+        name: "description",
+        content:
+          "Lista nacional de municípios monitorados, com filtros por UF, porte e status fiscal.",
+      },
     ],
   }),
   component: MunicipiosPage,
@@ -35,23 +48,39 @@ function MunicipiosPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Municípios" description="Base nacional de municípios brasileiros monitorados pela plataforma." />
+      <PageHeader
+        title="Municípios"
+        description="Base nacional de municípios brasileiros monitorados pela plataforma."
+      />
 
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar município..." className="pl-8 h-9" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar município..."
+              className="pl-8 h-9"
+            />
           </div>
           <Select value={uf} onValueChange={setUf}>
-            <SelectTrigger className="h-9 w-full md:w-40"><SelectValue placeholder="UF" /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full md:w-40">
+              <SelectValue placeholder="UF" />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Todas as UFs</SelectItem>
-              {ufs.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+              {ufs.map((u) => (
+                <SelectItem key={u} value={u}>
+                  {u}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={porte} onValueChange={setPorte}>
-            <SelectTrigger className="h-9 w-full md:w-44"><SelectValue placeholder="Porte" /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full md:w-44">
+              <SelectValue placeholder="Porte" />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos os portes</SelectItem>
               <SelectItem value="Pequeno">Pequeno</SelectItem>
@@ -94,24 +123,51 @@ function MunicipiosPage() {
                       </Link>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{m.uf}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNum(m.populacao)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatNum(m.populacao)}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{m.idh.toFixed(3)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatBRL(m.receita)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatBRL(m.despesa)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatBRL(m.receita)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatBRL(m.despesa)}
+                    </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">{analytics.score}</TableCell>
-                    <TableCell><SeverityBadge level={m.status === "Saudável" ? "Saudável" : m.status === "Atenção" ? "Atenção" : "Crítico"} /></TableCell>
+                    <TableCell className="text-right tabular-nums font-medium">
+                      {analytics.score}
+                    </TableCell>
+                    <TableCell>
+                      <SeverityBadge
+                        level={
+                          m.status === "Saudável"
+                            ? "Saudável"
+                            : m.status === "Atenção"
+                              ? "Atenção"
+                              : "Crítico"
+                        }
+                      />
+                    </TableCell>
                   </TableRow>
                 );
               })}
               {filtered.length === 0 && (
-                <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground py-10">Nenhum município encontrado.</TableCell></TableRow>
+                <TableRow>
+                  <TableCell
+                    colSpan={9}
+                    className="text-center text-sm text-muted-foreground py-10"
+                  >
+                    Nenhum município encontrado.
+                  </TableCell>
+                </TableRow>
               )}
             </TableBody>
           </Table>
         </div>
         <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <span>Exibindo {filtered.length} de {municipios.length}</span>
+          <span>
+            Exibindo {filtered.length} de {municipios.length}
+          </span>
           <span>Página 1 de 1</span>
         </div>
       </Card>

@@ -14,17 +14,17 @@ O objetivo e criar uma plataforma de inteligencia publica baseada em dados, esta
 
 A plataforma deve responder perguntas como:
 
-* Quanto um municipio recebe?
-* De onde vem o dinheiro?
-* Como o dinheiro e gasto?
-* Quais resultados foram entregues?
-* O municipio e eficiente?
-* O municipio e sustentavel financeiramente?
-* Quanto depende do FPM?
-* Quanto depende de recursos federais?
-* Os indicadores sociais evoluiram?
-* Existem padroes suspeitos?
-* Existem gastos incompativeis com os resultados obtidos?
+- Quanto um municipio recebe?
+- De onde vem o dinheiro?
+- Como o dinheiro e gasto?
+- Quais resultados foram entregues?
+- O municipio e eficiente?
+- O municipio e sustentavel financeiramente?
+- Quanto depende do FPM?
+- Quanto depende de recursos federais?
+- Os indicadores sociais evoluiram?
+- Existem padroes suspeitos?
+- Existem gastos incompativeis com os resultados obtidos?
 
 A plataforma deve transformar dados publicos complexos em informacoes compreensiveis para qualquer cidadao.
 
@@ -32,15 +32,15 @@ A plataforma deve transformar dados publicos complexos em informacoes compreensi
 
 # PUBLICO ALVO
 
-* Cidadaos
-* Jornalistas
-* Pesquisadores
-* Universidades
-* Tribunais de Contas
-* CGU
-* TCU
-* Ministerios Publicos
-* Gestores Publicos
+- Cidadaos
+- Jornalistas
+- Pesquisadores
+- Universidades
+- Tribunais de Contas
+- CGU
+- TCU
+- Ministerios Publicos
+- Gestores Publicos
 
 ---
 
@@ -48,38 +48,38 @@ A plataforma deve transformar dados publicos complexos em informacoes compreensi
 
 Frontend:
 
-* Next.js ou React
-* TypeScript
-* Tailwind CSS
-* ShadCN UI
-* Recharts
-* Leaflet
+- Next.js ou React
+- TypeScript
+- Tailwind CSS
+- ShadCN UI
+- Recharts
+- Leaflet
 
 Backend:
 
-* ASP.NET Core 9 Web API
+- ASP.NET Core 9 Web API
 
 Banco:
 
-* PostgreSQL ou SQL Server
+- PostgreSQL ou SQL Server
 
 ETL:
 
-* Python
-* Pandas
-* Numpy
-* Scikit-Learn
+- Python
+- Pandas
+- Numpy
+- Scikit-Learn
 
 IA:
 
-* OpenAI
-* Gemini
+- OpenAI
+- Gemini
 
 Arquitetura:
 
-* Clean Architecture
-* CQRS
-* Repository Pattern
+- Clean Architecture
+- CQRS
+- Repository Pattern
 
 ---
 
@@ -93,17 +93,17 @@ Observatorio Nacional de Dados Publicos
 
 Estilo:
 
-* Moderno
-* Profissional
-* Institucional
-* Inspirado em Bloomberg, Power BI, Tableau e Portais Governamentais modernos
+- Moderno
+- Profissional
+- Institucional
+- Inspirado em Bloomberg, Power BI, Tableau e Portais Governamentais modernos
 
 Paleta:
 
-* Azul escuro
-* Azul claro
-* Branco
-* Cinza neutro
+- Azul escuro
+- Azul claro
+- Branco
+- Cinza neutro
 
 ---
 
@@ -141,13 +141,13 @@ Metodologia
 
 Exibir:
 
-* Quantidade de municipios
-* Receita total nacional
-* Transferencias federais
-* Ranking dos melhores municipios
-* Ranking dos piores municipios
-* Mapa do Brasil
-* Principais alertas detectados
+- Quantidade de municipios
+- Receita total nacional
+- Transferencias federais
+- Ranking dos melhores municipios
+- Ranking dos piores municipios
+- Mapa do Brasil
+- Principais alertas detectados
 
 ---
 
@@ -159,28 +159,28 @@ Exibir:
 
 Dados Gerais:
 
-* Nome
-* UF
-* Regiao
-* Populacao
-* PIB
-* PIB per capita
+- Nome
+- UF
+- Regiao
+- Populacao
+- PIB
+- PIB per capita
 
 Indicadores Financeiros:
 
-* Receita Total
-* Receita Per Capita
-* Despesa Total
-* Despesa Per Capita
-* Receita Propria
-* Dependencia do FPM
+- Receita Total
+- Receita Per Capita
+- Despesa Total
+- Despesa Per Capita
+- Receita Propria
+- Dependencia do FPM
 
 Indicadores Sociais:
 
-* IDEB
-* IDHM
-* Mortalidade Infantil
-* Cobertura Vacinal
+- IDEB
+- IDHM
+- Mortalidade Infantil
+- Cobertura Vacinal
 
 Score Geral
 
@@ -194,15 +194,15 @@ Historico
 
 Exibir:
 
-* Receita propria
-* FPM
-* Fundeb
-* SUS
-* Convenios
-* Emendas parlamentares
-* Royalties
-* ICMS
-* IPVA
+- Receita propria
+- FPM
+- Fundeb
+- SUS
+- Convenios
+- Emendas parlamentares
+- Royalties
+- ICMS
+- IPVA
 
 Criar graficos historicos.
 
@@ -212,14 +212,14 @@ Criar graficos historicos.
 
 Exibir:
 
-* Educacao
-* Saude
-* Infraestrutura
-* Pessoal
-* Cultura
-* Eventos
-* Transporte
-* Administracao
+- Educacao
+- Saude
+- Infraestrutura
+- Pessoal
+- Cultura
+- Eventos
+- Transporte
+- Administracao
 
 Criar visualizacoes Sankey.
 
@@ -277,13 +277,13 @@ Permitir comparar municipios.
 
 Comparar:
 
-* Receita
-* Despesa
-* Educacao
-* Saude
-* FPM
-* PIB
-* Populacao
+- Receita
+- Despesa
+- Educacao
+- Saude
+- FPM
+- PIB
+- Populacao
 
 Exibir graficos lado a lado.
 
@@ -301,11 +301,11 @@ Regional
 
 Por categoria:
 
-* Educacao
-* Saude
-* Eficiencia
-* Gestao Fiscal
-* Transparencia
+- Educacao
+- Saude
+- Eficiencia
+- Gestao Fiscal
+- Transparencia
 
 ---
 
@@ -313,10 +313,10 @@ Por categoria:
 
 Exibir:
 
-* Contratos publicos
-* Fornecedores
-* Licitacoes
-* Valores
+- Contratos publicos
+- Fornecedores
+- Licitacoes
+- Valores
 
 Aplicar analise de Pareto.
 
@@ -328,26 +328,26 @@ Identificar concentracao excessiva.
 
 Implementar:
 
-* Media
-* Mediana
-* Percentis
-* Variancia
-* Desvio padrao
-* Z-Score
-* IQR
-* Correlacao
-* Regressao Linear
-* Clusterizacao
-* Pareto
-* Lei de Benford
-* DEA (Data Envelopment Analysis)
+- Media
+- Mediana
+- Percentis
+- Variancia
+- Desvio padrao
+- Z-Score
+- IQR
+- Correlacao
+- Regressao Linear
+- Clusterizacao
+- Pareto
+- Lei de Benford
+- DEA (Data Envelopment Analysis)
 
 Cada analise deve gerar:
 
-* Resultado
-* Nivel de atencao
-* Explicacao
-* Fonte
+- Resultado
+- Nivel de atencao
+- Explicacao
+- Fonte
 
 ---
 
@@ -415,11 +415,11 @@ Mapa do Brasil.
 
 Colorir municipios por:
 
-* Score
-* Dependencia do FPM
-* Educacao
-* Saude
-* Eficiencia
+- Score
+- Dependencia do FPM
+- Educacao
+- Saude
+- Eficiencia
 
 Permitir filtros avancados.
 
@@ -431,10 +431,10 @@ Gerar PDF automaticamente.
 
 Gerar:
 
-* Relatorio Municipal
-* Relatorio Comparativo
-* Relatorio Executivo
-* Relatorio Tecnico
+- Relatorio Municipal
+- Relatorio Comparativo
+- Relatorio Executivo
+- Relatorio Tecnico
 
 ---
 

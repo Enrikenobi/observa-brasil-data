@@ -21,14 +21,14 @@ passar por ingestao, validacao, normalizacao e versionamento.
 
 ## Fontes Prioritarias
 
-| Fonte | Uso | Periodicidade alvo | Camada |
-| --- | --- | --- | --- |
-| SICONFI / STN | receitas, despesas, RREO, RGF, fiscal | bimestral/quadrimestral | fiscal |
-| IBGE Cidades | populacao, PIB, territorio, regiao | anual | municipal/economia |
-| DATASUS | saude, mortalidade, cobertura | mensal/anual | social |
-| INEP | IDEB e indicadores educacionais | anual/bienal | social |
-| Portal da Transparencia | contratos, fornecedores, repasses | mensal | contratos |
-| Portais municipais | transparencia local, licitacoes | mensal | transparencia |
+| Fonte                   | Uso                                   | Periodicidade alvo      | Camada             |
+| ----------------------- | ------------------------------------- | ----------------------- | ------------------ |
+| SICONFI / STN           | receitas, despesas, RREO, RGF, fiscal | bimestral/quadrimestral | fiscal             |
+| IBGE Cidades            | populacao, PIB, territorio, regiao    | anual                   | municipal/economia |
+| DATASUS                 | saude, mortalidade, cobertura         | mensal/anual            | social             |
+| INEP                    | IDEB e indicadores educacionais       | anual/bienal            | social             |
+| Portal da Transparencia | contratos, fornecedores, repasses     | mensal                  | contratos          |
+| Portais municipais      | transparencia local, licitacoes       | mensal                  | transparencia      |
 
 ## Pipeline
 
@@ -112,14 +112,14 @@ Status sugeridos:
 
 ## Regras de Atualizacao
 
-| Dado | Frequencia | Observacao |
-| --- | --- | --- |
-| Receitas/despesas | bimestral | depende de RREO/SICONFI |
-| RGF/LRF | quadrimestral | limites fiscais |
-| Contratos | mensal | pode variar por municipio |
-| Indicadores sociais | anual/bienal | IBGE, DATASUS, INEP |
-| Score municipal | apos carga validada | recalculo versionado |
-| Alertas | apos recalculo analitico | regras auditaveis |
+| Dado                | Frequencia               | Observacao                |
+| ------------------- | ------------------------ | ------------------------- |
+| Receitas/despesas   | bimestral                | depende de RREO/SICONFI   |
+| RGF/LRF             | quadrimestral            | limites fiscais           |
+| Contratos           | mensal                   | pode variar por municipio |
+| Indicadores sociais | anual/bienal             | IBGE, DATASUS, INEP       |
+| Score municipal     | apos carga validada      | recalculo versionado      |
+| Alertas             | apos recalculo analitico | regras auditaveis         |
 
 ## Tratamento de Inconsistencias
 

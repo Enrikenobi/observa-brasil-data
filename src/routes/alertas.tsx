@@ -12,7 +12,10 @@ export const Route = createFileRoute("/alertas")({
   head: () => ({
     meta: [
       { title: "Alertas — Observa Brasil" },
-      { name: "description", content: "Feed de alertas e eventos críticos detectados nos municípios monitorados." },
+      {
+        name: "description",
+        content: "Feed de alertas e eventos críticos detectados nos municípios monitorados.",
+      },
     ],
   }),
   component: AlertasPage,
@@ -34,7 +37,13 @@ function AlertasPage() {
 
       <div className="flex flex-wrap gap-2">
         {(["Todos", "Crítico", "Atenção", "Info"] as const).map((f) => (
-          <Button key={f} variant={filtro === f ? "default" : "outline"} size="sm" className="h-8 text-xs" onClick={() => setFiltro(f)}>
+          <Button
+            key={f}
+            variant={filtro === f ? "default" : "outline"}
+            size="sm"
+            className="h-8 text-xs"
+            onClick={() => setFiltro(f)}
+          >
             {f}
           </Button>
         ))}
@@ -52,12 +61,20 @@ function AlertasPage() {
                 <h3 className="font-display text-base font-semibold">{a.title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{a.description}</p>
                 <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{a.municipio} / {a.uf}</span>
-                  <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDateBR(a.detectedAt)}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3 w-3" />
+                    {a.municipio} / {a.uf}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    {formatDateBR(a.detectedAt)}
+                  </span>
                 </div>
               </div>
               <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                <Link to="/municipios/$id" params={{ id: a.municipioId }}>Detalhes</Link>
+                <Link to="/municipios/$id" params={{ id: a.municipioId }}>
+                  Detalhes
+                </Link>
               </Button>
             </div>
           </Card>

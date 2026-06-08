@@ -2,7 +2,11 @@ import type { ReactNode } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
 export function ChartCard({
-  title, description, action, children, className,
+  title,
+  description,
+  action,
+  children,
+  className,
 }: {
   title: string;
   description?: string;

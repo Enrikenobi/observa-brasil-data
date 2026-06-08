@@ -1,4 +1,3 @@
-
 # Observa Brasil — Estrutura Inicial
 
 Plataforma de análise de dados públicos municipais com visual de BI profissional (Bloomberg/Tableau/Power BI), totalmente responsiva, com dados mockados.
@@ -6,6 +5,7 @@ Plataforma de análise de dados públicos municipais com visual de BI profission
 ## Design System
 
 Tokens em `src/styles.css` (oklch):
+
 - `--primary` azul escuro (#0B2447 approx) — navegação, headers, KPIs
 - `--accent` azul claro (#19A7CE) — destaques, links, gráficos
 - `--background` branco / `--muted` cinza neutro frio
@@ -16,6 +16,7 @@ Tokens em `src/styles.css` (oklch):
 ## Layout
 
 `__root.tsx` envolve tudo em `SidebarProvider` com:
+
 - **AppSidebar** (`collapsible="icon"`) — logo "Observa Brasil", 13 itens com ícones lucide, item ativo destacado, agrupamento em duas seções (Visão Geral / Análise Fiscal / Transparência)
 - **TopBar** — `SidebarTrigger`, breadcrumb, busca global (input), seletor de período, avatar
 - **Main** com `<Outlet />` e padding responsivo
@@ -73,6 +74,7 @@ Usar Recharts (já compatível com shadcn `chart.tsx`). Tipos: AreaChart, BarCha
 ## Dados mock
 
 `src/data/mock.ts` exporta:
+
 - `municipios` (≈ 50 registros plausíveis: SP, RJ, MG, BA, RS, etc.)
 - `serieReceitaDespesa` (12 meses)
 - `rankingIndicadores`
