@@ -260,7 +260,20 @@ export function useReportsData() {
   const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(
-    () => repositoryState(query.data, getAnalyticReports(), query.error, query.isLoading, retry),
+    () =>
+      repositoryState(
+        query.data,
+        getAnalyticReports({
+          contratosMunicipais: query.data.data.contratosMunicipais,
+          despesasMunicipais: query.data.data.despesasMunicipais,
+          fontesDados: query.data.data.fontesDados,
+          municipios: query.data.data.municipios,
+          receitasMunicipais: query.data.data.receitasMunicipais,
+        }),
+        query.error,
+        query.isLoading,
+        retry,
+      ),
     [query.data, query.error, query.isLoading, retry],
   );
 }

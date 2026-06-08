@@ -11,7 +11,11 @@ import {
   getMunicipioDespesas,
   getMunicipioReceitas,
   municipios,
+  type ContratoMunicipal,
+  type DespesaMunicipal,
+  type FonteDados,
   type Municipio,
+  type ReceitaMunicipal,
 } from "@/lib/observa-data";
 
 export type ReportKind = "Municipal" | "Comparativo" | "Executivo" | "Técnico";
@@ -29,11 +33,42 @@ export type AnalyticReport = {
   sources: string[];
 };
 
-function municipalReport(municipio: Municipio): AnalyticReport {
-  const analytics = getMunicipioAnalytics(municipio);
-  const receitas = getMunicipioReceitas(municipio.id);
-  const despesas = getMunicipioDespesas(municipio.id);
-  const contratos = getMunicipioContratos(municipio.id);
+export type ReportsDomainData = {
+  contratosMunicipais: ContratoMunicipal[];
+  despesasMunicipais: DespesaMunicipal[];
+  fontesDados: FonteDados[];
+  municipios: Municipio[];
+  receitasMunicipais: ReceitaMunicipal[];
+};
+
+function getDefaultReportsDomainData(): ReportsDomainData {
+  return {
+    contratosMunicipais: getContratosMunicipais(),
+    despesasMunicipais: municipios.flatMap((municipio) => getMunicipioDespesas(municipio.id)),
+    fontesDados,
+    municipios,
+    receitasMunicipais: municipios.flatMap((municipio) => getMunicipioReceitas(municipio.id)),
+  };
+}
+
+function getSources(data: ReportsDomainData) {
+  const sourceNames = data.fontesDados.map((fonte) => fonte.nome);
+  return sourceNames.length
+    ? sourceNames
+    : ["SICONFI", "IBGE Cidades", "DATASUS", "INEP", "Portal da Transparência"];
+}
+
+function municipalReport(municipio: Municipio, data: ReportsDomainData): AnalyticReport {
+  const receitas = data.receitasMunicipais.filter(
+    (receita) => receita.municipioId === municipio.id,
+  );
+  const despesas = data.despesasMunicipais.filter(
+    (despesa) => despesa.municipioId === municipio.id,
+  );
+  const contratos = data.contratosMunicipais.filter(
+    (contrato) => contrato.municipioId === municipio.id,
+  );
+  const analytics = getMunicipioAnalytics(municipio, { receitas });
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const pessoal = despesas.find((despesa) => despesa.funcao === "Pessoal")?.valor ?? 0;
 
@@ -60,18 +95,26 @@ function municipalReport(municipio: Municipio): AnalyticReport {
         value: formatBRL(contratos.reduce((sum, contrato) => sum + contrato.valor, 0)),
       },
     ],
-    sources: ["SICONFI", "IBGE Cidades", "DATASUS", "INEP", "Portal da Transparência"],
+    sources: getSources(data),
   };
 }
 
-function executiveReport(): AnalyticReport {
-  const alerts = getGlobalAnalyticAlerts(municipios);
-  const regions = getRegionalAnalytics(municipios);
-  const totalReceita = municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
-  const totalDespesa = municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
+function executiveReport(data: ReportsDomainData): AnalyticReport {
+  const receitasByMunicipio = new Map<string, ReceitaMunicipal[]>();
+  data.receitasMunicipais.forEach((receita) => {
+    const current = receitasByMunicipio.get(receita.municipioId) ?? [];
+    current.push(receita);
+    receitasByMunicipio.set(receita.municipioId, current);
+  });
+  const alerts = getGlobalAnalyticAlerts(data.municipios, { receitasByMunicipio });
+  const regions = getRegionalAnalytics(data.municipios, { receitasByMunicipio });
+  const totalReceita = data.municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
+  const totalDespesa = data.municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
   const avgScore = Math.round(
-    municipios.reduce((sum, municipio) => sum + getMunicipioAnalytics(municipio).score, 0) /
-      municipios.length,
+    data.municipios.reduce(
+      (sum, municipio) => sum + getMunicipioAnalytics(municipio, { receitasByMunicipio }).score,
+      0,
+    ) / Math.max(data.municipios.length, 1),
   );
   const topRegion = regions[0];
 
@@ -90,18 +133,23 @@ function executiveReport(): AnalyticReport {
       `${topRegion?.regiao ?? "Sem região"} lidera o ranking regional por score médio.`,
     ],
     metrics: [
-      { label: "Municípios", value: String(municipios.length) },
+      { label: "Municípios", value: String(data.municipios.length) },
       { label: "Receita total", value: formatBRL(totalReceita) },
       { label: "Despesa total", value: formatBRL(totalDespesa) },
       { label: "Regiões", value: String(regions.length) },
     ],
-    sources: ["SICONFI", "IBGE Cidades", "DATASUS", "INEP", "Portal da Transparência"],
+    sources: getSources(data),
   };
 }
 
-function comparativeReport(): AnalyticReport {
-  const ranked = municipios
-    .map((municipio) => ({ municipio, analytics: getMunicipioAnalytics(municipio) }))
+function comparativeReport(data: ReportsDomainData): AnalyticReport {
+  const ranked = data.municipios
+    .map((municipio) => ({
+      municipio,
+      analytics: getMunicipioAnalytics(municipio, {
+        receitas: data.receitasMunicipais.filter((receita) => receita.municipioId === municipio.id),
+      }),
+    }))
     .sort((a, b) => b.analytics.score - a.analytics.score);
   const best = ranked[0];
   const worst = ranked[ranked.length - 1];
@@ -116,24 +164,31 @@ function comparativeReport(): AnalyticReport {
     pages: 58,
     subject: "Ranking comparativo",
     highlights: [
-      `${best.municipio.nome}/${best.municipio.uf} aparece no topo com score ${best.analytics.score}.`,
-      `${worst.municipio.nome}/${worst.municipio.uf} exige atenção com score ${worst.analytics.score}.`,
+      `${best?.municipio.nome ?? "Sem município"}/${best?.municipio.uf ?? "--"} aparece no topo com score ${best?.analytics.score ?? 0}.`,
+      `${worst?.municipio.nome ?? "Sem município"}/${worst?.municipio.uf ?? "--"} exige atenção com score ${worst?.analytics.score ?? 0}.`,
       "A comparação usa pesos iniciais de educação, saúde, gestão fiscal, infraestrutura e transparência.",
     ],
     metrics: [
-      { label: "Maior score", value: String(best.analytics.score) },
-      { label: "Menor score", value: String(worst.analytics.score) },
-      { label: "Municípios comparados", value: String(municipios.length) },
-      { label: "Amplitude", value: String(best.analytics.score - worst.analytics.score) },
+      { label: "Maior score", value: String(best?.analytics.score ?? 0) },
+      { label: "Menor score", value: String(worst?.analytics.score ?? 0) },
+      { label: "Municípios comparados", value: String(data.municipios.length) },
+      {
+        label: "Amplitude",
+        value: String((best?.analytics.score ?? 0) - (worst?.analytics.score ?? 0)),
+      },
     ],
-    sources: ["SICONFI", "IBGE Cidades", "DATASUS", "INEP"],
+    sources: getSources(data),
   };
 }
 
-function technicalReport(): AnalyticReport {
-  const contratos = getContratosMunicipais();
-  const totalContratos = contratos.reduce((sum, contrato) => sum + contrato.valor, 0);
-  const highRisk = contratos.filter((contrato) => contrato.riscoConcentracao === "Alto").length;
+function technicalReport(data: ReportsDomainData): AnalyticReport {
+  const totalContratos = data.contratosMunicipais.reduce(
+    (sum, contrato) => sum + contrato.valor,
+    0,
+  );
+  const highRisk = data.contratosMunicipais.filter(
+    (contrato) => contrato.riscoConcentracao === "Alto",
+  ).length;
 
   return {
     id: "tecnico-metodologico",
@@ -150,20 +205,22 @@ function technicalReport(): AnalyticReport {
       "Contratos recebem risco preliminar de concentração por valor relativo à despesa municipal.",
     ],
     metrics: [
-      { label: "Fontes catalogadas", value: String(fontesDados.length) },
-      { label: "Contratos analisados", value: String(contratos.length) },
+      { label: "Fontes catalogadas", value: String(data.fontesDados.length) },
+      { label: "Contratos analisados", value: String(data.contratosMunicipais.length) },
       { label: "Total contratado", value: formatBRL(totalContratos) },
       { label: "Risco alto", value: String(highRisk) },
     ],
-    sources: fontesDados.map((fonte) => fonte.nome),
+    sources: getSources(data),
   };
 }
 
-export function getAnalyticReports(): AnalyticReport[] {
+export function getAnalyticReports(
+  domainData: ReportsDomainData = getDefaultReportsDomainData(),
+): AnalyticReport[] {
   return [
-    executiveReport(),
-    comparativeReport(),
-    technicalReport(),
-    ...municipios.slice(0, 6).map(municipalReport),
+    executiveReport(domainData),
+    comparativeReport(domainData),
+    technicalReport(domainData),
+    ...domainData.municipios.slice(0, 6).map((municipio) => municipalReport(municipio, domainData)),
   ];
 }
