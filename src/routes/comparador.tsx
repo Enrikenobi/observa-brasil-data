@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useMunicipiosData } from "@/hooks/use-observa-data";
+import { useMunicipalFinanceData } from "@/hooks/use-observa-data";
 import {
   Table,
   TableBody,
@@ -46,10 +46,10 @@ import { getMunicipioAnalytics, getScoreLabel } from "@/lib/analytics";
 import {
   formatBRL,
   formatNum,
-  getMunicipioContratos,
-  getMunicipioDespesas,
-  getMunicipioReceitas,
+  type ContratoMunicipal,
+  type DespesaMunicipal,
   type Municipio,
+  type ReceitaMunicipal,
 } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/comparador")({
@@ -92,11 +92,19 @@ function MunicipioSelect({
   );
 }
 
-function buildComparisonColumn(municipio: Municipio, index: number) {
-  const analytics = getMunicipioAnalytics(municipio);
-  const receitas = getMunicipioReceitas(municipio.id);
-  const despesas = getMunicipioDespesas(municipio.id);
-  const contratos = getMunicipioContratos(municipio.id);
+function buildComparisonColumn(
+  municipio: Municipio,
+  index: number,
+  domain: {
+    contratos: ContratoMunicipal[];
+    despesas: DespesaMunicipal[];
+    receitas: ReceitaMunicipal[];
+  },
+) {
+  const receitas = domain.receitas.filter((receita) => receita.municipioId === municipio.id);
+  const despesas = domain.despesas.filter((despesa) => despesa.municipioId === municipio.id);
+  const contratos = domain.contratos.filter((contrato) => contrato.municipioId === municipio.id);
+  const analytics = getMunicipioAnalytics(municipio, { receitas });
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const educacao = despesas.find((despesa) => despesa.funcao === "Educação")?.valor ?? 0;
   const saude = despesas.find((despesa) => despesa.funcao === "Saúde")?.valor ?? 0;
@@ -124,14 +132,21 @@ function ComparadorPage() {
   const [a, setA] = useState("0001");
   const [b, setB] = useState("0002");
   const [c, setC] = useState("0003");
-  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
+  const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
+  const { contratosMunicipais, despesasMunicipais, municipios, receitasMunicipais } = data;
 
   const selected = useMemo(() => {
     return [a, b, c]
       .map((id) => municipios.find((m) => m.id === id))
       .filter((m): m is Municipio => Boolean(m))
-      .map(buildComparisonColumn);
-  }, [a, b, c, municipios]);
+      .map((municipio, index) =>
+        buildComparisonColumn(municipio, index, {
+          contratos: contratosMunicipais,
+          despesas: despesasMunicipais,
+          receitas: receitasMunicipais,
+        }),
+      );
+  }, [a, b, c, contratosMunicipais, despesasMunicipais, municipios, receitasMunicipais]);
 
   const radarData = [
     {

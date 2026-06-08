@@ -30,12 +30,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useMunicipiosData } from "@/hooks/use-observa-data";
+import { useMunicipalFinanceData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
-  getMunicipioReceitas,
-  getMunicipioSerieHistorica,
   type Municipio,
+  type ReceitaMunicipal,
+  type SerieHistoricaMunicipal,
 } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/fpm")({
@@ -68,8 +68,8 @@ function riskFromDependencia(label: DependenciaLabel) {
   return "Saudável";
 }
 
-function getFpmProfile(municipio: Municipio) {
-  const receitas = getMunicipioReceitas(municipio.id);
+function getFpmProfile(municipio: Municipio, receitasMunicipais: ReceitaMunicipal[]) {
+  const receitas = receitasMunicipais.filter((receita) => receita.municipioId === municipio.id);
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const transferencias = receitas
     .filter((receita) => ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"].includes(receita.origem))
@@ -88,43 +88,47 @@ function getFpmProfile(municipio: Municipio) {
   };
 }
 
-function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
-  if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
+function getHistoricoForScope(municipioId: string, series: SerieHistoricaMunicipal[]) {
+  if (municipioId !== "todos") {
+    return series.filter((row) => row.municipioId === municipioId);
+  }
 
   const byYear = new Map<
     number,
     { exercicio: number; receita: number; fpm: number; receitaPropria: number }
   >();
-  municipios
-    .flatMap((municipio) => getMunicipioSerieHistorica(municipio.id))
-    .forEach((row) => {
-      const current = byYear.get(row.exercicio) ?? {
-        exercicio: row.exercicio,
-        receita: 0,
-        fpm: 0,
-        receitaPropria: 0,
-      };
-      current.receita += row.receita;
-      current.fpm += row.fpm;
-      current.receitaPropria += row.receitaPropria;
-      byYear.set(row.exercicio, current);
-    });
+  series.forEach((row) => {
+    const current = byYear.get(row.exercicio) ?? {
+      exercicio: row.exercicio,
+      receita: 0,
+      fpm: 0,
+      receitaPropria: 0,
+    };
+    current.receita += row.receita;
+    current.fpm += row.fpm;
+    current.receitaPropria += row.receitaPropria;
+    byYear.set(row.exercicio, current);
+  });
 
   return Array.from(byYear.values()).sort((a, b) => a.exercicio - b.exercicio);
 }
 
 function FpmPage() {
   const [municipioId, setMunicipioId] = useState("todos");
-  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
+  const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
+  const { municipios, receitasMunicipais, seriesHistoricasMunicipais } = data;
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
-  const profiles = useMemo(() => municipios.map(getFpmProfile), [municipios]);
+  const profiles = useMemo(
+    () => municipios.map((municipio) => getFpmProfile(municipio, receitasMunicipais)),
+    [municipios, receitasMunicipais],
+  );
   const scopedProfiles =
     municipioId === "todos"
       ? profiles
       : profiles.filter((profile) => profile.municipio.id === municipioId);
   const historico = useMemo(
-    () => getHistoricoForScope(municipioId, municipios),
-    [municipioId, municipios],
+    () => getHistoricoForScope(municipioId, seriesHistoricasMunicipais),
+    [municipioId, seriesHistoricasMunicipais],
   );
   const totalFpm = scopedProfiles.reduce((sum, profile) => sum + profile.fpm, 0);
   const totalReceita = scopedProfiles.reduce((sum, profile) => sum + profile.municipio.receita, 0);

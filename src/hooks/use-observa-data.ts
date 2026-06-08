@@ -284,3 +284,26 @@ export function useContratosData() {
     [query.data, query.error, query.isLoading, retry],
   );
 }
+
+export function useMunicipalFinanceData() {
+  const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
+
+  return useMemo(
+    () =>
+      repositoryState(
+        query.data,
+        {
+          contratosMunicipais: query.data.data.contratosMunicipais,
+          despesasMunicipais: query.data.data.despesasMunicipais,
+          municipios: query.data.data.municipios,
+          receitasMunicipais: query.data.data.receitasMunicipais,
+          seriesHistoricasMunicipais: query.data.data.seriesHistoricasMunicipais,
+        },
+        query.error,
+        query.isLoading,
+        retry,
+      ),
+    [query.data, query.error, query.isLoading, retry],
+  );
+}

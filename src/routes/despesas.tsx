@@ -32,14 +32,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useMunicipiosData } from "@/hooks/use-observa-data";
+import { useMunicipalFinanceData } from "@/hooks/use-observa-data";
 import {
   formatBRL,
-  getMunicipioDespesas,
-  getMunicipioSerieHistorica,
   type DespesaFuncao,
   type DespesaMunicipal,
   type Municipio,
+  type SerieHistoricaMunicipal,
 } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/despesas")({
@@ -76,34 +75,38 @@ function aggregateDespesas(items: DespesaMunicipal[]) {
     .sort((a, b) => b.valor - a.valor);
 }
 
-function getDespesasForScope(municipioId: string, municipios: Municipio[]) {
+function getDespesasForScope(municipioId: string, despesas: DespesaMunicipal[]) {
   if (municipioId === "todos") {
-    return municipios.flatMap((municipio) => getMunicipioDespesas(municipio.id));
+    return despesas;
   }
-  return getMunicipioDespesas(municipioId);
+  return despesas.filter((despesa) => despesa.municipioId === municipioId);
 }
 
-function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
-  if (municipioId !== "todos") return getMunicipioSerieHistorica(municipioId);
+function getHistoricoForScope(
+  municipioId: string,
+  municipios: Municipio[],
+  series: SerieHistoricaMunicipal[],
+) {
+  if (municipioId !== "todos") {
+    return series.filter((row) => row.municipioId === municipioId);
+  }
 
   const byYear = new Map<
     number,
     { exercicio: number; receita: number; despesa: number; score: number }
   >();
-  municipios
-    .flatMap((municipio) => getMunicipioSerieHistorica(municipio.id))
-    .forEach((row) => {
-      const current = byYear.get(row.exercicio) ?? {
-        exercicio: row.exercicio,
-        receita: 0,
-        despesa: 0,
-        score: 0,
-      };
-      current.receita += row.receita;
-      current.despesa += row.despesa;
-      current.score += row.score;
-      byYear.set(row.exercicio, current);
-    });
+  series.forEach((row) => {
+    const current = byYear.get(row.exercicio) ?? {
+      exercicio: row.exercicio,
+      receita: 0,
+      despesa: 0,
+      score: 0,
+    };
+    current.receita += row.receita;
+    current.despesa += row.despesa;
+    current.score += row.score;
+    byYear.set(row.exercicio, current);
+  });
 
   return Array.from(byYear.values())
     .map((row) => ({ ...row, score: Math.round(row.score / municipios.length) }))
@@ -112,15 +115,16 @@ function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
 
 function DespesasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
-  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
+  const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
+  const { despesasMunicipais, municipios, seriesHistoricasMunicipais } = data;
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const despesas = useMemo(
-    () => aggregateDespesas(getDespesasForScope(municipioId, municipios)),
-    [municipioId, municipios],
+    () => aggregateDespesas(getDespesasForScope(municipioId, despesasMunicipais)),
+    [despesasMunicipais, municipioId],
   );
   const historico = useMemo(
-    () => getHistoricoForScope(municipioId, municipios),
-    [municipioId, municipios],
+    () => getHistoricoForScope(municipioId, municipios, seriesHistoricasMunicipais),
+    [municipioId, municipios, seriesHistoricasMunicipais],
   );
   const totalDespesa = despesas.reduce((sum, despesa) => sum + despesa.valor, 0);
   const totalReceita =
