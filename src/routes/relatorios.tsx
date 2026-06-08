@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Download, FileText, Filter, Sparkles } from "lucide-react";
 
+import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ const filters: ReportFilter[] = ["Todos", "Municipal", "Comparativo", "Executivo
 
 function RelatoriosPage() {
   const [filter, setFilter] = useState<ReportFilter>("Todos");
-  const { data: reports } = useReportsData();
+  const { data: reports, error, isLoading, source } = useReportsData();
   const filtered = reports.filter((report) => filter === "Todos" || report.kind === filter);
   const executive = reports.find((report) => report.kind === "Executivo");
 
@@ -62,7 +63,25 @@ function RelatoriosPage() {
         }
       />
 
-      {executive && (
+      <DataFreshness source={source} />
+
+      {isLoading && <DataSkeleton rows={6} />}
+
+      {error && (
+        <ErrorState
+          title="Falha ao carregar relatórios"
+          description="Nao foi possivel carregar a biblioteca de relatorios."
+        />
+      )}
+
+      {!isLoading && !error && filtered.length === 0 && (
+        <EmptyState
+          title="Nenhum relatório encontrado"
+          description="Altere o tipo selecionado para ver outros relatorios disponiveis."
+        />
+      )}
+
+      {!isLoading && !error && executive && (
         <Card className="p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
@@ -93,57 +112,61 @@ function RelatoriosPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((report) => (
-          <Card key={report.id} className="flex flex-col gap-4 p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <FileText className="h-5 w-5" />
+      {!isLoading && !error && filtered.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((report) => (
+            <Card key={report.id} className="flex flex-col gap-4 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <Badge variant="secondary">{report.kind}</Badge>
               </div>
-              <Badge variant="secondary">{report.kind}</Badge>
-            </div>
 
-            <div>
-              <h3 className="font-display text-base font-semibold leading-snug">{report.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
-                {report.description}
-              </p>
-            </div>
+              <div>
+                <h3 className="font-display text-base font-semibold leading-snug">
+                  {report.title}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
+                  {report.description}
+                </p>
+              </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {report.metrics.slice(0, 4).map((metric) => (
-                <div key={metric.label} className="rounded-md border border-border p-2">
-                  <div className="text-[10px] text-muted-foreground">{metric.label}</div>
-                  <div className="mt-0.5 text-sm font-medium tabular-nums">{metric.value}</div>
-                </div>
-              ))}
-            </div>
+              <div className="grid grid-cols-2 gap-2">
+                {report.metrics.slice(0, 4).map((metric) => (
+                  <div key={metric.label} className="rounded-md border border-border p-2">
+                    <div className="text-[10px] text-muted-foreground">{metric.label}</div>
+                    <div className="mt-0.5 text-sm font-medium tabular-nums">{metric.value}</div>
+                  </div>
+                ))}
+              </div>
 
-            <div className="space-y-2">
-              {report.highlights.slice(0, 3).map((highlight) => (
-                <div
-                  key={highlight}
-                  className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-muted-foreground"
-                >
-                  {highlight}
-                </div>
-              ))}
-            </div>
+              <div className="space-y-2">
+                {report.highlights.slice(0, 3).map((highlight) => (
+                  <div
+                    key={highlight}
+                    className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-muted-foreground"
+                  >
+                    {highlight}
+                  </div>
+                ))}
+              </div>
 
-            <div className="mt-auto flex items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span>
-                {report.pages} páginas · {formatDateBR(report.updatedAt)}
-              </span>
-              <span>{report.sources.length} fontes</span>
-            </div>
+              <div className="mt-auto flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                <span>
+                  {report.pages} páginas · {formatDateBR(report.updatedAt)}
+                </span>
+                <span>{report.sources.length} fontes</span>
+              </div>
 
-            <Button size="sm" className="h-9 gap-1.5">
-              <Download className="h-3.5 w-3.5" />
-              Gerar PDF
-            </Button>
-          </Card>
-        ))}
-      </div>
+              <Button size="sm" className="h-9 gap-1.5">
+                <Download className="h-3.5 w-3.5" />
+                Gerar PDF
+              </Button>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

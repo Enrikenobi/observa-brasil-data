@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { FonteDados } from "@/lib/observa-data";
 
 type DataStateProps = {
   title: string;
@@ -17,13 +16,13 @@ type DataStateProps = {
 
 type DataFreshnessProps = {
   source?: {
-    mode: string;
+    kind: string;
     label: string;
     updatedAt: string;
-    fontes: FonteDados[];
   };
   compact?: boolean;
   className?: string;
+  sourcesCount?: number;
 };
 
 function StateShell({
@@ -125,7 +124,7 @@ function DataSkeleton({ className, rows = 4 }: { className?: string; rows?: numb
   );
 }
 
-function DataFreshness({ className, compact = false, source }: DataFreshnessProps) {
+function DataFreshness({ className, compact = false, source, sourcesCount }: DataFreshnessProps) {
   if (!source) return null;
 
   const formattedDate = new Intl.DateTimeFormat("pt-BR", {
@@ -145,9 +144,9 @@ function DataFreshness({ className, compact = false, source }: DataFreshnessProp
         <Clock3 className="h-3.5 w-3.5" />
         Atualizado em {formattedDate}
       </span>
-      {!compact && (
+      {!compact && typeof sourcesCount === "number" && (
         <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1">
-          {source.fontes.length} fontes catalogadas
+          {sourcesCount} fontes catalogadas
         </span>
       )}
     </div>

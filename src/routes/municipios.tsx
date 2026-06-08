@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Search } from "lucide-react";
 
+import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Input } from "@/components/ui/input";
@@ -43,7 +44,7 @@ function MunicipiosPage() {
   const [q, setQ] = useState("");
   const [uf, setUf] = useState<string>("todas");
   const [porte, setPorte] = useState<string>("todos");
-  const { data } = useMunicipiosIndexData({ query: q, uf, porte });
+  const { data, error, isLoading, source } = useMunicipiosIndexData({ query: q, uf, porte });
   const { filtered, municipios, ufs } = data;
 
   return (
@@ -52,6 +53,8 @@ function MunicipiosPage() {
         title="Municípios"
         description="Base nacional de municípios brasileiros monitorados pela plataforma."
       />
+
+      <DataFreshness source={source} />
 
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -92,85 +95,93 @@ function MunicipiosPage() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-xs">Município</TableHead>
-                <TableHead className="text-xs">UF</TableHead>
-                <TableHead className="text-xs text-right">População</TableHead>
-                <TableHead className="text-xs text-right">IDH</TableHead>
-                <TableHead className="text-xs text-right">Receita (R$ mi)</TableHead>
-                <TableHead className="text-xs text-right">Despesa (R$ mi)</TableHead>
-                <TableHead className="text-xs">Porte</TableHead>
-                <TableHead className="text-xs text-right">Score</TableHead>
-                <TableHead className="text-xs">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((m) => {
-                const analytics = getMunicipioAnalytics(m);
-                return (
-                  <TableRow key={m.id} className="hover:bg-muted/40">
-                    <TableCell className="font-medium">
-                      <Link
-                        to="/municipios/$id"
-                        params={{ id: m.id }}
-                        className="text-primary underline-offset-4 hover:underline"
-                      >
-                        {m.nome}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{m.uf}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNum(m.populacao)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{m.idh.toFixed(3)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatBRL(m.receita)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatBRL(m.despesa)}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
-                    <TableCell className="text-right tabular-nums font-medium">
-                      {analytics.score}
-                    </TableCell>
-                    <TableCell>
-                      <SeverityBadge
-                        level={
-                          m.status === "Saudável"
-                            ? "Saudável"
-                            : m.status === "Atenção"
-                              ? "Atenção"
-                              : "Crítico"
-                        }
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {filtered.length === 0 && (
+      {isLoading && <DataSkeleton rows={8} />}
+
+      {error && (
+        <ErrorState
+          title="Falha ao carregar municípios"
+          description="Nao foi possivel carregar a lista de municipios."
+        />
+      )}
+
+      {!isLoading && !error && filtered.length === 0 && (
+        <EmptyState
+          title="Nenhum município encontrado"
+          description="Ajuste busca, UF ou porte para ampliar os resultados."
+        />
+      )}
+
+      {!isLoading && !error && filtered.length > 0 && (
+        <Card className="overflow-hidden p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell
-                    colSpan={9}
-                    className="text-center text-sm text-muted-foreground py-10"
-                  >
-                    Nenhum município encontrado.
-                  </TableCell>
+                  <TableHead className="text-xs">Município</TableHead>
+                  <TableHead className="text-xs">UF</TableHead>
+                  <TableHead className="text-xs text-right">População</TableHead>
+                  <TableHead className="text-xs text-right">IDH</TableHead>
+                  <TableHead className="text-xs text-right">Receita (R$ mi)</TableHead>
+                  <TableHead className="text-xs text-right">Despesa (R$ mi)</TableHead>
+                  <TableHead className="text-xs">Porte</TableHead>
+                  <TableHead className="text-xs text-right">Score</TableHead>
+                  <TableHead className="text-xs">Status</TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-        <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <span>
-            Exibindo {filtered.length} de {municipios.length}
-          </span>
-          <span>Página 1 de 1</span>
-        </div>
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((m) => {
+                  const analytics = getMunicipioAnalytics(m);
+                  return (
+                    <TableRow key={m.id} className="hover:bg-muted/40">
+                      <TableCell className="font-medium">
+                        <Link
+                          to="/municipios/$id"
+                          params={{ id: m.id }}
+                          className="text-primary underline-offset-4 hover:underline"
+                        >
+                          {m.nome}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{m.uf}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNum(m.populacao)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{m.idh.toFixed(3)}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatBRL(m.receita)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatBRL(m.despesa)}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
+                      <TableCell className="text-right tabular-nums font-medium">
+                        {analytics.score}
+                      </TableCell>
+                      <TableCell>
+                        <SeverityBadge
+                          level={
+                            m.status === "Saudável"
+                              ? "Saudável"
+                              : m.status === "Atenção"
+                                ? "Atenção"
+                                : "Crítico"
+                          }
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
+            <span>
+              Exibindo {filtered.length} de {municipios.length}
+            </span>
+            <span>Página 1 de 1</span>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
