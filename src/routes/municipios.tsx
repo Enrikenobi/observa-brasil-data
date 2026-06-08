@@ -44,7 +44,7 @@ function MunicipiosPage() {
   const [q, setQ] = useState("");
   const [uf, setUf] = useState<string>("todas");
   const [porte, setPorte] = useState<string>("todos");
-  const { data, error, isLoading, source } = useMunicipiosIndexData({ query: q, uf, porte });
+  const { data, error, isLoading, retry, source } = useMunicipiosIndexData({ query: q, uf, porte });
   const { filtered, municipios, ufs } = data;
 
   return (
@@ -54,7 +54,7 @@ function MunicipiosPage() {
         description="Base nacional de municípios brasileiros monitorados pela plataforma."
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       <Card className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">

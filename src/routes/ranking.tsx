@@ -43,7 +43,7 @@ function RankingPage() {
   const [scope, setScope] = useState<RankingScope>("nacional");
   const [uf, setUf] = useState("todas");
   const [regiao, setRegiao] = useState("todas");
-  const { data: municipios, error, isLoading, source } = useMunicipiosData();
+  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
 
   const rankingRows = useMemo(() => {
     return municipios.map((municipio) => {
@@ -134,7 +134,7 @@ function RankingPage() {
         }
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={6} />}
 

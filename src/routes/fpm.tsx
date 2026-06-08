@@ -115,7 +115,7 @@ function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
 
 function FpmPage() {
   const [municipioId, setMunicipioId] = useState("todos");
-  const { data: municipios, error, isLoading, source } = useMunicipiosData();
+  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const profiles = useMemo(() => municipios.map(getFpmProfile), [municipios]);
   const scopedProfiles =
@@ -169,7 +169,7 @@ function FpmPage() {
         }
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={6} />}
 

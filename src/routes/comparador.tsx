@@ -124,7 +124,7 @@ function ComparadorPage() {
   const [a, setA] = useState("0001");
   const [b, setB] = useState("0002");
   const [c, setC] = useState("0003");
-  const { data: municipios, error, isLoading, source } = useMunicipiosData();
+  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
 
   const selected = useMemo(() => {
     return [a, b, c]
@@ -218,7 +218,7 @@ function ComparadorPage() {
         description="Compare municípios por score, finanças, resultados sociais, alertas e contratos."
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={6} />}
 

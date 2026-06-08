@@ -17,11 +17,13 @@ type DataStateProps = {
 type DataFreshnessProps = {
   source?: {
     kind: string;
+    isFallback?: boolean;
     label: string;
     updatedAt: string;
   };
   compact?: boolean;
   className?: string;
+  onRetry?: () => void;
   sourcesCount?: number;
 };
 
@@ -124,7 +126,13 @@ function DataSkeleton({ className, rows = 4 }: { className?: string; rows?: numb
   );
 }
 
-function DataFreshness({ className, compact = false, source, sourcesCount }: DataFreshnessProps) {
+function DataFreshness({
+  className,
+  compact = false,
+  onRetry,
+  source,
+  sourcesCount,
+}: DataFreshnessProps) {
   if (!source) return null;
 
   const formattedDate = new Intl.DateTimeFormat("pt-BR", {
@@ -148,6 +156,12 @@ function DataFreshness({ className, compact = false, source, sourcesCount }: Dat
         <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1">
           {sourcesCount} fontes catalogadas
         </span>
+      )}
+      {source.isFallback && onRetry && (
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5" onClick={onRetry}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          Recarregar API
+        </Button>
       )}
     </div>
   );

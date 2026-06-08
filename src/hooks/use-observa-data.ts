@@ -14,6 +14,7 @@ import {
 import {
   getInitialObservaDomainData,
   getObservaDomainData,
+  resetObservaDomainDataCache,
   type ObservaRepositoryResult,
 } from "@/lib/data-repository";
 import { normalizeSearch, type ReceitaMunicipal } from "@/lib/observa-data";
@@ -23,6 +24,7 @@ type DataState<T> = {
   data: T;
   error: Error | null;
   isLoading: boolean;
+  retry: () => void;
   source: ObservaDataSourceInfo;
   updatedAt: string;
 };
@@ -49,11 +51,13 @@ function repositoryState<T>(
   data: T,
   queryError: unknown,
   isLoading: boolean,
+  retry: () => void,
 ): DataState<T> {
   return {
     data,
     error: toError(queryError),
     isLoading,
+    retry,
     source: repository.source,
     updatedAt: repository.source.updatedAt,
   };
@@ -92,9 +96,21 @@ function filterMunicipiosData({
 
 export function useMunicipiosData() {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
   return useMemo(
-    () => repositoryState(query.data, query.data.data.municipios, query.error, query.isLoading),
-    [query.data, query.error, query.isLoading],
+    () =>
+      repositoryState(query.data, query.data.data.municipios, query.error, query.isLoading, retry),
+    [query.data, query.error, query.isLoading, retry],
+  );
+}
+
+function useObservaDataRetry(refetch: () => void) {
+  return useMemo(
+    () => () => {
+      resetObservaDomainDataCache();
+      refetch();
+    },
+    [refetch],
   );
 }
 
@@ -108,6 +124,7 @@ export function useMunicipiosIndexData({
   porte: string;
 }) {
   const queryResult = useObservaDomainQuery();
+  const retry = useObservaDataRetry(queryResult.refetch);
   return useMemo(() => {
     const { municipios } = queryResult.data.data;
     const ufs = Array.from(new Set(municipios.map((municipio) => municipio.uf))).sort();
@@ -120,12 +137,14 @@ export function useMunicipiosIndexData({
       },
       queryResult.error,
       queryResult.isLoading,
+      retry,
     );
-  }, [porte, query, queryResult.data, queryResult.error, queryResult.isLoading, uf]);
+  }, [porte, query, queryResult.data, queryResult.error, queryResult.isLoading, retry, uf]);
 }
 
 export function useMunicipioProfileData(id: string) {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -146,6 +165,7 @@ export function useMunicipioProfileData(id: string) {
         },
         query.error,
         query.isLoading,
+        retry,
       );
     }
 
@@ -162,12 +182,14 @@ export function useMunicipioProfileData(id: string) {
       },
       query.error,
       query.isLoading,
+      retry,
     );
-  }, [id, query.data, query.error, query.isLoading]);
+  }, [id, query.data, query.error, query.isLoading, retry]);
 }
 
 export function useDashboardData() {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -192,12 +214,14 @@ export function useDashboardData() {
       },
       query.error,
       query.isLoading,
+      retry,
     );
-  }, [query.data, query.error, query.isLoading]);
+  }, [query.data, query.error, query.isLoading, retry]);
 }
 
 export function useAlertsData() {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -208,12 +232,14 @@ export function useAlertsData() {
       }),
       query.error,
       query.isLoading,
+      retry,
     );
-  }, [query.data, query.error, query.isLoading]);
+  }, [query.data, query.error, query.isLoading, retry]);
 }
 
 export function useRegionalAnalyticsData() {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -224,21 +250,24 @@ export function useRegionalAnalyticsData() {
       }),
       query.error,
       query.isLoading,
+      retry,
     );
-  }, [query.data, query.error, query.isLoading]);
+  }, [query.data, query.error, query.isLoading, retry]);
 }
 
 export function useReportsData() {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(
-    () => repositoryState(query.data, getAnalyticReports(), query.error, query.isLoading),
-    [query.data, query.error, query.isLoading],
+    () => repositoryState(query.data, getAnalyticReports(), query.error, query.isLoading, retry),
+    [query.data, query.error, query.isLoading, retry],
   );
 }
 
 export function useContratosData() {
   const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(
     () =>
@@ -250,7 +279,8 @@ export function useContratosData() {
         },
         query.error,
         query.isLoading,
+        retry,
       ),
-    [query.data, query.error, query.isLoading],
+    [query.data, query.error, query.isLoading, retry],
   );
 }

@@ -106,7 +106,7 @@ function ContratosPage() {
   const [municipioId, setMunicipioId] = useState("todos");
   const [categoria, setCategoria] = useState("todas");
   const [risco, setRisco] = useState<RiskFilter>("Todos");
-  const { data, error, isLoading, source } = useContratosData();
+  const { data, error, isLoading, retry, source } = useContratosData();
   const { contratos: allContratos, municipios } = data;
 
   const categorias = Array.from(new Set(allContratos.map((contrato) => contrato.categoria))).sort();
@@ -137,7 +137,7 @@ function ContratosPage() {
         description="Contratos públicos com análise de concentração por fornecedor e risco preliminar."
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={8} />}
 

@@ -87,7 +87,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 
 function MunicipioProfilePage() {
   const { id } = Route.useParams();
-  const { data, error, isLoading, source } = useMunicipioProfileData(id);
+  const { data, error, isLoading, retry, source } = useMunicipioProfileData(id);
   const { analytics, contratos, despesas, indicadores, municipio, receitas, serieHistorica } = data;
 
   if (isLoading) {
@@ -190,7 +190,7 @@ function MunicipioProfilePage() {
         }
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard

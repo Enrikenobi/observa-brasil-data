@@ -25,7 +25,7 @@ export const Route = createFileRoute("/alertas")({
 
 function AlertasPage() {
   const [filtro, setFiltro] = useState<"Todos" | "Crítico" | "Atenção" | "Info">("Todos");
-  const { data: alertas, error, isLoading, source } = useAlertsData();
+  const { data: alertas, error, isLoading, retry, source } = useAlertsData();
   const filtered = alertas.filter((a) => filtro === "Todos" || a.level === filtro);
   const criticalCount = alertas.filter((a) => a.level === "Crítico").length;
   const attentionCount = alertas.filter((a) => a.level === "Atenção").length;
@@ -37,7 +37,7 @@ function AlertasPage() {
         description={`${alertas.length} eventos analíticos detectados pelo sistema de monitoramento contínuo. ${criticalCount} críticos e ${attentionCount} em atenção.`}
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       <div className="flex flex-wrap gap-2">
         {(["Todos", "Crítico", "Atenção", "Info"] as const).map((f) => (

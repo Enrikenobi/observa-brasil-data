@@ -112,7 +112,7 @@ function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
 
 function DespesasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
-  const { data: municipios, error, isLoading, source } = useMunicipiosData();
+  const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const despesas = useMemo(
     () => aggregateDespesas(getDespesasForScope(municipioId, municipios)),
@@ -160,7 +160,7 @@ function DespesasPage() {
         }
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={6} />}
 

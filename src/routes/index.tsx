@@ -56,7 +56,7 @@ const PIE_COLORS = [
 ];
 
 function Dashboard() {
-  const { data, error, isLoading, source } = useDashboardData();
+  const { data, error, isLoading, retry, source } = useDashboardData();
   const {
     alertas,
     composicaoDespesas,
@@ -87,7 +87,7 @@ function Dashboard() {
         }
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={6} />}
 

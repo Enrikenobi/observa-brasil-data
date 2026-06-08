@@ -43,7 +43,7 @@ const metricOptions = [
 function MapaPage() {
   const [metric, setMetric] = useState<GeoMetricKey>("score");
   const [year, setYear] = useState("2025");
-  const { data: regions, error, isLoading, source } = useRegionalAnalyticsData();
+  const { data: regions, error, isLoading, retry, source } = useRegionalAnalyticsData();
   const selectedMetric = metricOptions.find((item) => item.key === metric) ?? metricOptions[0];
   const values = Object.fromEntries(
     regions.map((region) => [region.regiao, getRegionalMetricValue(region, metric)]),
@@ -63,7 +63,7 @@ function MapaPage() {
         description="Distribuição regional dos indicadores analíticos. A futura versão usará malha municipal com Leaflet/GeoJSON."
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={5} />}
 

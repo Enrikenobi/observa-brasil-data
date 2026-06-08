@@ -37,7 +37,7 @@ const filters: ReportFilter[] = ["Todos", "Municipal", "Comparativo", "Executivo
 
 function RelatoriosPage() {
   const [filter, setFilter] = useState<ReportFilter>("Todos");
-  const { data: reports, error, isLoading, source } = useReportsData();
+  const { data: reports, error, isLoading, retry, source } = useReportsData();
   const filtered = reports.filter((report) => filter === "Todos" || report.kind === filter);
   const executive = reports.find((report) => report.kind === "Executivo");
 
@@ -63,7 +63,7 @@ function RelatoriosPage() {
         }
       />
 
-      <DataFreshness source={source} />
+      <DataFreshness source={source} onRetry={retry} />
 
       {isLoading && <DataSkeleton rows={6} />}
 

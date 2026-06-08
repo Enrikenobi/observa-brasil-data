@@ -1,5 +1,6 @@
 import type { ApiDomainData } from "@/lib/api/adapters";
 import { observaApi } from "@/lib/api/client";
+import { logApiDiagnostic, logApiErrorDiagnostic } from "@/lib/api/diagnostics";
 import {
   getActiveDataSource,
   getApiDataSource,
@@ -80,6 +81,7 @@ export function resetObservaDomainDataCache() {
 
 export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
   const requestedMode = getObservaDataSourceMode();
+  const apiBaseUrl = getObservaApiBaseUrl();
 
   if (requestedMode === "mock") {
     return {
@@ -88,21 +90,39 @@ export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
     };
   }
 
-  if (!getObservaApiBaseUrl()) {
+  if (!apiBaseUrl) {
+    logApiDiagnostic("api_snapshot_fallback", {
+      reason: "missing_api_url",
+    });
+
     return {
       data: getMockDomainData(),
       source: getApiFallbackDataSource("API selecionada sem URL; usando mock"),
     };
   }
 
+  const startedAt = performance.now();
+  logApiDiagnostic("api_snapshot_load_started", { apiBaseUrl });
+
   try {
     const data = await loadApiSnapshot();
+    logApiDiagnostic("api_snapshot_load_succeeded", {
+      apiBaseUrl,
+      elapsedMs: Math.round(performance.now() - startedAt),
+    });
+
     return {
       data,
       source: getApiDataSource(latestSourceDate(data)),
     };
-  } catch {
+  } catch (error) {
     snapshotPromise = null;
+    logApiErrorDiagnostic("api_snapshot_load_failed", error, {
+      apiBaseUrl,
+      elapsedMs: Math.round(performance.now() - startedAt),
+      reason: "api_load_failed",
+    });
+
     return {
       data: getMockDomainData(),
       source: getApiFallbackDataSource("Falha ao carregar API; usando mock"),
