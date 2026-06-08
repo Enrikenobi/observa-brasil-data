@@ -74,6 +74,10 @@ function loadApiSnapshot() {
   return snapshotPromise;
 }
 
+export function resetObservaDomainDataCache() {
+  snapshotPromise = null;
+}
+
 export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
   const requestedMode = getObservaDataSourceMode();
 
