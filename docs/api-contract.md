@@ -198,3 +198,7 @@ Respostas analiticas devem incluir:
 Os schemas Zod em `src/lib/api/contracts.ts` sao a referencia inicial de
 validacao no frontend. A API deve evoluir preservando esses contratos ou
 versionando endpoints quando houver mudanca estrutural.
+
+Depois da validacao, `src/lib/api/adapters.ts` converte o snapshot para blocos
+canonicos por dominio. Campos opcionais devem poder ser omitidos pela API, mas
+o adaptador sempre entrega arrays para o restante da aplicacao.

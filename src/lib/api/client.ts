@@ -1,4 +1,4 @@
-import { observaSnapshotSchema } from "./contracts";
+import { adaptApiSnapshot } from "@/lib/api/adapters";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
@@ -38,6 +38,6 @@ async function fetchJson(path: string, options: FetchOptions = {}) {
 export const observaApi = {
   async getSnapshot(options?: FetchOptions) {
     const payload = await fetchJson("/snapshot", options);
-    return observaSnapshotSchema.parse(payload);
+    return adaptApiSnapshot(payload);
   },
 };

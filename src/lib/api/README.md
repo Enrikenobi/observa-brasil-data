@@ -24,6 +24,12 @@ validadas.
 - indicadores municipais por categoria
 - séries históricas municipais
 
+`adapters.ts` valida payloads brutos e transforma o snapshot da API em blocos
+canonicos por dominio (`municipios`, `receitasMunicipais`,
+`despesasMunicipais`, `contratosMunicipais`, `indicadoresMunicipais`,
+`seriesHistoricasMunicipais`, etc.). Campos opcionais da API viram arrays
+vazios para simplificar os hooks.
+
 O endpoint agregado inicial esperado pelo client é:
 
 ```txt
