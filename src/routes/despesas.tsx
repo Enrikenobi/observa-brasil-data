@@ -18,6 +18,7 @@ import {
 } from "recharts";
 
 import { ChartCard } from "@/components/chart-card";
+import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -111,7 +112,7 @@ function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
 
 function DespesasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
-  const { data: municipios } = useMunicipiosData();
+  const { data: municipios, error, isLoading, source } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const despesas = useMemo(
     () => aggregateDespesas(getDespesasForScope(municipioId, municipios)),
@@ -158,6 +159,24 @@ function DespesasPage() {
           </Select>
         }
       />
+
+      <DataFreshness source={source} />
+
+      {isLoading && <DataSkeleton rows={6} />}
+
+      {error && (
+        <ErrorState
+          title="Falha ao carregar despesas"
+          description="Nao foi possivel carregar a base de municipios para agregar despesas."
+        />
+      )}
+
+      {!isLoading && !error && municipios.length === 0 && (
+        <EmptyState
+          title="Nenhuma despesa disponível"
+          description="A base carregada nao retornou municipios para consolidar despesas."
+        />
+      )}
 
       {selectedMunicipio && (
         <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">

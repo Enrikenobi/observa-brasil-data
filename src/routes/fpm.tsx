@@ -16,6 +16,7 @@ import {
 } from "recharts";
 
 import { ChartCard } from "@/components/chart-card";
+import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -114,7 +115,7 @@ function getHistoricoForScope(municipioId: string, municipios: Municipio[]) {
 
 function FpmPage() {
   const [municipioId, setMunicipioId] = useState("todos");
-  const { data: municipios } = useMunicipiosData();
+  const { data: municipios, error, isLoading, source } = useMunicipiosData();
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const profiles = useMemo(() => municipios.map(getFpmProfile), [municipios]);
   const scopedProfiles =
@@ -167,6 +168,24 @@ function FpmPage() {
           </Select>
         }
       />
+
+      <DataFreshness source={source} />
+
+      {isLoading && <DataSkeleton rows={6} />}
+
+      {error && (
+        <ErrorState
+          title="Falha ao carregar FPM"
+          description="Nao foi possivel carregar a base de municipios para calcular transferencias."
+        />
+      )}
+
+      {!isLoading && !error && municipios.length === 0 && (
+        <EmptyState
+          title="Nenhum dado de FPM disponível"
+          description="A base carregada nao retornou municipios para consolidar FPM."
+        />
+      )}
 
       {selectedMunicipio && (
         <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">

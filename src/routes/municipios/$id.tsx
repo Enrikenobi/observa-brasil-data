@@ -26,6 +26,7 @@ import {
 } from "recharts";
 
 import { ChartCard } from "@/components/chart-card";
+import { DataFreshness, DataSkeleton, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -86,8 +87,32 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 
 function MunicipioProfilePage() {
   const { id } = Route.useParams();
-  const { data } = useMunicipioProfileData(id);
+  const { data, error, isLoading, source } = useMunicipioProfileData(id);
   const { analytics, contratos, despesas, indicadores, municipio, receitas, serieHistorica } = data;
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Carregando município" description="Preparando o perfil analítico." />
+        <DataSkeleton rows={8} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          title="Falha ao carregar município"
+          description="Nao foi possivel preparar o perfil analitico solicitado."
+        />
+        <ErrorState
+          title="Falha ao carregar perfil"
+          description="Tente novamente ou volte para a lista de municipios."
+        />
+      </div>
+    );
+  }
 
   if (!municipio || !analytics) {
     return (
@@ -164,6 +189,8 @@ function MunicipioProfilePage() {
           </Button>
         }
       />
+
+      <DataFreshness source={source} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
