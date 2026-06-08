@@ -1,0 +1,147 @@
+{
+  "municipios": [
+    {
+      "id": "1302603",
+      "nome": "Manaus",
+      "uf": "AM",
+      "populacao": 2063689,
+      "idh": 0.737,
+      "receita": 1120,
+      "despesa": 980,
+      "receitaPerCapita": 5427,
+      "porte": "Metrópole",
+      "status": "Saudável",
+      "transparencia": 78,
+      "eficiencia": 72
+    }
+  ],
+  "alertas": [
+    {
+      "id": "alerta-1",
+      "municipio": "Manaus",
+      "uf": "AM",
+      "titulo": "Pressao fiscal",
+      "descricao": "Despesa acima da receita no periodo analisado.",
+      "severidade": "Atenção",
+      "data": "2026-06-02",
+      "categoria": "Fiscal"
+    }
+  ],
+  "contratos": [
+    {
+      "id": "contrato-1",
+      "fornecedor": "Fornecedor Exemplo",
+      "objeto": "Aquisição de insumos",
+      "municipio": "Manaus",
+      "uf": "AM",
+      "valor": 120000,
+      "inicio": "2026-01-01",
+      "fim": "2026-12-31",
+      "modalidade": "Pregão",
+      "status": "Vigente"
+    }
+  ],
+  "serieReceitaDespesa": [{ "mes": "2026-01", "receita": 112, "despesa": 98 }],
+  "composicaoDespesas": [{ "categoria": "Saúde", "valor": 34 }],
+  "composicaoReceitas": [{ "categoria": "Transferências", "valor": 52 }],
+  "fpmSerie": [{ "mes": "2026-01", "fpm": 120, "fpmAjustado": 118 }],
+  "indicadoresSocio": [
+    {
+      "nome": "IDHM",
+      "valor": "0,742",
+      "delta": "+1,2%",
+      "descricao": "Indicador sintetico de exemplo."
+    }
+  ],
+  "relatorios": [
+    {
+      "id": "relatorio-1",
+      "titulo": "Relatorio Executivo",
+      "descricao": "Resumo executivo de exemplo.",
+      "paginas": 12,
+      "atualizado": "2026-06-02"
+    }
+  ],
+  "fontesDados": [
+    {
+      "id": "siconfi",
+      "nome": "SICONFI",
+      "orgao": "Tesouro Nacional",
+      "periodicidade": "Bimestral",
+      "ultimaAtualizacao": "2026-06-04"
+    }
+  ],
+  "receitasMunicipais": [
+    {
+      "municipioId": "1302603",
+      "exercicio": 2026,
+      "origem": "FPM",
+      "valor": 220,
+      "fonteId": "siconfi"
+    },
+    {
+      "municipioId": "1302603",
+      "exercicio": 2026,
+      "origem": "ISS",
+      "valor": 180,
+      "fonteId": "siconfi"
+    }
+  ],
+  "despesasMunicipais": [
+    {
+      "municipioId": "1302603",
+      "exercicio": 2026,
+      "funcao": "Saúde",
+      "valor": 260,
+      "fonteId": "siconfi"
+    },
+    {
+      "municipioId": "1302603",
+      "exercicio": 2026,
+      "funcao": "Pessoal",
+      "valor": 330,
+      "fonteId": "siconfi"
+    }
+  ],
+  "contratosMunicipais": [
+    {
+      "id": "contrato-1",
+      "fornecedor": "Fornecedor Exemplo",
+      "objeto": "Aquisição de insumos",
+      "municipio": "Manaus",
+      "uf": "AM",
+      "valor": 120000,
+      "inicio": "2026-01-01",
+      "fim": "2026-12-31",
+      "modalidade": "Pregão",
+      "status": "Vigente",
+      "municipioId": "1302603",
+      "fornecedorDocumento": "00000001/0001-10",
+      "categoria": "Saúde",
+      "riscoConcentracao": "Baixo",
+      "fonteId": "portal-transparencia"
+    }
+  ],
+  "indicadoresMunicipais": [
+    {
+      "municipioId": "1302603",
+      "exercicio": 2026,
+      "categoria": "Fiscal",
+      "nome": "Transparência",
+      "valor": 78,
+      "unidade": "score",
+      "fonteId": "siconfi"
+    }
+  ],
+  "seriesHistoricasMunicipais": [
+    {
+      "municipioId": "1302603",
+      "exercicio": 2026,
+      "receita": 1120,
+      "despesa": 980,
+      "fpm": 220,
+      "receitaPropria": 520,
+      "score": 72
+    }
+  ]
+}

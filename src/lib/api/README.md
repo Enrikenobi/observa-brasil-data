@@ -36,6 +36,30 @@ O endpoint agregado inicial esperado pelo client é:
 GET /snapshot
 ```
 
+## Validação local
+
+Para testar o caminho `api` sem depender da API real, suba o fixture HTTP:
+
+```powershell
+npm run mock:api
+```
+
+Em outro terminal, rode a aplicação apontando para o mock:
+
+```powershell
+$env:VITE_OBSERVA_DATA_SOURCE="api"
+$env:VITE_OBSERVA_API_URL="http://127.0.0.1:4174"
+npm run dev
+```
+
+O servidor fake expõe:
+
+- `GET /health`
+- `GET /snapshot`
+
+O payload servido fica em `docs/api-snapshot.fixture.json` e deve acompanhar a
+evolução de `contracts.ts`.
+
 Configure a URL pública da API com:
 
 ```txt
