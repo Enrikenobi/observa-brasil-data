@@ -5,9 +5,9 @@ import {
   getMunicipioAnalytics,
   getRegionalAnalytics,
 } from "@/lib/analytics";
+import { getActiveDataSource, type ObservaDataSourceInfo } from "@/lib/data-source";
 import {
   composicaoDespesas,
-  dataSource,
   filterMunicipios,
   getContratosMunicipais,
   getMunicipioContratos,
@@ -24,17 +24,19 @@ type DataState<T> = {
   data: T;
   error: Error | null;
   isLoading: boolean;
-  source: typeof dataSource;
+  source: ObservaDataSourceInfo;
   updatedAt: string;
 };
 
 function localState<T>(data: T): DataState<T> {
+  const source = getActiveDataSource();
+
   return {
     data,
     error: null,
     isLoading: false,
-    source: dataSource,
-    updatedAt: dataSource.updatedAt,
+    source,
+    updatedAt: source.updatedAt,
   };
 }
 

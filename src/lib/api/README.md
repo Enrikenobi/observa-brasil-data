@@ -33,8 +33,14 @@ GET /snapshot
 Configure a URL pública da API com:
 
 ```txt
+VITE_OBSERVA_DATA_SOURCE=api
 VITE_OBSERVA_API_URL=https://api.exemplo.gov.br
 ```
+
+`VITE_OBSERVA_DATA_SOURCE` aceita `mock` ou `api`. O valor padrao e `mock`.
+Quando `api` estiver selecionado, a UI passa a sinalizar a intencao de uso da
+API, mas ainda usa fallback local ate os hooks serem migrados para consultas
+assincronas.
 
 ## Migração sugerida
 
@@ -51,6 +57,9 @@ VITE_OBSERVA_API_URL=https://api.exemplo.gov.br
 Eles ainda retornam dados locais, mas ja usam o formato `data`, `isLoading`,
 `error`, `source` e `updatedAt` para facilitar a futura troca por TanStack
 Query ou `createServerFn` sem reescrever as telas.
+
+`src/lib/data-source.ts` centraliza a selecao `mock|api`, a URL publica da API
+e o estado de fallback exibido nas telas.
 
 Cobertura atual: dashboard, lista de municipios, perfil municipal, alertas,
 mapa regional, relatorios e contratos. As paginas fiscais ja recebem a lista

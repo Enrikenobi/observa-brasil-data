@@ -19,6 +19,21 @@ Transformar bases publicas heterogeneas em um modelo canonico unico para:
 As telas nao devem consumir bases externas diretamente. Toda fonte oficial deve
 passar por ingestao, validacao, normalizacao e versionamento.
 
+## Selecao de Fonte no Frontend
+
+O frontend deve alternar origem por variavel publica:
+
+```txt
+VITE_OBSERVA_DATA_SOURCE=mock
+VITE_OBSERVA_API_URL=
+```
+
+- `mock`: usa dados demonstrativos locais.
+- `api`: prepara a UI para consumir API real e exige `VITE_OBSERVA_API_URL`.
+
+Ate a migracao dos hooks para consultas assincronas, `api` deve operar com
+fallback local explicito para preservar a demo e evitar telas quebradas.
+
 ## Fontes Prioritarias
 
 | Fonte                   | Uso                                   | Periodicidade alvo      | Camada             |

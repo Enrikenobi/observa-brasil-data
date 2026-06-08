@@ -12,6 +12,7 @@ import {
   type Contrato,
   type Municipio,
 } from "@/data/mock";
+import { mockDataSource } from "@/lib/data-source";
 import { formatBRL, formatDateBR, formatNum, normalizeSearch } from "@/lib/format";
 
 export type FonteDados = {
@@ -107,11 +108,7 @@ export {
   serieReceitaDespesa,
 };
 
-export const dataSource = {
-  kind: "mock",
-  label: "Dados fictícios para demonstração",
-  updatedAt: "2026-06-02",
-} as const;
+export const dataSource = mockDataSource;
 
 export const fontesDados: FonteDados[] = [
   {

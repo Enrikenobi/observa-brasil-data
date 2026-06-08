@@ -8,8 +8,13 @@ demonstrativos do frontend por dados reais sincronizados.
 Configuracao no frontend:
 
 ```txt
+VITE_OBSERVA_DATA_SOURCE=api
 VITE_OBSERVA_API_URL=https://api.observabrasil.local
 ```
+
+Use `VITE_OBSERVA_DATA_SOURCE=mock` para manter a aplicacao em dados locais.
+Enquanto os adaptadores assincronos nao forem ativados, `api` sinaliza a fonte
+pretendida e mantem fallback mockado no frontend.
 
 ## Padroes Gerais
 

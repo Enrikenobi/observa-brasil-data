@@ -1,4 +1,5 @@
 import { observaSnapshotSchema } from "./contracts";
+import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
   signal?: AbortSignal;
@@ -15,12 +16,8 @@ export class ApiError extends Error {
   }
 }
 
-function getApiBaseUrl() {
-  return import.meta.env.VITE_OBSERVA_API_URL?.replace(/\/$/, "");
-}
-
 async function fetchJson(path: string, options: FetchOptions = {}) {
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = getObservaApiBaseUrl();
   if (!baseUrl) {
     throw new ApiError("VITE_OBSERVA_API_URL não configurada.", 0, null);
   }
