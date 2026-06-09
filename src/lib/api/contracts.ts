@@ -144,6 +144,13 @@ export const serieHistoricaMunicipalSchema = z.object({
   score: z.number().min(0).max(100),
 });
 
+export const snapshotMetadataSchema = z.object({
+  dataAtualizacao: z.string(),
+  cobertura: z.enum(["Completa", "Parcial", "Desatualizada", "Fontes Insuficientes"]),
+});
+
+export type SnapshotMetadata = z.infer<typeof snapshotMetadataSchema>;
+
 export const observaSnapshotSchema = z.object({
   municipios: z.array(municipioSchema),
   alertas: z.array(alertaSchema),
@@ -160,6 +167,7 @@ export const observaSnapshotSchema = z.object({
   contratosMunicipais: z.array(contratoMunicipalSchema).optional(),
   indicadoresMunicipais: z.array(indicadorMunicipalSchema).optional(),
   seriesHistoricasMunicipais: z.array(serieHistoricaMunicipalSchema).optional(),
+  metadata: snapshotMetadataSchema,
 });
 
 export type ObservaSnapshot = z.infer<typeof observaSnapshotSchema>;

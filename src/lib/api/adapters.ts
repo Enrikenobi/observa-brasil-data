@@ -29,6 +29,7 @@ export type ApiDomainData = {
   relatorios: ApiRelatorio[];
   serieReceitaDespesa: ObservaSnapshot["serieReceitaDespesa"];
   seriesHistoricasMunicipais: SerieHistoricaMunicipal[];
+  metadata: ObservaSnapshot["metadata"];
 };
 
 export function parseObservaSnapshot(payload: unknown) {
@@ -88,5 +89,6 @@ export function adaptApiSnapshot(payload: unknown): ApiDomainData {
     relatorios: snapshot.relatorios,
     serieReceitaDespesa: snapshot.serieReceitaDespesa,
     seriesHistoricasMunicipais: adaptSeriesHistoricasMunicipais(snapshot),
+    metadata: snapshot.metadata,
   };
 }

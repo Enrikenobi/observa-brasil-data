@@ -65,6 +65,10 @@ export function makeSnapshotFixture(overrides: Partial<ObservaSnapshot> = {}): O
       },
     ],
     serieReceitaDespesa: [{ despesa: 98, mes: "2026-01", receita: 112 }],
+    metadata: {
+      dataAtualizacao: "2026-06-08T12:00:00Z",
+      cobertura: "Completa",
+    },
     ...overrides,
   };
 }
