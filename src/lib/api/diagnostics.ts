@@ -8,6 +8,7 @@ type ApiDiagnosticEvent =
 
 type ApiDiagnosticPayload = {
   apiBaseUrl?: string;
+  coverage?: string;
   elapsedMs?: number;
   errorMessage?: string;
   errorName?: string;

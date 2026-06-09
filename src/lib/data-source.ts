@@ -1,6 +1,9 @@
+import type { SnapshotMetadata } from "@/lib/api/contracts";
+
 export type ObservaDataSourceMode = "mock" | "api";
 
 export type ObservaDataSourceInfo = {
+  coverage: SnapshotMetadata["cobertura"];
   kind: "mock" | "api" | "api-fallback";
   label: string;
   updatedAt: string;
@@ -10,6 +13,7 @@ export type ObservaDataSourceInfo = {
 };
 
 export const mockDataSource = {
+  coverage: "Completa",
   kind: "mock",
   label: "Dados fictícios para demonstração",
   updatedAt: "2026-06-02",
@@ -27,11 +31,12 @@ export function getObservaApiBaseUrl() {
   return import.meta.env.VITE_OBSERVA_API_URL?.replace(/\/$/, "");
 }
 
-export function getApiDataSource(updatedAt: string): ObservaDataSourceInfo {
+export function getApiDataSource(metadata: SnapshotMetadata): ObservaDataSourceInfo {
   return {
+    coverage: metadata.cobertura,
     kind: "api",
     label: "API Observa Brasil",
-    updatedAt,
+    updatedAt: metadata.dataAtualizacao,
     requestedMode: "api",
     apiBaseUrl: getObservaApiBaseUrl(),
     isFallback: false,
@@ -40,6 +45,7 @@ export function getApiDataSource(updatedAt: string): ObservaDataSourceInfo {
 
 export function getApiFallbackDataSource(label: string): ObservaDataSourceInfo {
   return {
+    coverage: mockDataSource.coverage,
     kind: "api-fallback",
     label,
     updatedAt: mockDataSource.updatedAt,
@@ -62,6 +68,7 @@ export function getActiveDataSource(): ObservaDataSourceInfo {
   }
 
   return {
+    coverage: mockDataSource.coverage,
     kind: "mock",
     label: mockDataSource.label,
     updatedAt: mockDataSource.updatedAt,

@@ -30,6 +30,7 @@ describe("API snapshot adapters", () => {
 
     expect(adapted.municipios).toHaveLength(1);
     expect(adapted.fontesDados).toHaveLength(1);
+    expect(adapted.metadata.cobertura).toBe("Completa");
     expect(adapted.receitasMunicipais[0]?.origem).toBe("FPM");
   });
 

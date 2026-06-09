@@ -51,21 +51,16 @@ export function getMockDomainData(): ApiDomainData {
     fpmSerie,
     indicadoresMunicipais: byMunicipio(getMunicipioIndicadores),
     indicadoresSocio,
+    metadata: {
+      cobertura: mockDataSource.coverage,
+      dataAtualizacao: mockDataSource.updatedAt,
+    },
     municipios,
     receitasMunicipais: byMunicipio(getMunicipioReceitas),
     relatorios,
     serieReceitaDespesa,
     seriesHistoricasMunicipais: byMunicipio(getMunicipioSerieHistorica),
   };
-}
-
-function latestSourceDate(data: ApiDomainData) {
-  const dates = data.fontesDados
-    .map((fonte) => fonte.ultimaAtualizacao)
-    .filter((date) => !Number.isNaN(new Date(date).getTime()))
-    .sort((a, b) => b.localeCompare(a));
-
-  return dates[0] ?? mockDataSource.updatedAt;
 }
 
 let snapshotPromise: Promise<ApiDomainData> | null = null;
@@ -108,12 +103,13 @@ export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
     const data = await loadApiSnapshot();
     logApiDiagnostic("api_snapshot_load_succeeded", {
       apiBaseUrl,
+      coverage: data.metadata.cobertura,
       elapsedMs: Math.round(performance.now() - startedAt),
     });
 
     return {
       data,
-      source: getApiDataSource(latestSourceDate(data)),
+      source: getApiDataSource(data.metadata),
     };
   } catch (error) {
     snapshotPromise = null;

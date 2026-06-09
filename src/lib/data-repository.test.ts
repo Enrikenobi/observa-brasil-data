@@ -23,6 +23,7 @@ describe("observa data repository", () => {
     const result = await getObservaDomainData();
 
     expect(result.source.kind).toBe("mock");
+    expect(result.source.coverage).toBe("Completa");
     expect(result.data.municipios.length).toBeGreaterThan(0);
     expect(getSnapshot).not.toHaveBeenCalled();
   });
@@ -72,11 +73,13 @@ describe("observa data repository", () => {
     const result = await getObservaDomainData();
 
     expect(result.source.kind).toBe("api");
-    expect(result.source.updatedAt).toBe("2026-06-04");
+    expect(result.source.coverage).toBe("Completa");
+    expect(result.source.updatedAt).toBe("2026-06-08T12:00:00Z");
     expect(result.data.municipios[0]?.nome).toBe("Manaus");
     expect(console.info).toHaveBeenCalledWith(
       expect.objectContaining({
         apiBaseUrl: "https://api.example.test",
+        coverage: "Completa",
         event: "api_snapshot_load_succeeded",
         scope: "observa-data-api",
       }),
@@ -91,6 +94,7 @@ describe("observa data repository", () => {
     const result = await getObservaDomainData();
 
     expect(result.source.kind).toBe("api-fallback");
+    expect(result.source.coverage).toBe("Completa");
     expect(result.source.label).toContain("Falha");
     expect(result.data.municipios.length).toBeGreaterThan(0);
     expect(console.warn).toHaveBeenCalledWith(

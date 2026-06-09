@@ -16,6 +16,7 @@ type DataStateProps = {
 
 type DataFreshnessProps = {
   source?: {
+    coverage?: string;
     kind: string;
     isFallback?: boolean;
     label: string;
@@ -152,6 +153,18 @@ function DataFreshness({
         <Clock3 className="h-3.5 w-3.5" />
         Atualizado em {formattedDate}
       </span>
+      {source.coverage && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded-md border px-2 py-1",
+            source.coverage === "Completa"
+              ? "border-[color:oklch(0.84_0.08_155)] text-[color:oklch(0.36_0.12_155)]"
+              : "border-[color:oklch(0.86_0.1_70)] text-[color:oklch(0.44_0.12_55)]",
+          )}
+        >
+          Cobertura {source.coverage}
+        </span>
+      )}
       {!compact && typeof sourcesCount === "number" && (
         <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1">
           {sourcesCount} fontes catalogadas
