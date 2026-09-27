@@ -1,0 +1,1 @@
+## Resumo`n`n## Tipo de mudança`n- [ ] Correção de bug`n- [ ] Nova funcionalidade`n- [ ] Refatoração`n- [ ] Documentação`n`n## Checklist`n- [ ] Testes executados`n- [ ] Documentação atualizada, se necessário`n- [ ] Não incluí segredos ou arquivos gerados`n
