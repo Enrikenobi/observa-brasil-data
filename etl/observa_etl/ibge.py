@@ -23,6 +23,20 @@ def resolve_municipios(pairs: list[tuple[str, str]]) -> list[dict]:
     return resolved
 
 
+# Brasília presta contas ao SICONFI como estado (DF), não como município.
+FORA_DO_ESCOPO = {"5300108"}
+
+
+def list_municipios(ufs: list[str] | None = None) -> list[dict]:
+    """Todos os municípios do IBGE (5.570), opcionalmente só das UFs pedidas."""
+    items = [parse_localidade(item) for item in fetch_json(f"{BASE}/v1/localidades/municipios")]
+    wanted = {uf.upper() for uf in ufs} if ufs else None
+    return sorted(
+        (m for m in items if m["codigo"] not in FORA_DO_ESCOPO and (wanted is None or m["uf"] in wanted)),
+        key=lambda m: m["codigo"],
+    )
+
+
 def parse_localidade(item: dict) -> dict:
     uf = item["microrregiao"]["mesorregiao"]["UF"] if item.get("microrregiao") else item["regiao-imediata"]["regiao-intermediaria"]["UF"]
     return {
@@ -108,3 +122,29 @@ def fetch_populacao_ano(codes: list[str], ano: int) -> dict[str, tuple[int, floa
 def fetch_pib(codes: list[str]) -> dict[str, tuple[int, float]]:
     """PIB a preços correntes (mil R$), último ano publicado."""
     return _agregado(5938, 37, codes)
+
+
+# --------------------------------------------------------------------------- todos os municípios
+
+def _todos(tabela: int, variavel: int, periodos: str) -> list[dict]:
+    """Agregado para todos os municípios do país numa única chamada (N6[all])."""
+    return fetch_json(f"{BASE}/v3/agregados/{tabela}/periodos/{periodos}/variaveis/{variavel}?localidades=N6%5Ball%5D", timeout=300)
+
+
+def fetch_populacao_todos() -> dict[str, tuple[int, float]]:
+    return parse_agregado(_todos(6579, 9324, "-1"))
+
+
+def fetch_pib_todos() -> dict[str, tuple[int, float]]:
+    return parse_agregado(_todos(5938, 37, "-1"))
+
+
+def fetch_populacao_series_todos() -> dict[str, dict[int, float]]:
+    """Estimativas (6579) e Censo 2022 (4709) dos últimos anos, para o denominador do PIB per capita."""
+    series: dict[str, dict[int, float]] = {}
+    for tabela, variavel in ((6579, 9324), (4709, 93)):
+        for code, points in parse_series(_todos(tabela, variavel, "-10")).items():
+            merged = series.setdefault(code, {})
+            for year, value in points.items():
+                merged.setdefault(year, value)
+    return series

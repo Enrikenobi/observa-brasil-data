@@ -1,7 +1,11 @@
 name: ETL dados públicos
 
-# Gera public/data/snapshot.json a partir de IBGE, SICONFI e Tesouro Transparente
-# e grava o arquivo na própria branch. Na main, o commit dispara o deploy da Vercel.
+# Gera public/data/v2 (índice + um arquivo por município) e public/sitemap.xml
+# a partir de IBGE, SICONFI e Tesouro Transparente, e grava na própria branch.
+# Na main, o commit dispara o deploy da Vercel.
+#
+# Etapas: base (IBGE + FPM, todos os municípios) -> uf (SICONFI, um job por UF em
+# paralelo) -> publicar (junta tudo e faz o commit).
 on:
   schedule:
     # Dia 10 de cada mês, 09:00 UTC: o Tesouro publica o CSV de transferências por volta do dia 8.
@@ -11,6 +15,13 @@ on:
       ano_base:
         description: "Último exercício da DCA a tentar (padrão: ano passado)"
         required: false
+      ufs:
+        description: "Só estas UFs, separadas por vírgula (teste). Vazio = Brasil inteiro"
+        required: false
+      minimo:
+        description: "Falha se publicar menos municípios que isso"
+        required: false
+        default: "5000"
 
 permissions:
   contents: write
@@ -20,9 +31,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  snapshot:
+  base:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+    outputs:
+      ufs: ${{ steps.ufs.outputs.ufs }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,25 +47,92 @@ jobs:
         working-directory: etl
         run: python -m unittest discover -s tests -t .
 
-      - name: Gerar snapshot
+      - name: IBGE e FPM de todos os municípios
         working-directory: etl
         env:
           ANO_BASE: ${{ inputs.ano_base }}
-        run: python -m observa_etl --out ../public/data/snapshot.json ${ANO_BASE:+--ano-base "$ANO_BASE"}
+          UFS: ${{ inputs.ufs }}
+        run: python -m observa_etl base --out ../work/base.json ${ANO_BASE:+--ano-base "$ANO_BASE"} ${UFS:+--ufs "$UFS"}
 
-      - name: Validar contrato do snapshot
-        run: python -c "import json; d=json.load(open('public/data/snapshot.json')); assert len(d['municipios']) >= 10, 'poucos municípios'; print(len(d['municipios']), 'municípios;', d['metadata'])"
+      - name: Lista de UFs para a matriz
+        id: ufs
+        run: echo "ufs=$(python -c "import json; print(json.dumps(sorted({m['uf'] for m in json.load(open('work/base.json'))['municipios']})))")" >> "$GITHUB_OUTPUT"
 
-      - name: Gravar snapshot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base
+          path: work/base.json
+          retention-days: 7
+
+  uf:
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      # Educado com a API do SICONFI: no máximo 9 UFs ao mesmo tempo, 3 pedidos por UF.
+      max-parallel: 9
+      matrix:
+        uf: ${{ fromJson(needs.base.outputs.ufs) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: base
+          path: work
+
+      - name: SICONFI ${{ matrix.uf }}
+        working-directory: etl
+        run: python -m observa_etl uf --base ../work/base.json --uf ${{ matrix.uf }} --data-dir ../public/data/v2 --out ../work/parte-${{ matrix.uf }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parte-${{ matrix.uf }}
+          path: work/parte-${{ matrix.uf }}.json
+          retention-days: 7
+
+  publicar:
+    needs: [base, uf]
+    # Publica mesmo se alguma UF falhar: os municípios dela ficam com a publicação anterior.
+    if: ${{ always() && needs.base.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: work
+          merge-multiple: true
+
+      - name: Gerar arquivos do site
+        working-directory: etl
+        env:
+          MINIMO: ${{ inputs.minimo || '5000' }}
+        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
+
+      - name: Resumo
+        run: python -c "import json; d=json.load(open('public/data/v2/indice.json')); print(json.dumps(d['metadata'], ensure_ascii=False, indent=1))"
+
+      - name: Gravar dados
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/snapshot.json
+          git add -A public/data/v2 public/sitemap.xml
           if git diff --cached --quiet; then
-            echo "Snapshot sem mudanças."
+            echo "Dados sem mudanças."
           else
-            git commit -m "data: atualiza snapshot de dados públicos"
-            # A branch pode ter andado durante a execução (que leva ~15 min).
+            git commit -q -m "data: atualiza dados públicos dos municípios"
+            # A branch pode ter andado durante a execução.
             git pull --rebase origin "${GITHUB_REF_NAME}"
             git push
           fi

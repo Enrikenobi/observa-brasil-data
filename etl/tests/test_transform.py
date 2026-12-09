@@ -1,6 +1,10 @@
 import unittest
 
-from observa_etl import ibge, siconfi, tesouro
+import tempfile
+from unittest import mock
+from pathlib import Path
+
+from observa_etl import build, ibge, siconfi, tesouro
 from observa_etl.build import consolidar_serie_anual
 from observa_etl.text import normalize_name
 
@@ -112,7 +116,7 @@ class SerieAnualTest(unittest.TestCase):
                   row("a", 2025, 12)]
         # 4 municípios no total: 2023 (3/4) e 2024 (2/4) passam com 50%, 2025 (1/4) não.
         serie = consolidar_serie_anual(series, 4, cobertura_minima=0.5)
-        self.assertEqual([p["mes"] for p in serie], ["2023", "2024"])
+        self.assertEqual([p["exercicio"] for p in serie], [2023, 2024])
         # Painel = {a, b}: "c" fica fora para não inflar 2023.
         self.assertEqual(serie[0]["receita"], 30)
         self.assertEqual(serie[1]["receita"], 33)
@@ -120,6 +124,68 @@ class SerieAnualTest(unittest.TestCase):
 
     def test_sem_anos_suficientes(self):
         self.assertEqual(consolidar_serie_anual([], 3), [])
+
+
+class PublicacaoTest(unittest.TestCase):
+    def dca(self, receita, despesa):
+        origens = {o: 0.0 for o in build.ORIGENS}
+        origens["FPM"] = receita * 0.4
+        origens["Outras"] = receita * 0.6
+        funcoes = {f: 0.0 for f in build.FUNCOES}
+        funcoes["Saúde"] = despesa * 0.3
+        funcoes["Outras"] = despesa * 0.7
+        return {"receitas": {"total": receita, "origens": origens, "receitaPropria": receita * 0.2},
+                "despesas": {"total": despesa, "funcoes": funcoes}}
+
+    def base(self):
+        return {
+            "anoBase": 2025, "anos": [2024, 2025], "fpmSerie": [{"mes": "Jan/26", "fpm": 1.0, "fpmAjustado": 0.8}],
+            "municipios": [
+                {"codigo": "1100015", "nome": "Alta Floresta D'Oeste", "uf": "RO", "regiao": "Norte",
+                 "populacao": [2025, 20000], "pib": [2023, 500000.0], "populacaoPib": [2023, 21000]},
+                {"codigo": "1100023", "nome": "Ariquemes", "uf": "RO", "regiao": "Norte", "populacao": [2025, 100000]},
+                {"codigo": "1200013", "nome": "Acrelândia", "uf": "AC", "regiao": "Norte", "populacao": [2025, 15000]},
+            ],
+        }
+
+    def test_indice_detalhe_e_sem_dados(self):
+        partes = [
+            {"uf": "RO", "municipios": {
+                "1100015": {"dca": {"2024": self.dca(90e6, 80e6), "2025": self.dca(100e6, 110e6)}, "transparencia": 80.0},
+                "1100023": {"dca": {}, "transparencia": None},
+            }},
+            {"uf": "AC", "municipios": {"1200013": {"dca": {"2025": self.dca(50e6, 40e6)}, "transparencia": None}}},
+        ]
+        indice, detalhes, sitemap = build.build_publicacao(self.base(), partes)
+        cols = indice["colunas"]["municipio"]
+        linha = dict(zip(cols, indice["municipios"][0]))
+        self.assertEqual(linha["codigoIbge"], "1100015")
+        self.assertEqual(linha["receita"], 100.0)
+        self.assertEqual(linha["status"], "Crítico")
+        self.assertEqual(linha["pibPerCapita"], round(500000.0 * 1000 / 21000))
+        self.assertEqual(len(indice["municipios"][0]), len(cols) + len(build.ORIGENS) + len(build.FUNCOES))
+        self.assertEqual(indice["semDados"], [["1100023", "Ariquemes", "RO", 100000]])
+        self.assertEqual(indice["metadata"]["municipiosComDados"], 2)
+        self.assertEqual(set(detalhes), {"1100015", "1200013"})
+        self.assertEqual([s["exercicio"] for s in detalhes["1100015"]["serieHistorica"]], [2024, 2025])
+        self.assertIn("/municipios/1100015-alta-floresta-d-oeste", sitemap)
+
+    def test_uf_sem_job_usa_publicacao_anterior(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            anterior = Path(tmp)
+            build.write_json(anterior / "municipios" / "1200013.json", {"dca": {"2025": self.dca(50e6, 40e6)}})
+            partes = [{"uf": "RO", "municipios": {"1100015": {"dca": {"2025": self.dca(100e6, 90e6)}, "transparencia": None}}}]
+            indice, detalhes, _ = build.build_publicacao(self.base(), partes, anterior=anterior)
+        self.assertIn("1200013", detalhes)
+        self.assertEqual(indice["metadata"]["municipiosComDados"], 2)
+
+    def test_cache_so_para_exercicios_fechados(self):
+        chamadas = []
+        with mock.patch.object(build, "fetch_dca_ano", lambda codigo, ano: chamadas.append(ano) or self.dca(1e6, 1e6)), \
+                mock.patch.object(build.siconfi, "fetch_extrato", lambda codigo, ano: []):
+            out = build.collect_municipio("1100015", [2024, 2025], 2025, {2024: self.dca(9e6, 9e6)})
+        self.assertEqual(chamadas, [2025])
+        self.assertEqual(out["dca"]["2024"]["receitas"]["total"], 9e6)
 
 
 if __name__ == "__main__":
