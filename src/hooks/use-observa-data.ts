@@ -156,7 +156,10 @@ export function useMunicipiosIndexData({
     return repositoryState(
       queryResult.data,
       {
-        filtered: filterMunicipiosData({ municipios, query, uf, porte }),
+        // Mais populosos primeiro: com 5.570 municípios, a ordem por código não ajuda ninguém.
+        filtered: filterMunicipiosData({ municipios, query, uf, porte }).sort(
+          (a, b) => b.populacao - a.populacao,
+        ),
         municipios,
         ufs,
       },

@@ -20,7 +20,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboardData } from "@/hooks/use-observa-data";
-import { formatBRL, formatNum } from "@/lib/observa-data";
+import { formatMilhoes } from "@/lib/format";
+import { formatNum } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -108,18 +109,18 @@ function Dashboard() {
               value={isPublicData ? formatNum(municipios.length) : "5.570"}
               delta={isPublicData ? undefined : { value: "+0,2%", positive: true }}
               icon={Building2}
-              hint={isPublicData ? "capitais e cidades-polo" : "cobertura nacional"}
+              hint={isPublicData ? "com contas entregues ao SICONFI" : "cobertura nacional"}
             />
             <KpiCard
-              label="Receita total (R$ mi)"
-              value={formatBRL(totalReceita)}
+              label="Receita total"
+              value={formatMilhoes(totalReceita)}
               delta={receitaGrowth ? { value: receitaGrowth, positive: true } : undefined}
               icon={Wallet}
               hint={lastPoint ? `${lastPoint.mes} vs. período anterior` : undefined}
             />
             <KpiCard
-              label="Despesa total (R$ mi)"
-              value={formatBRL(totalDespesa)}
+              label="Despesa total"
+              value={formatMilhoes(totalDespesa)}
               delta={despesaGrowth ? { value: despesaGrowth, positive: false } : undefined}
               icon={Receipt}
               hint={lastPoint ? `${lastPoint.mes} vs. período anterior` : undefined}
