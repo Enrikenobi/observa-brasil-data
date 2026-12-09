@@ -31,12 +31,15 @@ import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { MunicipioPicker } from "@/components/municipio-picker";
 import { useMunicipalFinanceData, useSerieHistorica } from "@/hooks/use-observa-data";
+import { groupByMunicipio } from "@/lib/analytics";
 import {
   formatBRL,
+  formatNum,
   type Municipio,
   type ReceitaMunicipal,
   type SerieHistoricaMunicipal,
@@ -73,8 +76,9 @@ function riskFromDependencia(label: DependenciaLabel) {
   return "Saudável";
 }
 
-function getFpmProfile(municipio: Municipio, receitasMunicipais: ReceitaMunicipal[]) {
-  const receitas = receitasMunicipais.filter((receita) => receita.municipioId === municipio.id);
+const POR_PAGINA = 50;
+
+function getFpmProfile(municipio: Municipio, receitas: ReceitaMunicipal[]) {
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const transferencias = receitas
     .filter((receita) => ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"].includes(receita.origem))
@@ -98,10 +102,13 @@ function FpmPage() {
   const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
   const { municipios, receitasMunicipais } = data;
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
-  const profiles = useMemo(
-    () => municipios.map((municipio) => getFpmProfile(municipio, receitasMunicipais)),
-    [municipios, receitasMunicipais],
-  );
+  const [pagina, setPagina] = useState(1);
+  const profiles = useMemo(() => {
+    const receitasByMunicipio = groupByMunicipio(receitasMunicipais);
+    return municipios.map((municipio) =>
+      getFpmProfile(municipio, receitasByMunicipio.get(municipio.id) ?? []),
+    );
+  }, [municipios, receitasMunicipais]);
   const scopedProfiles =
     municipioId === "todos"
       ? profiles
@@ -119,9 +126,22 @@ function FpmPage() {
   const highDependency = profiles.filter(
     (profile) => profile.label === "Alta" || profile.label === "Muito Alta",
   ).length;
-  const ranking = [...profiles].sort((a, b) => b.dependencia - a.dependencia).slice(0, 10);
-  const tableProfiles = [...profiles].sort((a, b) => b.dependencia - a.dependencia);
-  const topFpm = [...profiles].sort((a, b) => b.fpm - a.fpm)[0];
+  const byDependencia = useMemo(
+    () => [...profiles].sort((a, b) => b.dependencia - a.dependencia),
+    [profiles],
+  );
+  const ranking = byDependencia.slice(0, 10);
+  // A tabela mostra uma página por vez: 5.569 linhas de uma vez eram ~86 mil nós no DOM.
+  const totalPaginas = Math.max(1, Math.ceil(byDependencia.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const tableProfiles = byDependencia.slice(
+    (paginaAtual - 1) * POR_PAGINA,
+    paginaAtual * POR_PAGINA,
+  );
+  const topFpm = profiles.reduce<(typeof profiles)[number] | undefined>(
+    (top, profile) => (!top || profile.fpm > top.fpm ? profile : top),
+    undefined,
+  );
   const chartData = ranking.map((profile) => ({
     municipio: `${profile.municipio.nome}/${profile.municipio.uf}`,
     dependencia: Math.round(profile.dependencia * 100),
@@ -388,6 +408,32 @@ function FpmPage() {
             ))}
           </tbody>
         </table>
+        <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
+          <span>{formatNum(byDependencia.length)} municípios, por dependência</span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={paginaAtual <= 1}
+              onClick={() => setPagina(paginaAtual - 1)}
+            >
+              Anterior
+            </Button>
+            <span className="tabular-nums">
+              Página {paginaAtual} de {totalPaginas}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={paginaAtual >= totalPaginas}
+              onClick={() => setPagina(paginaAtual + 1)}
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
       </Card>
 
       <Card className="grid gap-3 p-4 md:grid-cols-3">

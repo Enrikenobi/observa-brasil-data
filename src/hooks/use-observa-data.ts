@@ -5,6 +5,7 @@ import {
   getGlobalAnalyticAlerts,
   getMunicipioAnalytics,
   getRegionalAnalytics,
+  groupByMunicipio,
 } from "@/lib/analytics";
 import { observaApi, isLegacySnapshotUrl } from "@/lib/api/client";
 import type { MunicipioDetalheData } from "@/lib/api/adapters";
@@ -19,7 +20,7 @@ import {
   resetObservaDomainDataCache,
   type ObservaRepositoryResult,
 } from "@/lib/data-repository";
-import { normalizeSearch, type ReceitaMunicipal } from "@/lib/observa-data";
+import { normalizeSearch } from "@/lib/observa-data";
 import { getAnalyticReports } from "@/lib/reports";
 
 type DataState<T> = {
@@ -86,16 +87,6 @@ function repositoryState<T>(
     source: repository.source,
     updatedAt: repository.source.updatedAt,
   };
-}
-
-function buildReceitasByMunicipio(receitas: ReceitaMunicipal[]) {
-  const map = new Map<string, ReceitaMunicipal[]>();
-  receitas.forEach((receita) => {
-    const current = map.get(receita.municipioId) ?? [];
-    current.push(receita);
-    map.set(receita.municipioId, current);
-  });
-  return map;
 }
 
 function filterMunicipiosData({
@@ -300,7 +291,7 @@ export function useDashboardData() {
 
   return useMemo(() => {
     const domain = query.data.data;
-    const receitasByMunicipio = buildReceitasByMunicipio(domain.receitasMunicipais);
+    const receitasByMunicipio = groupByMunicipio(domain.receitasMunicipais);
     const alertas = getGlobalAnalyticAlerts(domain.municipios, { receitasByMunicipio });
     const totalReceita = domain.municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
     const totalDespesa = domain.municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
@@ -335,7 +326,7 @@ export function useAlertsData() {
     return repositoryState(
       query.data,
       getGlobalAnalyticAlerts(domain.municipios, {
-        receitasByMunicipio: buildReceitasByMunicipio(domain.receitasMunicipais),
+        receitasByMunicipio: groupByMunicipio(domain.receitasMunicipais),
       }),
       query.error,
       query.isLoading,
@@ -353,7 +344,7 @@ export function useRegionalAnalyticsData() {
     return repositoryState(
       query.data,
       getRegionalAnalytics(domain.municipios, {
-        receitasByMunicipio: buildReceitasByMunicipio(domain.receitasMunicipais),
+        receitasByMunicipio: groupByMunicipio(domain.receitasMunicipais),
       }),
       query.error,
       query.isLoading,
@@ -432,7 +423,7 @@ export function useMunicipalFinanceData() {
 export function useReceitasByMunicipio() {
   const query = useObservaDomainQuery();
   return useMemo(
-    () => buildReceitasByMunicipio(query.data.data.receitasMunicipais),
+    () => groupByMunicipio(query.data.data.receitasMunicipais),
     [query.data.data.receitasMunicipais],
   );
 }
@@ -460,7 +451,7 @@ export function useStateAnalyticsData() {
 
   return useMemo(() => {
     const domain = query.data.data;
-    const receitasByMunicipio = buildReceitasByMunicipio(domain.receitasMunicipais);
+    const receitasByMunicipio = groupByMunicipio(domain.receitasMunicipais);
     const byUf = new Map<string, typeof domain.municipios>();
     domain.municipios.forEach((municipio) => {
       const list = byUf.get(municipio.uf) ?? [];

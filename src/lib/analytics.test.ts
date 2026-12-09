@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getMunicipioAnalytics, getRegionalAnalytics } from "@/lib/analytics";
+import { getMunicipioAnalytics, getRegionalAnalytics, groupByMunicipio } from "@/lib/analytics";
 import type { Municipio } from "@/lib/observa-data";
 
 const real: Municipio = {
@@ -64,5 +64,19 @@ describe("analytics com snapshot de dados públicos", () => {
 
     expect(nordeste?.eficiencia).toBeNull();
     expect(nordeste?.transparencia).toBe(40);
+  });
+});
+
+describe("groupByMunicipio", () => {
+  it("agrupa as linhas por município mantendo a ordem", () => {
+    const rows = [
+      { municipioId: "1", valor: 1 },
+      { municipioId: "2", valor: 2 },
+      { municipioId: "1", valor: 3 },
+    ];
+    const grouped = groupByMunicipio(rows);
+    expect(grouped.get("1")?.map((row) => row.valor)).toEqual([1, 3]);
+    expect(grouped.get("2")?.map((row) => row.valor)).toEqual([2]);
+    expect(grouped.get("3")).toBeUndefined();
   });
 });
