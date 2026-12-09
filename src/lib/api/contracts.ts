@@ -5,14 +5,23 @@ export const municipioSchema = z.object({
   nome: z.string(),
   uf: z.string().length(2),
   populacao: z.number().int().nonnegative(),
-  idh: z.number().min(0).max(1),
+  // null quando ainda não há fonte oficial integrada para o indicador.
+  idh: z.number().min(0).max(1).nullable(),
   receita: z.number().nonnegative(),
   despesa: z.number().nonnegative(),
   receitaPerCapita: z.number().nonnegative(),
   porte: z.enum(["Pequeno", "Médio", "Grande", "Metrópole"]),
   status: z.enum(["Saudável", "Atenção", "Crítico"]),
-  transparencia: z.number().min(0).max(100),
-  eficiencia: z.number().min(0).max(100),
+  transparencia: z.number().min(0).max(100).nullable(),
+  eficiencia: z.number().min(0).max(100).nullable(),
+  // Campos preenchidos pelo ETL de dados públicos (opcionais no mock).
+  codigoIbge: z.string().length(7).optional(),
+  regiao: z.string().optional(),
+  populacaoAno: z.number().int().nullable().optional(),
+  exercicio: z.number().int().optional(),
+  pib: z.number().nonnegative().optional(),
+  pibPerCapita: z.number().nonnegative().optional(),
+  pibAno: z.number().int().nullable().optional(),
 });
 
 export const alertaSchema = z.object({
@@ -141,12 +150,18 @@ export const serieHistoricaMunicipalSchema = z.object({
   despesa: z.number().nonnegative(),
   fpm: z.number().nonnegative(),
   receitaPropria: z.number().nonnegative(),
-  score: z.number().min(0).max(100),
+  // Ausente nos dados reais: o score ainda é um cálculo simulado.
+  score: z.number().min(0).max(100).optional(),
 });
 
 export const snapshotMetadataSchema = z.object({
   dataAtualizacao: z.string(),
   cobertura: z.enum(["Completa", "Parcial", "Desatualizada", "Fontes Insuficientes"]),
+  geradoEm: z.string().optional(),
+  exercicioFiscal: z.number().int().optional(),
+  fontes: z.array(z.string()).optional(),
+  // Indicadores exibidos que ainda não vêm de fonte oficial.
+  camposSimulados: z.array(z.string()).optional(),
 });
 
 export type SnapshotMetadata = z.infer<typeof snapshotMetadataSchema>;

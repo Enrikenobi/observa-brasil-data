@@ -324,6 +324,15 @@ export function useMunicipalFinanceData() {
   );
 }
 
+// Receitas reais por município, para as telas que calculam analytics em lista.
+export function useReceitasByMunicipio() {
+  const query = useObservaDomainQuery();
+  return useMemo(
+    () => buildReceitasByMunicipio(query.data.data.receitasMunicipais),
+    [query.data.data.receitasMunicipais],
+  );
+}
+
 export function useObservaDataSource() {
   const query = useObservaDomainQuery();
   const retry = useObservaDataRetry(query.refetch);

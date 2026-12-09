@@ -44,16 +44,18 @@ function MapaPage() {
   const [metric, setMetric] = useState<GeoMetricKey>("score");
   const [year, setYear] = useState("2025");
   const { data: regions, error, isLoading, retry, source } = useRegionalAnalyticsData();
-  const selectedMetric = metricOptions.find((item) => item.key === metric) ?? metricOptions[0];
-  const values = Object.fromEntries(
-    regions.map((region) => [region.regiao, getRegionalMetricValue(region, metric)]),
+  // Indicadores sem dado em nenhuma região (ex.: eficiência no snapshot real) saem da lista.
+  const availableMetrics = metricOptions.filter((option) =>
+    regions.some((region) => getRegionalMetricValue(region, option.key) !== null),
   );
-  const sorted = [...regions].sort(
-    (a, b) => getRegionalMetricValue(b, metric) - getRegionalMetricValue(a, metric),
-  );
+  const selectedMetric =
+    availableMetrics.find((item) => item.key === metric) ?? availableMetrics[0] ?? metricOptions[0];
+  const metricValue = (region: (typeof regions)[number]) =>
+    getRegionalMetricValue(region, selectedMetric.key) ?? 0;
+  const values = Object.fromEntries(regions.map((region) => [region.regiao, metricValue(region)]));
+  const sorted = [...regions].sort((a, b) => metricValue(b) - metricValue(a));
   const nationalAverage = Math.round(
-    sorted.reduce((sum, region) => sum + getRegionalMetricValue(region, metric), 0) /
-      Math.max(sorted.length, 1),
+    sorted.reduce((sum, region) => sum + metricValue(region), 0) / Math.max(sorted.length, 1),
   );
 
   return (
@@ -93,12 +95,15 @@ function MapaPage() {
                 <CardTitle className="text-sm font-semibold">Indicador</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Select value={metric} onValueChange={(value) => setMetric(value as GeoMetricKey)}>
+                <Select
+                  value={selectedMetric.key}
+                  onValueChange={(value) => setMetric(value as GeoMetricKey)}
+                >
                   <SelectTrigger className="h-9">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {metricOptions.map((option) => (
+                    {availableMetrics.map((option) => (
                       <SelectItem key={option.key} value={option.key}>
                         {option.label}
                       </SelectItem>
@@ -131,9 +136,11 @@ function MapaPage() {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 {sorted.map((region, index) => {
-                  const value = getRegionalMetricValue(region, metric);
+                  const value = metricValue(region);
                   const width =
-                    metric === "alertas" ? Math.min(100, value * 10) : Math.min(100, value);
+                    selectedMetric.key === "alertas"
+                      ? Math.min(100, value * 10)
+                      : Math.min(100, value);
                   return (
                     <div key={region.regiao} className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">

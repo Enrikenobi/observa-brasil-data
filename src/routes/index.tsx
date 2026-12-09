@@ -141,7 +141,7 @@ function Dashboard() {
           <div className="grid gap-4 lg:grid-cols-3">
             <ChartCard
               title="Receita vs Despesa"
-              description="Série mensal consolidada (R$ milhões)"
+              description="Série consolidada dos municípios monitorados (R$ milhões)"
               className="lg:col-span-2"
             >
               <div className="h-72 w-full">
