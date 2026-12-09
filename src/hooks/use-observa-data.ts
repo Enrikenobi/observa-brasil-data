@@ -42,6 +42,9 @@ function useObservaDomainQuery() {
     queryKey: ["observa-domain-data", requestedMode, apiBaseUrl ?? ""],
     queryFn: getObservaDomainData,
     initialData: getInitialObservaDomainData,
+    // Os dados iniciais são o mock local: marcá-los como antigos força a busca
+    // na API no primeiro render. Sem isso, o staleTime mantinha o mock por 5 min.
+    initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
   });
 }
@@ -319,4 +322,20 @@ export function useMunicipalFinanceData() {
       ),
     [query.data, query.error, query.isLoading, retry],
   );
+}
+
+export function useObservaDataSource() {
+  const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
+  return { retry, source: query.data.source };
+}
+
+export function useIndicadoresSocioData() {
+  const query = useObservaDomainQuery();
+  return query.data.data.indicadoresSocio;
+}
+
+export function useFontesDadosData() {
+  const query = useObservaDomainQuery();
+  return query.data.data.fontesDados;
 }
