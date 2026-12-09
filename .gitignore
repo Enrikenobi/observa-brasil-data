@@ -33,3 +33,5 @@ dist-ssr
 
 # Vercel
 .vercel
+etl/.cache/
+__pycache__/

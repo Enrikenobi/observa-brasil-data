@@ -36,21 +36,44 @@ const SERIES = [
 
 const mi = (v: number) => `${formatBRL(v)} mi`;
 
-/** Receita × despesa mensal com alternância para o saldo (superávit/déficit). */
+/** Receita × despesa (mensal ou anual) com alternância para o saldo (superávit/déficit). */
 export function FiscalFlowChart({ data, className }: { data: Point[]; className?: string }) {
   const [view, setView] = useState<View>("fluxo");
   const series = useSeriesVisibility(SERIES.map((s) => s.key));
   const saldo = data.map((d) => ({ mes: d.mes, saldo: d.receita - d.despesa }));
   const deficits = saldo.filter((d) => d.saldo < 0).length;
+  // O snapshot de dados públicos traz anos ("2024"); o mock traz meses.
+  const annual = data.length > 0 && data.every((d) => /^\d{4}$/.test(d.mes));
+  const period = annual
+    ? { plural: "anos", singular: "ano", serie: "Série anual" }
+    : { plural: "meses", singular: "mês", serie: "Série mensal" };
+
+  if (data.length === 0) {
+    return (
+      <ChartCard
+        className={className}
+        title="Receita e despesa"
+        description="Série consolidada dos municípios monitorados"
+      >
+        <div className="flex h-64 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border text-center md:h-72">
+          <p className="text-sm font-medium">Série histórica ainda indisponível</p>
+          <p className="max-w-sm text-xs text-muted-foreground">
+            Os dados públicos atuais não cobrem todos os municípios no mesmo período. A série
+            aparece aqui assim que houver anos completos.
+          </p>
+        </div>
+      </ChartCard>
+    );
+  }
 
   return (
     <ChartCard
       className={className}
-      title={view === "fluxo" ? "Receita e despesa" : "Saldo mensal"}
+      title={view === "fluxo" ? "Receita e despesa" : annual ? "Saldo anual" : "Saldo mensal"}
       description={
         view === "fluxo"
-          ? "Série mensal consolidada (R$ milhões)"
-          : `Receita menos despesa · ${deficits} ${deficits === 1 ? "mês" : "meses"} com déficit`
+          ? `${period.serie} consolidada (R$ milhões)`
+          : `Receita menos despesa · ${deficits} ${deficits === 1 ? period.singular : period.plural} com déficit`
       }
       action={
         <SegmentedControl

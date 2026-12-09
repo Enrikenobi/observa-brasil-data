@@ -29,10 +29,15 @@ variável, é preciso fazer um novo deploy.
 
 | Variável | Production | Preview | Observação |
 | --- | --- | --- | --- |
-| `VITE_OBSERVA_DATA_SOURCE` | `mock` (por enquanto) | `mock` | Troque para `api` quando a API existir. |
-| `VITE_OBSERVA_API_URL` | vazio | vazio | URL base da API (sem `/` no final), obrigatória no modo `api`. |
+| `VITE_OBSERVA_DATA_SOURCE` | `api` | `api` | `mock` volta para os dados fictícios. |
+| `VITE_OBSERVA_API_URL` | `/data/snapshot.json` | `/data/snapshot.json` | Arquivo estático gerado pelo ETL (`etl/`) e servido pelo próprio site. Uma URL que não termina em `.json` é tratada como base de API (`{URL}/snapshot`). |
 
-Enquanto o modo for `mock`, o site mostra a faixa de "dados fictícios".
+Com o snapshot do ETL, o site mostra uma faixa neutra com o que ainda é
+simulado (lista em `metadata.camposSimulados`). Em modo `mock`, ou se o
+snapshot falhar, aparece a faixa de "dados fictícios".
+
+O snapshot é atualizado pelo workflow `ETL dados públicos` (dia 10 de cada mês);
+o commit do arquivo na `main` dispara um novo deploy.
 
 ## Testar o build da Vercel localmente
 

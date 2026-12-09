@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import {
   getGlobalAnalyticAlerts,
@@ -34,11 +34,24 @@ function toError(error: unknown) {
   return error instanceof Error ? error : new Error("Falha ao carregar dados.");
 }
 
+const noopSubscribe = () => () => {};
+
+// false no SSR e durante a hidratação, true depois. Evita que o snapshot já
+// carregado no cliente divirja do HTML do servidor (que usa os dados iniciais).
+function useIsHydrated() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 function useObservaDomainQuery() {
   const requestedMode = getObservaDataSourceMode();
   const apiBaseUrl = getObservaApiBaseUrl();
+  const isHydrated = useIsHydrated();
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ["observa-domain-data", requestedMode, apiBaseUrl ?? ""],
     queryFn: getObservaDomainData,
     initialData: getInitialObservaDomainData,
@@ -47,6 +60,13 @@ function useObservaDomainQuery() {
     initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
   });
+
+  const initial = useMemo(() => getInitialObservaDomainData(), []);
+  const data = isHydrated ? query.data : initial;
+  // Enquanto o snapshot não chega, as telas mostram o esqueleto de carregamento
+  // em vez dos números do mock.
+  const isLoading = query.isLoading || Boolean(data.source.isPending);
+  return { ...query, data, isLoading };
 }
 
 function repositoryState<T>(
@@ -324,6 +344,15 @@ export function useMunicipalFinanceData() {
   );
 }
 
+// Receitas reais por município, para as telas que calculam analytics em lista.
+export function useReceitasByMunicipio() {
+  const query = useObservaDomainQuery();
+  return useMemo(
+    () => buildReceitasByMunicipio(query.data.data.receitasMunicipais),
+    [query.data.data.receitasMunicipais],
+  );
+}
+
 export function useObservaDataSource() {
   const query = useObservaDomainQuery();
   const retry = useObservaDataRetry(query.refetch);
@@ -332,12 +361,12 @@ export function useObservaDataSource() {
 
 export function useIndicadoresSocioData() {
   const query = useObservaDomainQuery();
-  return query.data.data.indicadoresSocio;
+  return query.data.source.isPending ? [] : query.data.data.indicadoresSocio;
 }
 
 export function useFontesDadosData() {
   const query = useObservaDomainQuery();
-  return query.data.data.fontesDados;
+  return query.data.source.isPending ? [] : query.data.data.fontesDados;
 }
 
 // Agregados por UF para o mapa por estado (mesma regra das regiões, agrupada por UF).

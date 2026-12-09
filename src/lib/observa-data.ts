@@ -87,7 +87,7 @@ export type SerieHistoricaMunicipal = {
   despesa: number;
   fpm: number;
   receitaPropria: number;
-  score: number;
+  score?: number;
 };
 
 export type { Alerta, Contrato, Municipio };
@@ -229,10 +229,10 @@ function receitaWeights(municipio: Municipio) {
 function despesaWeights(municipio: Municipio) {
   const fiscalPressure = municipio.despesa / Math.max(municipio.receita, 1);
   return [
-    { key: "Educação", weight: 0.2 + municipio.idh * 0.06 },
+    { key: "Educação", weight: 0.2 + (municipio.idh ?? 0) * 0.06 },
     { key: "Saúde", weight: 0.18 + stableRatio(municipio.id, 23) * 0.05 },
     { key: "Pessoal", weight: 0.28 + Math.max(0, fiscalPressure - 0.9) * 0.18 },
-    { key: "Infraestrutura", weight: 0.1 + municipio.eficiencia / 900 },
+    { key: "Infraestrutura", weight: 0.1 + (municipio.eficiencia ?? 0) / 900 },
     { key: "Administração", weight: 0.08 },
     { key: "Transporte", weight: 0.05 },
     { key: "Cultura", weight: 0.025 },
@@ -334,7 +334,7 @@ export function getMunicipioIndicadores(
 
   const health = Math.round((72 + stableRatio(municipio.id, 37) * 20) * 10) / 10;
   const ideb =
-    Math.round((4.2 + municipio.idh * 2.3 + stableRatio(municipio.id, 31) * 0.4) * 10) / 10;
+    Math.round((4.2 + (municipio.idh ?? 0) * 2.3 + stableRatio(municipio.id, 31) * 0.4) * 10) / 10;
 
   return [
     {
@@ -369,7 +369,7 @@ export function getMunicipioIndicadores(
       exercicio,
       categoria: "Fiscal",
       nome: "Transparência",
-      valor: municipio.transparencia,
+      valor: municipio.transparencia ?? 0,
       unidade: "score",
       fonteId: "portal-transparencia",
     },
@@ -378,7 +378,7 @@ export function getMunicipioIndicadores(
       exercicio,
       categoria: "Fiscal",
       nome: "Eficiência Fiscal",
-      valor: municipio.eficiencia,
+      valor: municipio.eficiencia ?? 0,
       unidade: "score",
       fonteId: "siconfi",
     },
@@ -387,7 +387,7 @@ export function getMunicipioIndicadores(
       exercicio,
       categoria: "Economia",
       nome: "IDHM",
-      valor: municipio.idh,
+      valor: municipio.idh ?? 0,
       unidade: "índice",
       fonteId: "ibge",
     },
@@ -422,9 +422,9 @@ export function getMunicipioSerieHistorica(municipioId: string): SerieHistoricaM
           100,
           Math.max(
             0,
-            municipio.eficiencia * 0.45 +
-              municipio.transparencia * 0.3 +
-              municipio.idh * 25 +
+            (municipio.eficiencia ?? 0) * 0.45 +
+              (municipio.transparencia ?? 0) * 0.3 +
+              (municipio.idh ?? 0) * 25 +
               index,
           ),
         ),

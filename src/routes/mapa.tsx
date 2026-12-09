@@ -49,12 +49,20 @@ const metricOptions = [
 type Mode = "estados" | "regioes";
 
 function MapaPage() {
-  const [metric, setMetric] = useState<GeoMetricKey>("score");
+  const [metricChoice, setMetric] = useState<GeoMetricKey>("score");
   const [mode, setMode] = useState<Mode>("estados");
   const [selected, setSelected] = useState<string | null>(null);
   const { data: regions, error, isLoading, retry, source } = useRegionalAnalyticsData();
   const { data: states } = useStateAnalyticsData();
-  const selectedMetric = metricOptions.find((item) => item.key === metric) ?? metricOptions[0];
+  // Indicadores sem dado em nenhuma região (ex.: eficiência no snapshot real) saem da lista.
+  const availableMetrics = metricOptions.filter((option) =>
+    regions.some((region) => metricValue(region, option.key) !== null),
+  );
+  const selectedMetric =
+    availableMetrics.find((item) => item.key === metricChoice) ??
+    availableMetrics[0] ??
+    metricOptions[0];
+  const metric: GeoMetricKey = selectedMetric.key;
   const format = (v: number) => `${Math.round(v).toLocaleString("pt-BR")}${selectedMetric.suffix}`;
 
   const regionByName = new Map(regions.map((r) => [r.regiao, r]));
@@ -166,7 +174,7 @@ function MapaPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {metricOptions.map((option) => (
+                  {availableMetrics.map((option) => (
                     <SelectItem key={option.key} value={option.key}>
                       {option.label}
                     </SelectItem>

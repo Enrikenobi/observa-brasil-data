@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboardData } from "@/hooks/use-observa-data";
-import { formatBRL } from "@/lib/observa-data";
+import { formatBRL, formatNum } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,6 +47,16 @@ function Dashboard() {
     totalReceita,
   } = data;
   const criticalAlerts = alertas.filter((a) => a.level === "Crítico").length;
+  // Variação entre os dois últimos pontos da série (anos no snapshot real).
+  const [previousPoint, lastPoint] = serieReceitaDespesa.slice(-2);
+  const growth = (key: "receita" | "despesa") => {
+    if (!previousPoint || !lastPoint || !previousPoint[key]) return undefined;
+    const pct = (lastPoint[key] / previousPoint[key] - 1) * 100;
+    return `${pct >= 0 ? "+" : ""}${pct.toFixed(1).replace(".", ",")}%`;
+  };
+  const receitaGrowth = growth("receita");
+  const despesaGrowth = growth("despesa");
+  const isPublicData = Boolean(municipios[0]?.codigoIbge);
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,24 +105,24 @@ function Dashboard() {
           <div className="-mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <KpiCard
               label="Municípios monitorados"
-              value="5.570"
-              delta={{ value: "+0,2%", positive: true }}
+              value={isPublicData ? formatNum(municipios.length) : "5.570"}
+              delta={isPublicData ? undefined : { value: "+0,2%", positive: true }}
               icon={Building2}
-              hint="cobertura nacional"
+              hint={isPublicData ? "capitais e cidades-polo" : "cobertura nacional"}
             />
             <KpiCard
               label="Receita total (R$ mi)"
               value={formatBRL(totalReceita)}
-              delta={{ value: "+4,8%", positive: true }}
+              delta={receitaGrowth ? { value: receitaGrowth, positive: true } : undefined}
               icon={Wallet}
-              hint="vs. período anterior"
+              hint={lastPoint ? `${lastPoint.mes} vs. período anterior` : undefined}
             />
             <KpiCard
               label="Despesa total (R$ mi)"
               value={formatBRL(totalDespesa)}
-              delta={{ value: "+6,1%", positive: false }}
+              delta={despesaGrowth ? { value: despesaGrowth, positive: false } : undefined}
               icon={Receipt}
-              hint="vs. período anterior"
+              hint={lastPoint ? `${lastPoint.mes} vs. período anterior` : undefined}
             />
             <KpiCard
               label="Alertas ativos"

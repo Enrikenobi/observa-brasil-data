@@ -13,8 +13,23 @@ VITE_OBSERVA_API_URL=https://api.observabrasil.local
 ```
 
 Use `VITE_OBSERVA_DATA_SOURCE=mock` para manter a aplicacao em dados locais.
-Enquanto os adaptadores assincronos nao forem ativados, `api` sinaliza a fonte
-pretendida e mantem fallback mockado no frontend.
+Se a API falhar, o frontend volta para o mock e mostra a faixa de dados fictícios.
+
+### Snapshot estático do ETL
+
+Enquanto não existe API, o ETL em `etl/` gera `public/data/snapshot.json` neste
+mesmo contrato, e o site usa `VITE_OBSERVA_API_URL=/data/snapshot.json` (URL
+terminada em `.json` é buscada diretamente). Diferenças em relação ao mock:
+
+- `municipios[].id` é o código IBGE de 7 dígitos, repetido em `codigoIbge`;
+- `idh` e `eficiencia` vêm `null` (sem fonte oficial integrada ainda) e
+  `transparencia` é a pontualidade das entregas ao SICONFI;
+- campos extras opcionais: `regiao`, `populacaoAno`, `exercicio`, `pib`
+  (R$ milhões), `pibPerCapita` (R$), `pibAno`;
+- `seriesHistoricasMunicipais[].score` é omitido;
+- `serieReceitaDespesa[].mes` traz o ano (a DCA é anual);
+- `alertas`, `contratos`, `contratosMunicipais` e `relatorios` vêm vazios;
+- `metadata` traz `geradoEm`, `exercicioFiscal`, `fontes` e `camposSimulados`.
 
 ## Padroes Gerais
 

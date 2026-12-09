@@ -5,14 +5,25 @@ export type Municipio = {
   nome: string;
   uf: string;
   populacao: number;
-  idh: number;
+  idh: number | null; // null quando não há fonte oficial integrada
   receita: number; // R$ milhões
   despesa: number;
   receitaPerCapita: number;
   porte: "Pequeno" | "Médio" | "Grande" | "Metrópole";
   status: "Saudável" | "Atenção" | "Crítico";
-  transparencia: number; // 0-100
-  eficiencia: number;
+  transparencia: number | null; // 0-100
+  eficiencia: number | null;
+  // Preenchidos só pelo snapshot de dados públicos (etl/).
+  codigoIbge?: string;
+  regiao?: string;
+  populacaoAno?: number | null;
+  exercicio?: number;
+  pib?: number; // R$ milhões
+  pibPerCapita?: number; // R$
+  pibAno?: number | null;
+  populacaoPibAno?: number;
+  receitaPropria?: number; // R$ milhões, declarada na DCA
+  transferencias?: number; // R$ milhões: FPM, ICMS, Fundeb, SUS, convênios, royalties
 };
 
 const UFs = [

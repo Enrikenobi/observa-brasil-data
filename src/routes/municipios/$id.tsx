@@ -147,9 +147,18 @@ function MunicipioProfilePage() {
     { label: "Receita per capita", value: formatBRL(municipio.receitaPerCapita) },
     { label: "Despesa total", value: formatBRL(municipio.despesa) },
     { label: "Despesa per capita", value: formatBRL(analytics.despesaPerCapita) },
-    { label: "Receita própria estimada", value: formatBRL(analytics.receitaPropria) },
-    { label: "Transferências estimadas", value: formatBRL(analytics.transferencias) },
-    { label: "FPM estimado", value: formatBRL(analytics.fpm) },
+    {
+      label: municipio.codigoIbge ? "Receita própria (R$ mi)" : "Receita própria estimada",
+      value: formatBRL(analytics.receitaPropria),
+    },
+    {
+      label: municipio.codigoIbge ? "Transferências (R$ mi)" : "Transferências estimadas",
+      value: formatBRL(analytics.transferencias),
+    },
+    {
+      label: municipio.codigoIbge ? "FPM (R$ mi)" : "FPM estimado",
+      value: formatBRL(analytics.fpm),
+    },
   ];
 
   const socialRows = indicadores
@@ -225,7 +234,10 @@ function MunicipioProfilePage() {
               <MetricRow label="Região" value={analytics.regiao} />
               <MetricRow label="População" value={formatNum(municipio.populacao)} />
               <MetricRow label="Porte" value={municipio.porte} />
-              <MetricRow label="PIB estimado" value={formatBRL(analytics.pib)} />
+              <MetricRow
+                label={municipio.pibAno ? `PIB (IBGE ${municipio.pibAno}, R$ mi)` : "PIB estimado"}
+                value={formatBRL(analytics.pib)}
+              />
               <MetricRow label="PIB per capita" value={formatBRL(analytics.pibPerCapita)} />
             </div>
 
@@ -247,8 +259,16 @@ function MunicipioProfilePage() {
               {socialRows.map((row) => (
                 <MetricRow key={row.label} label={row.label} value={row.value} />
               ))}
-              <MetricRow label="Transparência" value={`${municipio.transparencia}/100`} />
-              <MetricRow label="Eficiência" value={`${municipio.eficiencia}/100`} />
+              <MetricRow
+                label={municipio.codigoIbge ? "Pontualidade SICONFI" : "Transparência"}
+                value={
+                  municipio.transparencia === null ? "Sem dado" : `${municipio.transparencia}/100`
+                }
+              />
+              <MetricRow
+                label="Eficiência"
+                value={municipio.eficiencia === null ? "Sem dado" : `${municipio.eficiencia}/100`}
+              />
             </div>
           </div>
         </Card>

@@ -10,6 +10,11 @@ export type ObservaDataSourceInfo = {
   requestedMode: ObservaDataSourceMode;
   apiBaseUrl?: string;
   isFallback: boolean;
+  // Preenchidos quando o snapshot vem do ETL de dados públicos.
+  simulatedFields?: string[];
+  fiscalYear?: number;
+  // true enquanto a API/snapshot configurado ainda não carregou (SSR e 1º render).
+  isPending?: boolean;
 };
 
 export const mockDataSource = {
@@ -35,11 +40,13 @@ export function getApiDataSource(metadata: SnapshotMetadata): ObservaDataSourceI
   return {
     coverage: metadata.cobertura,
     kind: "api",
-    label: "API Observa Brasil",
+    label: metadata.fontes?.length ? "Dados públicos oficiais" : "API Observa Brasil",
     updatedAt: metadata.dataAtualizacao,
     requestedMode: "api",
     apiBaseUrl: getObservaApiBaseUrl(),
     isFallback: false,
+    simulatedFields: metadata.camposSimulados,
+    fiscalYear: metadata.exercicioFiscal,
   };
 }
 
@@ -60,11 +67,13 @@ export function getActiveDataSource(): ObservaDataSourceInfo {
   const apiBaseUrl = getObservaApiBaseUrl();
 
   if (requestedMode === "api") {
-    return getApiFallbackDataSource(
-      apiBaseUrl
-        ? "API configurada; aguardando carregamento"
-        : "API selecionada sem URL; usando mock",
-    );
+    if (apiBaseUrl) {
+      return {
+        ...getApiFallbackDataSource("Carregando dados públicos oficiais"),
+        isPending: true,
+      };
+    }
+    return getApiFallbackDataSource("API selecionada sem URL; usando mock");
   }
 
   return {

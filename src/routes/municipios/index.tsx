@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useMunicipiosIndexData } from "@/hooks/use-observa-data";
+import { useMunicipiosIndexData, useReceitasByMunicipio } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
 import { formatNum, formatBRL } from "@/lib/observa-data";
 
@@ -46,6 +46,7 @@ function MunicipiosPage() {
   const [porte, setPorte] = useState<string>("todos");
   const { data, error, isLoading, retry, source } = useMunicipiosIndexData({ query: q, uf, porte });
   const { filtered, municipios, ufs } = data;
+  const receitasByMunicipio = useReceitasByMunicipio();
 
   return (
     <div className="flex flex-col gap-6">
@@ -130,7 +131,7 @@ function MunicipiosPage() {
               </TableHeader>
               <TableBody>
                 {filtered.map((m) => {
-                  const analytics = getMunicipioAnalytics(m);
+                  const analytics = getMunicipioAnalytics(m, { receitasByMunicipio });
                   return (
                     <TableRow key={m.id} className="hover:bg-muted/40">
                       <TableCell className="font-medium">
@@ -146,7 +147,9 @@ function MunicipiosPage() {
                       <TableCell className="text-right tabular-nums">
                         {formatNum(m.populacao)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{m.idh.toFixed(3)}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {m.idh === null ? "—" : m.idh.toFixed(3)}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatBRL(m.receita)}
                       </TableCell>

@@ -30,6 +30,68 @@ describe("observa api client", () => {
     expect(snapshot.receitasMunicipais).toEqual([]);
   });
 
+  it("fetches a static snapshot file directly when the URL ends in .json", async () => {
+    vi.stubEnv("VITE_OBSERVA_API_URL", "/data/snapshot.json");
+    mockFetch({
+      json: () => Promise.resolve(makeSnapshotFixture()),
+      ok: true,
+    });
+
+    await observaApi.getSnapshot();
+
+    expect(fetch).toHaveBeenCalledWith("/data/snapshot.json", {
+      headers: { accept: "application/json" },
+      signal: undefined,
+    });
+  });
+
+  it("accepts the public-data snapshot shape with missing indicators as null", async () => {
+    vi.stubEnv("VITE_OBSERVA_API_URL", "/data/snapshot.json");
+    const fixture = makeSnapshotFixture();
+    mockFetch({
+      json: () =>
+        Promise.resolve({
+          ...fixture,
+          municipios: [
+            {
+              ...fixture.municipios[0],
+              codigoIbge: "1302603",
+              eficiencia: null,
+              idh: null,
+              pib: 103_000,
+              pibAno: 2023,
+              pibPerCapita: 49_000,
+              regiao: "Norte",
+            },
+          ],
+          seriesHistoricasMunicipais: [
+            {
+              despesa: 9000,
+              exercicio: 2025,
+              fpm: 900,
+              municipioId: "1302603",
+              receita: 9500,
+              receitaPropria: 3000,
+            },
+          ],
+          metadata: {
+            ...fixture.metadata,
+            camposSimulados: ["IDHM", "Score municipal"],
+            exercicioFiscal: 2025,
+            fontes: ["ibge", "siconfi"],
+          },
+        }),
+      ok: true,
+    });
+
+    const snapshot = await observaApi.getSnapshot();
+
+    expect(snapshot.municipios[0]?.idh).toBeNull();
+    expect(snapshot.municipios[0]?.pibPerCapita).toBe(49_000);
+    expect(snapshot.seriesHistoricasMunicipais[0]?.score).toBeUndefined();
+    expect(snapshot.metadata.camposSimulados).toEqual(["IDHM", "Score municipal"]);
+  });
+
   it("throws a typed error when API URL is missing", async () => {
     vi.stubEnv("VITE_OBSERVA_API_URL", "");
 
