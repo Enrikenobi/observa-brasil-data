@@ -103,8 +103,14 @@ class TesouroTest(unittest.TestCase):
             "Acrelândia;AC;2026;09;5;5;5;ITR;ITR;\r\n"
             "Outra;AC;2026;09;1;1;1;FPM;FPM;\r\n"
         ).encode("latin-1")
-        out = tesouro.parse_fpm_csv(csv_text, {(normalize_name("ACRELÂNDIA"), "AC"): "1200013"})
+        out = tesouro.parse_fpm_csv(csv_text, {(tesouro.nome_chave("ACRELÂNDIA"), "AC"): "1200013"})
         self.assertEqual(out, {(2026, 9): {"1200013": {"bruto": 709.0, "liquido": 650.0}}})
+
+
+class NomeChaveTest(unittest.TestCase):
+    def test_apostrofo(self):
+        self.assertEqual(tesouro.nome_chave("Alta Floresta D'Oeste"), tesouro.nome_chave("ALTA FLORESTA DOESTE"))
+        self.assertEqual(tesouro.nome_chave("Olho d'Água"), tesouro.nome_chave("OLHO D AGUA"))
 
 
 class SerieAnualTest(unittest.TestCase):

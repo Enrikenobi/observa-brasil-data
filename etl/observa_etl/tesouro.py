@@ -28,6 +28,11 @@ def list_monthly_resources(limit: int) -> list[tuple[str, str]]:
     return sorted(found.items())[-limit:]
 
 
+def nome_chave(nome: str) -> str:
+    """Chave para casar o nome do CSV com o do IBGE: "D'OESTE", "D OESTE" e "DOESTE" viram o mesmo."""
+    return normalize_name(nome).replace(" ", "")
+
+
 def _num(value: str) -> float:
     value = (value or "").strip()
     if not value:
@@ -52,7 +57,7 @@ def parse_fpm_csv(raw: bytes, wanted: dict[tuple[str, str], str]) -> dict[tuple[
         if len(row) < 9:
             continue
         nome, uf, ano, mes, d1, d2, d3, item, transferencia = (c.strip() for c in row[:9])
-        codigo = wanted.get((normalize_name(nome), uf.upper()))
+        codigo = wanted.get((nome_chave(nome), uf.upper()))
         if not codigo or not item.upper().startswith("FPM"):
             continue
         valor = _num(d1) + _num(d2) + _num(d3)
@@ -68,7 +73,7 @@ def parse_fpm_csv(raw: bytes, wanted: dict[tuple[str, str], str]) -> dict[tuple[
 
 
 def fetch_fpm_mensal(municipios: list[dict], months: int = 12) -> dict[tuple[int, int], dict[str, dict[str, float]]]:
-    wanted = {(normalize_name(m["nome"]), m["uf"]): m["id"] for m in municipios}
+    wanted = {(nome_chave(m["nome"]), m["uf"]): m["id"] for m in municipios}
     merged: dict[tuple[int, int], dict[str, dict[str, float]]] = {}
     # Alguns meses saem com nome fora do padrão; busca folga e corta em `months`.
     for _, url in list_monthly_resources(months + 3):
