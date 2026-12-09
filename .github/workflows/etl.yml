@@ -55,5 +55,7 @@ jobs:
             echo "Snapshot sem mudanças."
           else
             git commit -m "data: atualiza snapshot de dados públicos"
+            # A branch pode ter andado durante a execução (que leva ~15 min).
+            git pull --rebase origin "${GITHUB_REF_NAME}"
             git push
           fi
