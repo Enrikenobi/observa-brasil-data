@@ -1,6 +1,7 @@
 import unittest
 
 from observa_etl import ibge, siconfi, tesouro
+from observa_etl.build import consolidar_serie_anual
 from observa_etl.text import normalize_name
 
 
@@ -100,6 +101,25 @@ class TesouroTest(unittest.TestCase):
         ).encode("latin-1")
         out = tesouro.parse_fpm_csv(csv_text, {(normalize_name("ACRELÂNDIA"), "AC"): "1200013"})
         self.assertEqual(out, {(2026, 9): {"1200013": {"bruto": 709.0, "liquido": 650.0}}})
+
+
+class SerieAnualTest(unittest.TestCase):
+    def test_painel_fixo_e_cobertura_minima(self):
+        def row(m, a, r):
+            return {"municipioId": m, "exercicio": a, "receita": r, "despesa": r / 2}
+        series = [row("a", 2023, 10), row("b", 2023, 20), row("c", 2023, 5),
+                  row("a", 2024, 11), row("b", 2024, 22),
+                  row("a", 2025, 12)]
+        # 4 municípios no total: 2023 (3/4) e 2024 (2/4) passam com 50%, 2025 (1/4) não.
+        serie = consolidar_serie_anual(series, 4, cobertura_minima=0.5)
+        self.assertEqual([p["mes"] for p in serie], ["2023", "2024"])
+        # Painel = {a, b}: "c" fica fora para não inflar 2023.
+        self.assertEqual(serie[0]["receita"], 30)
+        self.assertEqual(serie[1]["receita"], 33)
+        self.assertEqual(serie[1]["despesa"], 16.5)
+
+    def test_sem_anos_suficientes(self):
+        self.assertEqual(consolidar_serie_anual([], 3), [])
 
 
 if __name__ == "__main__":

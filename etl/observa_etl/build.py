@@ -70,6 +70,29 @@ def collect_dca(codigo: str, anos: list[int]) -> dict[int, dict]:
 PRIMEIRO_ANO_EMENTARIO = 2022
 
 
+
+def consolidar_serie_anual(series: list[dict], total_municipios: int, cobertura_minima: float = 0.8) -> list[dict]:
+    """Soma receita e despesa por ano (a DCA é anual) num painel fixo de municípios.
+
+    Entram os anos em que ao menos `cobertura_minima` dos municípios têm DCA, e só os
+    municípios presentes em todos esses anos, para a comparação entre anos ser justa.
+    """
+    por_ano: dict[int, set[str]] = {}
+    for row in series:
+        por_ano.setdefault(row["exercicio"], set()).add(row["municipioId"])
+    anos = sorted(a for a, ids in por_ano.items() if total_municipios and len(ids) / total_municipios >= cobertura_minima)
+    if not anos:
+        return []
+    painel = set.intersection(*(por_ano[a] for a in anos))
+    if not painel:
+        return []
+    soma = {a: {"receita": 0.0, "despesa": 0.0} for a in anos}
+    for row in series:
+        if row["exercicio"] in soma and row["municipioId"] in painel:
+            soma[row["exercicio"]]["receita"] += row["receita"]
+            soma[row["exercicio"]]["despesa"] += row["despesa"]
+    return [{"mes": str(a), "receita": round(v["receita"], 2), "despesa": round(v["despesa"], 2)} for a, v in soma.items()]
+
 def build_snapshot(pairs: list[tuple[str, str]], *, ano_base: int, anos_historico: int = 5, meses_fpm: int = 12) -> dict:
     hoje = date.today().isoformat()
     anos = list(range(max(ano_base - anos_historico + 1, PRIMEIRO_ANO_EMENTARIO), ano_base + 1))
@@ -184,18 +207,7 @@ def build_snapshot(pairs: list[tuple[str, str]], *, ano_base: int, anos_historic
         for (ano, mes), por_mun in fpm_mensal.items()
     ]
 
-    # Série consolidada anual (a DCA é anual): só anos em que todos os municípios têm dados.
-    por_ano: dict[int, dict] = {}
-    for row in series:
-        acc = por_ano.setdefault(row["exercicio"], {"receita": 0.0, "despesa": 0.0, "n": 0})
-        acc["receita"] += row["receita"]
-        acc["despesa"] += row["despesa"]
-        acc["n"] += 1
-    serie_receita_despesa = [
-        {"mes": str(ano), "receita": round(v["receita"], 2), "despesa": round(v["despesa"], 2)}
-        for ano, v in sorted(por_ano.items())
-        if v["n"] == len(municipios)
-    ]
+    serie_receita_despesa = consolidar_serie_anual(series, len(municipios))
 
     def composicao(rows: list[dict], key: str) -> list[dict]:
         totals: dict[str, float] = {}
