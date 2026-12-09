@@ -45,7 +45,7 @@ export function BarList({
           <li key={item.label} className="grid gap-1">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate text-foreground">{item.label}</span>
-              <span className="font-numeric shrink-0 font-semibold text-foreground">
+              <span className="font-numeric shrink-0 text-[0.8125rem] font-bold text-foreground">
                 {format(item.value)}
               </span>
             </div>

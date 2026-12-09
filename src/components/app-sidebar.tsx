@@ -30,9 +30,9 @@ import {
 
 const groups = [
   {
-    label: "Visão Geral",
+    label: "Panorama",
     items: [
-      { title: "Dashboard", url: "/", icon: LayoutDashboard },
+      { title: "Visão Geral", url: "/", icon: LayoutDashboard },
       { title: "Municípios", url: "/municipios", icon: Building2 },
       { title: "Ranking Nacional", url: "/ranking", icon: Trophy },
       { title: "Mapa Interativo", url: "/mapa", icon: Map },
@@ -73,12 +73,10 @@ export function AppSidebar() {
         >
           <BrandMark className="h-7 w-7 shrink-0" />
           <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="font-display text-[1.0625rem] font-semibold text-sidebar-foreground">
-              Observa Brasil
+            <span className="text-[1.0625rem] font-bold text-foreground">
+              Observa <span className="text-primary">Brasil</span>
             </span>
-            <span className="text-[11px] text-sidebar-foreground/60">
-              Dados públicos municipais
-            </span>
+            <span className="text-xs text-sidebar-foreground/80">Dados públicos municipais</span>
           </div>
         </Link>
       </SidebarHeader>
@@ -97,7 +95,7 @@ export function AppSidebar() {
                       asChild
                       isActive={isActive(item.url)}
                       tooltip={item.title}
-                      className="relative text-sidebar-foreground/80 data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-full data-[active=true]:before:bg-sidebar-primary"
+                      className="h-9 rounded-lg text-[0.9375rem] font-medium text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
                     >
                       <Link to={item.url} aria-current={isActive(item.url) ? "page" : undefined}>
                         <item.icon className="h-4 w-4" />

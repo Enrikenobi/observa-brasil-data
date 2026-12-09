@@ -5,6 +5,7 @@ import {
   Line,
   BarChart,
   Bar,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -27,6 +28,7 @@ import { BarList } from "@/components/charts/bar-list";
 import { PageHeader } from "@/components/page-header";
 import { KpiCard } from "@/components/kpi-card";
 import { ChartCard } from "@/components/chart-card";
+import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ import { formatBRL } from "@/lib/observa-data";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — Observa Brasil" },
+      { title: "Visão Geral — Observa Brasil" },
       {
         name: "description",
         content: "Visão consolidada de receitas, despesas e alertas municipais.",
@@ -70,8 +72,9 @@ function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Dashboard"
-        description="Indicadores agregados de gestão fiscal e desempenho municipal no Brasil."
+        title="Visão Geral"
+        eyebrow="Exercício 2025 · municípios brasileiros"
+        description="Panorama das finanças municipais: quanto se arrecada, onde se gasta e quais municípios merecem atenção."
         actions={
           <>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
@@ -106,7 +109,11 @@ function Dashboard() {
 
       {!isLoading && !error && municipios.length > 0 && (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <SectionHeading
+            title="Resumo dos dados"
+            description="Números gerais do período analisado"
+          />
+          <div className="-mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <KpiCard
               label="Municípios monitorados"
               value="5.570"
@@ -137,7 +144,12 @@ function Dashboard() {
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <SectionHeading
+            className="mt-4"
+            title="Receitas e despesas"
+            description="Como o dinheiro entra e para onde vai"
+          />
+          <div className="-mt-2 grid gap-4 lg:grid-cols-3">
             <ChartCard
               title="Receita vs Despesa"
               description="Série mensal consolidada (R$ milhões)"
@@ -178,7 +190,12 @@ function Dashboard() {
             </ChartCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <SectionHeading
+            className="mt-4"
+            title="Destaques e alertas"
+            description="Quem arrecada mais por habitante e o que o monitoramento encontrou"
+          />
+          <div className="-mt-2 grid gap-4 lg:grid-cols-2">
             <ChartCard
               title="Top 10 — Receita per capita"
               description="Municípios com maior arrecadação por habitante"
@@ -188,11 +205,11 @@ function Dashboard() {
                   <BarChart
                     data={topReceitaPerCapita}
                     layout="vertical"
-                    margin={{ top: 0, right: 8, left: 0, bottom: 0 }}
+                    margin={{ top: 0, right: 72, left: 0, bottom: 0 }}
                     accessibilityLayer
                   >
                     <CartesianGrid {...chartGridVertical} />
-                    <XAxis {...chartAxis} type="number" tickFormatter={formatAxisNumber} />
+                    <XAxis {...chartAxis} type="number" hide />
                     <YAxis {...chartAxis} type="category" dataKey="nome" width={112} />
                     <Tooltip
                       {...chartTooltip}
@@ -203,8 +220,17 @@ function Dashboard() {
                       name="Receita per capita"
                       fill="var(--chart-1)"
                       radius={[0, 4, 4, 0]}
-                      barSize={14}
-                    />
+                      barSize={16}
+                    >
+                      <LabelList
+                        dataKey="receitaPerCapita"
+                        position="right"
+                        formatter={(v: number) => formatBRL(Number(v))}
+                        fill="var(--foreground)"
+                        fontSize={11}
+                        fontWeight={700}
+                      />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>

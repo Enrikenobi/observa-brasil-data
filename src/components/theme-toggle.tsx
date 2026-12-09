@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 export const THEME_STORAGE_KEY = "observa-theme";
 
 /**
- * Roda no <head> antes da pintura: aplica o tema salvo (padrão: escuro) e
+ * Roda no <head> antes da pintura: aplica o tema salvo (padrão: claro) e
  * evita o "piscar" de tema errado no carregamento.
  */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}");var d=t?t==="dark":true;document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+export const themeInitScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}");var d=t==="dark";document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
 
 export function ThemeToggle() {
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));

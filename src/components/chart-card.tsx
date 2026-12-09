@@ -19,12 +19,12 @@ export function ChartCard({
   source?: ReactNode;
 }) {
   return (
-    <Card className={cn("flex min-w-0 flex-col gap-4 p-4 md:p-5", className)}>
+    <Card className={cn("flex min-w-0 flex-col gap-4 p-5 md:p-6", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-lg font-semibold leading-snug text-foreground text-balance">
+          <h3 className="text-base font-semibold leading-snug text-foreground text-balance">
             {title}
-          </h2>
+          </h3>
           {description && (
             <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{description}</p>
           )}
