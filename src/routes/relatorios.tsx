@@ -97,7 +97,7 @@ function RelatoriosPage() {
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                       {metric.label}
                     </div>
-                    <div className="mt-1 font-display text-lg font-semibold tabular-nums">
+                    <div className="mt-1 font-numeric text-lg font-semibold tabular-nums">
                       {metric.value}
                     </div>
                   </div>
@@ -145,7 +145,7 @@ function RelatoriosPage() {
                 {report.highlights.slice(0, 3).map((highlight) => (
                   <div
                     key={highlight}
-                    className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-muted-foreground"
+                    className="border-l-2 border-primary pl-3 text-xs leading-relaxed text-muted-foreground"
                   >
                     {highlight}
                   </div>

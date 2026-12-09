@@ -368,3 +368,25 @@ export function useFontesDadosData() {
   const query = useObservaDomainQuery();
   return query.data.source.isPending ? [] : query.data.data.fontesDados;
 }
+
+// Agregados por UF para o mapa por estado (mesma regra das regiões, agrupada por UF).
+export function useStateAnalyticsData() {
+  const query = useObservaDomainQuery();
+  const retry = useObservaDataRetry(query.refetch);
+
+  return useMemo(() => {
+    const domain = query.data.data;
+    const receitasByMunicipio = buildReceitasByMunicipio(domain.receitasMunicipais);
+    const byUf = new Map<string, typeof domain.municipios>();
+    domain.municipios.forEach((municipio) => {
+      const list = byUf.get(municipio.uf) ?? [];
+      list.push(municipio);
+      byUf.set(municipio.uf, list);
+    });
+    const states = Array.from(byUf.entries()).map(([uf, list]) => ({
+      uf,
+      ...getRegionalAnalytics(list, { receitasByMunicipio })[0],
+    }));
+    return repositoryState(query.data, states, query.error, query.isLoading, retry);
+  }, [query.data, query.error, query.isLoading, retry]);
+}

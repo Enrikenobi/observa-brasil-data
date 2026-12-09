@@ -37,7 +37,7 @@ function IndicadoresPage() {
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 {ind.nome}
               </div>
-              <div className="font-display text-3xl font-semibold tracking-tight tabular-nums">
+              <div className="font-numeric text-3xl font-semibold tracking-tight tabular-nums">
                 {ind.valor}
               </div>
               {!isVariation ? (
@@ -45,10 +45,10 @@ function IndicadoresPage() {
               ) : (
                 <div className="flex items-center gap-1.5 text-xs">
                   <Icon
-                    className={`h-3.5 w-3.5 ${positive ? "text-[color:oklch(0.42_0.15_155)]" : "text-destructive"}`}
+                    className={`h-3.5 w-3.5 ${positive ? "text-success" : "text-destructive"}`}
                   />
                   <span
-                    className={`tabular-nums font-medium ${positive ? "text-[color:oklch(0.42_0.15_155)]" : "text-destructive"}`}
+                    className={`tabular-nums font-medium ${positive ? "text-success" : "text-destructive"}`}
                   >
                     {ind.delta}
                   </span>

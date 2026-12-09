@@ -18,10 +18,10 @@ import { Route as FpmRouteImport } from './routes/fpm'
 import { Route as IndicadoresRouteImport } from './routes/indicadores'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as MetodologiaRouteImport } from './routes/metodologia'
-import { Route as MunicipiosRouteImport } from './routes/municipios'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as MunicipiosIndexRouteImport } from './routes/municipios/index'
 import { Route as MunicipiosIdRouteImport } from './routes/municipios/$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -69,11 +69,6 @@ const MetodologiaRoute = MetodologiaRouteImport.update({
   path: '/metodologia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MunicipiosRoute = MunicipiosRouteImport.update({
-  id: '/municipios',
-  path: '/municipios',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RankingRoute = RankingRouteImport.update({
   id: '/ranking',
   path: '/ranking',
@@ -89,10 +84,15 @@ const RelatoriosRoute = RelatoriosRouteImport.update({
   path: '/relatorios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MunicipiosIndexRoute = MunicipiosIndexRouteImport.update({
+  id: '/municipios/',
+  path: '/municipios/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MunicipiosIdRoute = MunicipiosIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => MunicipiosRoute,
+  id: '/municipios/$id',
+  path: '/municipios/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -105,11 +105,11 @@ export interface FileRoutesByFullPath {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
-  '/municipios': typeof MunicipiosRouteWithChildren
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/municipios/': typeof MunicipiosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -121,11 +121,11 @@ export interface FileRoutesByTo {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
-  '/municipios': typeof MunicipiosRouteWithChildren
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/municipios': typeof MunicipiosIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -138,11 +138,11 @@ export interface FileRoutesById {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
-  '/municipios': typeof MunicipiosRouteWithChildren
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/municipios/': typeof MunicipiosIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -156,11 +156,11 @@ export interface FileRouteTypes {
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
-    | '/municipios'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
     | '/municipios/$id'
+    | '/municipios/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -172,11 +172,11 @@ export interface FileRouteTypes {
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
-    | '/municipios'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
     | '/municipios/$id'
+    | '/municipios'
   id:
     | '__root__'
     | '/'
@@ -188,11 +188,11 @@ export interface FileRouteTypes {
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
-    | '/municipios'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
     | '/municipios/$id'
+    | '/municipios/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -205,10 +205,11 @@ export interface RootRouteChildren {
   IndicadoresRoute: typeof IndicadoresRoute
   MapaRoute: typeof MapaRoute
   MetodologiaRoute: typeof MetodologiaRoute
-  MunicipiosRoute: typeof MunicipiosRouteWithChildren
   RankingRoute: typeof RankingRoute
   ReceitasRoute: typeof ReceitasRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  MunicipiosIdRoute: typeof MunicipiosIdRoute
+  MunicipiosIndexRoute: typeof MunicipiosIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -276,13 +277,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MetodologiaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/municipios': {
-      id: '/municipios'
-      path: '/municipios'
-      fullPath: '/municipios'
-      preLoaderRoute: typeof MunicipiosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/ranking': {
       id: '/ranking'
       path: '/ranking'
@@ -304,27 +298,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RelatoriosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/municipios/': {
+      id: '/municipios/'
+      path: '/municipios'
+      fullPath: '/municipios/'
+      preLoaderRoute: typeof MunicipiosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/municipios/$id': {
       id: '/municipios/$id'
-      path: '/$id'
+      path: '/municipios/$id'
       fullPath: '/municipios/$id'
       preLoaderRoute: typeof MunicipiosIdRouteImport
-      parentRoute: typeof MunicipiosRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
-
-interface MunicipiosRouteChildren {
-  MunicipiosIdRoute: typeof MunicipiosIdRoute
-}
-
-const MunicipiosRouteChildren: MunicipiosRouteChildren = {
-  MunicipiosIdRoute: MunicipiosIdRoute,
-}
-
-const MunicipiosRouteWithChildren = MunicipiosRoute._addFileChildren(
-  MunicipiosRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -336,10 +325,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndicadoresRoute: IndicadoresRoute,
   MapaRoute: MapaRoute,
   MetodologiaRoute: MetodologiaRoute,
-  MunicipiosRoute: MunicipiosRouteWithChildren,
   RankingRoute: RankingRoute,
   ReceitasRoute: ReceitasRoute,
   RelatoriosRoute: RelatoriosRoute,
+  MunicipiosIdRoute: MunicipiosIdRoute,
+  MunicipiosIndexRoute: MunicipiosIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

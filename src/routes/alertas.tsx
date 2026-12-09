@@ -72,7 +72,7 @@ function AlertasPage() {
       {!isLoading && !error && filtered.length > 0 && (
         <div className="flex flex-col gap-3">
           {filtered.map((a) => (
-            <Card key={a.id} className="p-4 hover:border-accent/50 transition-colors">
+            <Card key={a.id} className="p-4 hover:border-primary/40 transition-colors">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">

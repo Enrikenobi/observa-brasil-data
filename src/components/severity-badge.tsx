@@ -1,17 +1,40 @@
-import { Badge } from "@/components/ui/badge";
+import { AlertOctagon, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function SeverityBadge({ level }: { level: "Crítico" | "Atenção" | "Info" | "Saudável" }) {
-  const styles: Record<string, string> = {
-    Crítico: "bg-destructive/10 text-destructive border-destructive/30 hover:bg-destructive/10",
-    Atenção: "bg-warning/15 text-[color:oklch(0.45_0.15_75)] border-warning/30 hover:bg-warning/15",
-    Info: "bg-accent/15 text-[color:oklch(0.3_0.13_230)] border-accent/30 hover:bg-accent/15",
-    Saudável:
-      "bg-success/10 text-[color:oklch(0.42_0.15_155)] border-success/30 hover:bg-success/10",
-  };
+type Level = "Crítico" | "Atenção" | "Info" | "Saudável";
+
+// Estado nunca só pela cor: cada nível tem ícone + rótulo.
+const styles: Record<Level, { className: string; icon: typeof Info }> = {
+  Crítico: {
+    className: "border-destructive/30 bg-destructive/8 text-destructive",
+    icon: AlertOctagon,
+  },
+  Atenção: {
+    className: "border-warning/40 bg-warning/12 text-warning-ink",
+    icon: AlertTriangle,
+  },
+  Info: {
+    className: "border-highlight/25 bg-highlight/8 text-highlight",
+    icon: Info,
+  },
+  Saudável: {
+    className: "border-success/30 bg-success/8 text-success",
+    icon: CheckCircle2,
+  },
+};
+
+export function SeverityBadge({ level, className }: { level: Level; className?: string }) {
+  const { className: tone, icon: Icon } = styles[level];
   return (
-    <Badge variant="outline" className={cn("rounded-md font-medium", styles[level])}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
+        tone,
+        className,
+      )}
+    >
+      <Icon aria-hidden className="h-3 w-3" />
       {level}
-    </Badge>
+    </span>
   );
 }

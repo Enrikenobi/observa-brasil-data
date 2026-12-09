@@ -9,11 +9,21 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  chartAxis,
+  chartGrid,
+  chartGridVertical,
+  chartLegend,
+  chartTooltip,
+  formatAxisNumber,
+  formatAxisPercent,
+} from "@/components/charts/chart-theme";
 
 import { ChartCard } from "@/components/chart-card";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
@@ -211,7 +221,7 @@ function FpmPage() {
         </Card>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
           label="FPM total"
           value={formatBRL(totalFpm)}
@@ -245,24 +255,17 @@ function FpmPage() {
         >
           <div className="h-80 w-full">
             <ResponsiveContainer>
-              <LineChart data={historico} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip
-                  formatter={(value) => formatBRL(Number(value))}
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+              <LineChart data={historico} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid {...chartGrid} />
+                <XAxis {...chartAxis} dataKey="exercicio" />
+                <YAxis {...chartAxis} width={64} tickFormatter={formatAxisNumber} />
+                <Tooltip formatter={(value) => formatBRL(Number(value))} {...chartTooltip} />
+                <Legend {...chartLegend} />
                 <Line
                   type="monotone"
                   dataKey="fpm"
                   name="FPM"
-                  stroke="oklch(0.28 0.08 255)"
+                  stroke="var(--chart-2)"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
                 />
@@ -270,7 +273,7 @@ function FpmPage() {
                   type="monotone"
                   dataKey="receita"
                   name="Receita total"
-                  stroke="oklch(0.5 0.13 230)"
+                  stroke="var(--chart-1)"
                   strokeWidth={2}
                   dot={{ r: 2 }}
                 />
@@ -278,7 +281,7 @@ function FpmPage() {
                   type="monotone"
                   dataKey="receitaPropria"
                   name="Receita própria"
-                  stroke="oklch(0.78 0.12 160)"
+                  stroke="var(--chart-3)"
                   strokeWidth={2}
                   strokeDasharray="5 5"
                   dot={{ r: 2 }}
@@ -299,7 +302,7 @@ function FpmPage() {
             <SeverityBadge level={riskFromDependencia(dependenciaLabel)} />
           </div>
           <div className="mt-5">
-            <div className="font-display text-4xl font-semibold tabular-nums text-primary">
+            <div className="font-numeric text-4xl font-semibold tabular-nums text-primary">
               {Math.round(dependencia * 100)}%
             </div>
             <div className="mt-1 text-sm text-muted-foreground">{dependenciaLabel}</div>
@@ -324,45 +327,40 @@ function FpmPage() {
             <BarChart
               data={chartData}
               layout="vertical"
-              margin={{ top: 5, right: 12, left: 80, bottom: 0 }}
+              margin={{ top: 20, right: 8, left: 0, bottom: 0 }}
             >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="oklch(0.92 0.01 240)"
-                horizontal={false}
+              <CartesianGrid {...chartGridVertical} />
+              <XAxis
+                {...chartAxis}
+                tickFormatter={formatAxisPercent}
+                type="number"
+                domain={[0, 100]}
               />
-              <XAxis type="number" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-              <YAxis
-                type="category"
-                dataKey="municipio"
-                stroke="oklch(0.52 0.02 250)"
-                fontSize={11}
-                width={140}
-              />
+              <YAxis {...chartAxis} type="category" dataKey="municipio" width={128} />
               <Tooltip
                 formatter={(value, name) =>
                   name === "fpm" ? formatBRL(Number(value)) : `${value}%`
                 }
-                contentStyle={{
-                  borderRadius: 8,
-                  border: "1px solid oklch(0.91 0.01 240)",
-                  fontSize: 12,
+                {...chartTooltip}
+              />
+              <Bar
+                dataKey="dependencia"
+                name="Dependência"
+                fill="var(--chart-1)"
+                radius={[0, 4, 4, 0]}
+                barSize={14}
+              />
+              <ReferenceLine
+                x={60}
+                stroke="var(--destructive)"
+                strokeDasharray="4 3"
+                label={{
+                  value: "Alta dependência (60%)",
+                  position: "top",
+                  fill: "var(--destructive)",
+                  fontSize: 11,
                 }}
               />
-              <Bar dataKey="dependencia" name="Dependência" radius={[0, 4, 4, 0]}>
-                {chartData.map((item, index) => (
-                  <Cell
-                    key={index}
-                    fill={
-                      item.dependencia >= 80
-                        ? "oklch(0.58 0.22 27)"
-                        : item.dependencia >= 60
-                          ? "oklch(0.78 0.15 75)"
-                          : "oklch(0.5 0.13 230)"
-                    }
-                  />
-                ))}
-              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -449,7 +447,7 @@ function FpmPage() {
         </div>
         <div className="rounded-md bg-muted/40 p-3">
           <div className="text-xs text-muted-foreground">Atenção</div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+          <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">
             {highDependency} municípios
           </div>
         </div>

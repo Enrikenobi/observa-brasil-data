@@ -5,19 +5,24 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   Line,
   LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  chartAxis,
+  chartGrid,
+  chartLegend,
+  chartTooltip,
+  formatAxisNumber,
+} from "@/components/charts/chart-theme";
 
 import { ChartCard } from "@/components/chart-card";
+import { BarList } from "@/components/charts/bar-list";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -53,18 +58,6 @@ export const Route = createFileRoute("/despesas")({
   }),
   component: DespesasPage,
 });
-
-const colors = [
-  "oklch(0.28 0.08 255)",
-  "oklch(0.5 0.13 230)",
-  "oklch(0.62 0.14 200)",
-  "oklch(0.72 0.13 230)",
-  "oklch(0.78 0.12 160)",
-  "oklch(0.55 0.18 30)",
-  "oklch(0.65 0.15 145)",
-  "oklch(0.7 0.18 300)",
-  "oklch(0.6 0.04 240)",
-];
 const socialFunctions: DespesaFuncao[] = ["Educação", "Saúde", "Assistência Social"];
 
 function aggregateDespesas(items: DespesaMunicipal[]) {
@@ -204,7 +197,7 @@ function DespesasPage() {
         </Card>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
           label="Despesa total"
           value={formatBRL(totalDespesa)}
@@ -237,60 +230,35 @@ function DespesasPage() {
           title="Composição das despesas"
           description="Distribuição por função orçamentária no exercício de 2025"
         >
-          <div className="h-80 w-full">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie
-                  data={despesas}
-                  dataKey="valor"
-                  nameKey="funcao"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={105}
-                  paddingAngle={2}
-                >
-                  {despesas.map((_, index) => (
-                    <Cell key={index} fill={colors[index % colors.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value) => formatBRL(Number(value))}
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <BarList
+            ariaLabel="Despesas por função"
+            items={despesas.map((d) => ({ label: d.funcao, value: d.valor }))}
+            format={formatBRL}
+          />
         </ChartCard>
 
-        <ChartCard title="Evolução fiscal" description="Receita versus despesa por exercício">
+        <ChartCard
+          title="Evolução fiscal"
+          description="Receita e despesa por exercício (R$ milhões)"
+        >
           <div className="h-80 w-full">
             <ResponsiveContainer>
-              <LineChart data={historico} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
+              <LineChart data={historico} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid {...chartGrid} />
+                <XAxis {...chartAxis} dataKey="exercicio" />
+                <YAxis {...chartAxis} width={64} tickFormatter={formatAxisNumber} />
                 <Tooltip
                   formatter={(value, name) =>
                     name === "score" ? Number(value).toFixed(0) : formatBRL(Number(value))
                   }
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
+                  {...chartTooltip}
                 />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Legend {...chartLegend} />
                 <Line
                   type="monotone"
                   dataKey="receita"
                   name="Receita"
-                  stroke="oklch(0.5 0.13 230)"
+                  stroke="var(--chart-1)"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
                 />
@@ -298,60 +266,15 @@ function DespesasPage() {
                   type="monotone"
                   dataKey="despesa"
                   name="Despesa"
-                  stroke="oklch(0.28 0.08 255)"
+                  stroke="var(--chart-2)"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="score"
-                  name="Score"
-                  stroke="oklch(0.78 0.12 160)"
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  dot={{ r: 2 }}
                 />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>
       </div>
-
-      <ChartCard
-        title="Funções de despesa"
-        description="Valores, participação e classificação inicial por tipo de gasto"
-      >
-        <div className="h-72 w-full">
-          <ResponsiveContainer>
-            <BarChart data={despesas} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-              <XAxis
-                dataKey="funcao"
-                stroke="oklch(0.52 0.02 250)"
-                fontSize={11}
-                interval={0}
-                angle={-15}
-                textAnchor="end"
-                height={70}
-              />
-              <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-              <Tooltip
-                formatter={(value) => formatBRL(Number(value))}
-                contentStyle={{
-                  borderRadius: 8,
-                  border: "1px solid oklch(0.91 0.01 240)",
-                  fontSize: 12,
-                }}
-              />
-              <Bar dataKey="valor" radius={[4, 4, 0, 0]}>
-                {despesas.map((_, index) => (
-                  <Cell key={index} fill={colors[index % colors.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </ChartCard>
 
       <Card className="overflow-hidden p-0">
         <table className="w-full text-sm">
@@ -411,7 +334,7 @@ function DespesasPage() {
             <Landmark className="h-3.5 w-3.5" />
             Pressão fiscal
           </div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+          <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">
             {pressaoFiscal}%
           </div>
           <Progress value={Math.min(100, pressaoFiscal)} className="mt-2" />
@@ -421,7 +344,7 @@ function DespesasPage() {
             <GraduationCap className="h-3.5 w-3.5" />
             Educação
           </div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+          <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">
             {formatBRL(educacao)}
           </div>
         </div>

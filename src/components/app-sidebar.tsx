@@ -30,9 +30,9 @@ import {
 
 const groups = [
   {
-    label: "Visão Geral",
+    label: "Panorama",
     items: [
-      { title: "Dashboard", url: "/", icon: LayoutDashboard },
+      { title: "Visão Geral", url: "/", icon: LayoutDashboard },
       { title: "Municípios", url: "/municipios", icon: Building2 },
       { title: "Ranking Nacional", url: "/ranking", icon: Trophy },
       { title: "Mapa Interativo", url: "/mapa", icon: Map },
@@ -65,34 +65,39 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border">
-        <div className="flex items-center gap-2 px-2 py-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <span className="font-display text-sm font-bold">OB</span>
-          </div>
+      <SidebarHeader className="h-16 shrink-0 justify-center border-b border-sidebar-border py-0">
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 rounded-md px-2 focus-visible:outline-2"
+          aria-label="Observa Brasil — página inicial"
+        >
+          <BrandMark className="h-7 w-7 shrink-0" />
           <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="font-display text-sm font-semibold text-sidebar-foreground">
-              Observa Brasil
+            <span className="text-[1.0625rem] font-bold text-foreground">
+              Observa <span className="text-primary">Brasil</span>
             </span>
-            <span className="text-[10px] uppercase tracking-wider text-sidebar-foreground/60">
-              Dados públicos municipais
-            </span>
+            <span className="text-xs text-sidebar-foreground/80">Dados públicos municipais</span>
           </div>
-        </div>
+        </Link>
       </SidebarHeader>
 
       <SidebarContent>
         {groups.map((g) => (
           <SidebarGroup key={g.label}>
-            <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-sidebar-foreground/50">
+            <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/55">
               {g.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {g.items.map((item) => (
                   <SidebarMenuItem key={item.url}>
-                    <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
-                      <Link to={item.url}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive(item.url)}
+                      tooltip={item.title}
+                      className="h-9 rounded-lg text-[0.9375rem] font-medium text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
+                    >
+                      <Link to={item.url} aria-current={isActive(item.url) ? "page" : undefined}>
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>
                       </Link>
@@ -106,10 +111,27 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
-        <div className="px-2 py-2 text-[10px] text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden">
-          v1.0 · demonstração
+        <div className="px-2 py-2 text-[11px] leading-relaxed text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
+          <Link
+            to="/metodologia"
+            className="underline underline-offset-2 hover:text-sidebar-foreground"
+          >
+            Metodologia e fontes
+          </Link>
         </div>
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+function BrandMark({ className }: { className?: string }) {
+  // Três barras crescentes: leitura de dados sobre o território.
+  return (
+    <svg viewBox="0 0 28 28" className={className} aria-hidden>
+      <rect width="28" height="28" rx="6" fill="var(--sidebar-primary)" />
+      <rect x="7" y="15" width="3.5" height="6" rx="1" fill="#fff" opacity="0.65" />
+      <rect x="12.25" y="11" width="3.5" height="10" rx="1" fill="#fff" opacity="0.82" />
+      <rect x="17.5" y="7" width="3.5" height="14" rx="1" fill="#fff" />
+    </svg>
   );
 }

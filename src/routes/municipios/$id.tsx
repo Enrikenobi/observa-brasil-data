@@ -13,19 +13,24 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   Line,
   LineChart as RechartsLineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  chartAxis,
+  chartGrid,
+  chartLegend,
+  chartTooltip,
+  formatAxisNumber,
+} from "@/components/charts/chart-theme";
 
 import { ChartCard } from "@/components/chart-card";
+import { BarList } from "@/components/charts/bar-list";
 import { DataFreshness, DataSkeleton, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -136,17 +141,6 @@ function MunicipioProfilePage() {
   const scoreLabel = getScoreLabel(analytics.score);
   const receitaPropriaPct = Math.round(analytics.autossuficiencia * 100);
   const dependenciaPct = Math.round(analytics.dependenciaFiscal * 100);
-  const chartColors = [
-    "oklch(0.28 0.08 255)",
-    "oklch(0.5 0.13 230)",
-    "oklch(0.62 0.14 200)",
-    "oklch(0.72 0.13 230)",
-    "oklch(0.78 0.12 160)",
-    "oklch(0.55 0.18 30)",
-    "oklch(0.65 0.15 145)",
-    "oklch(0.7 0.18 300)",
-    "oklch(0.6 0.04 240)",
-  ];
 
   const financialRows = [
     { label: "Receita total", value: formatBRL(municipio.receita) },
@@ -201,7 +195,7 @@ function MunicipioProfilePage() {
 
       <DataFreshness source={source} onRetry={retry} />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
           label="Score Municipal"
           value={`${analytics.score}`}
@@ -286,7 +280,7 @@ function MunicipioProfilePage() {
           <div className="space-y-4">
             <div className="flex items-end justify-between">
               <div>
-                <div className="font-display text-5xl font-semibold tabular-nums text-primary">
+                <div className="font-numeric text-5xl font-semibold tabular-nums text-primary">
                   {analytics.score}
                 </div>
                 <div className="text-sm text-muted-foreground">{scoreLabel}</div>
@@ -347,74 +341,22 @@ function MunicipioProfilePage() {
           title="Composição das receitas"
           description="Origens da receita municipal no exercício de 2025"
         >
-          <div className="h-80 w-full">
-            <ResponsiveContainer>
-              <BarChart
-                data={receitaChartData}
-                margin={{ top: 5, right: 12, left: -10, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis
-                  dataKey="nome"
-                  stroke="oklch(0.52 0.02 250)"
-                  fontSize={11}
-                  interval={0}
-                  angle={-20}
-                  textAnchor="end"
-                  height={70}
-                />
-                <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip
-                  formatter={(value) => formatBRL(Number(value))}
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="valor" radius={[4, 4, 0, 0]}>
-                  {receitaChartData.map((_, index) => (
-                    <Cell key={index} fill={chartColors[index % chartColors.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <BarList
+            ariaLabel="Receitas por origem"
+            items={receitaChartData.map((d) => ({ label: d.nome, value: d.valor }))}
+            format={formatBRL}
+          />
         </ChartCard>
 
         <ChartCard
           title="Composição das despesas"
           description="Funções de despesa municipal no exercício de 2025"
         >
-          <div className="h-80 w-full">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie
-                  data={despesaChartData}
-                  dataKey="valor"
-                  nameKey="nome"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={100}
-                  paddingAngle={2}
-                >
-                  {despesaChartData.map((_, index) => (
-                    <Cell key={index} fill={chartColors[index % chartColors.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value) => formatBRL(Number(value))}
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <BarList
+            ariaLabel="Despesas por função"
+            items={despesaChartData.map((d) => ({ label: d.nome, value: d.valor }))}
+            format={formatBRL}
+          />
         </ChartCard>
       </div>
 
@@ -426,27 +368,23 @@ function MunicipioProfilePage() {
           <ResponsiveContainer>
             <RechartsLineChart
               data={serieHistorica}
-              margin={{ top: 5, right: 12, left: -10, bottom: 0 }}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-              <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-              <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
+              <CartesianGrid {...chartGrid} />
+              <XAxis {...chartAxis} dataKey="exercicio" />
+              <YAxis {...chartAxis} width={64} tickFormatter={formatAxisNumber} />
               <Tooltip
                 formatter={(value, name) =>
                   name === "score" ? Number(value).toFixed(0) : formatBRL(Number(value))
                 }
-                contentStyle={{
-                  borderRadius: 8,
-                  border: "1px solid oklch(0.91 0.01 240)",
-                  fontSize: 12,
-                }}
+                {...chartTooltip}
               />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Legend {...chartLegend} />
               <Line
                 type="monotone"
                 dataKey="receita"
                 name="Receita"
-                stroke="oklch(0.5 0.13 230)"
+                stroke="var(--chart-1)"
                 strokeWidth={2.5}
                 dot={{ r: 3 }}
               />
@@ -454,7 +392,7 @@ function MunicipioProfilePage() {
                 type="monotone"
                 dataKey="despesa"
                 name="Despesa"
-                stroke="oklch(0.28 0.08 255)"
+                stroke="var(--chart-2)"
                 strokeWidth={2.5}
                 dot={{ r: 3 }}
               />
@@ -462,7 +400,7 @@ function MunicipioProfilePage() {
                 type="monotone"
                 dataKey="fpm"
                 name="FPM"
-                stroke="oklch(0.78 0.12 160)"
+                stroke="var(--chart-3)"
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 dot={{ r: 2 }}

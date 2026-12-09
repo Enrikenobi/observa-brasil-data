@@ -9,50 +9,58 @@ export function KpiCard({
   delta,
   icon: Icon,
   hint,
+  className,
 }: {
   label: string;
   value: string;
+  /** `positive` indica se a variação é boa (verde) ou ruim (vermelho), não o sinal. */
   delta?: { value: string; positive?: boolean };
   icon?: LucideIcon;
   hint?: string;
+  className?: string;
 }) {
   return (
-    <Card className="p-4 md:p-5 gap-2">
-      <div className="flex items-start justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+    <Card className={cn("flex flex-col gap-1.5 p-4 md:p-5", className)}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-[0.8125rem] font-medium leading-snug text-muted-foreground md:text-sm">
           {label}
-        </span>
+        </h3>
         {Icon && (
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-secondary text-primary">
-            <Icon className="h-4 w-4" />
-          </div>
-        )}
-      </div>
-      <div className="font-display text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">
-        {value}
-      </div>
-      <div className="flex items-center justify-between text-xs">
-        {delta ? (
-          <span
-            className={cn(
-              "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-medium tabular-nums",
-              delta.positive
-                ? "bg-[color:oklch(0.95_0.05_155)] text-[color:oklch(0.42_0.15_155)]"
-                : "bg-[color:oklch(0.96_0.04_27)] text-[color:oklch(0.5_0.2_27)]",
-            )}
-          >
-            {delta.positive ? (
-              <ArrowUpRight className="h-3 w-3" />
-            ) : (
-              <ArrowDownRight className="h-3 w-3" />
-            )}
-            {delta.value}
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+            <Icon aria-hidden className="h-4 w-4" />
           </span>
-        ) : (
-          <span />
         )}
-        {hint && <span className="text-muted-foreground">{hint}</span>}
       </div>
+      <p
+        className={cn(
+          "font-numeric font-bold leading-tight text-primary break-words",
+          value.length > 13
+            ? "text-lg sm:text-xl md:text-2xl"
+            : "text-xl sm:text-2xl md:text-[1.875rem]",
+        )}
+      >
+        {value}
+      </p>
+      {(delta || hint) && (
+        <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+          {delta && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-0.5 font-semibold tabular-nums",
+                delta.positive ? "text-success" : "text-destructive",
+              )}
+            >
+              {delta.positive ? (
+                <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
+              ) : (
+                <ArrowDownRight aria-hidden className="h-3.5 w-3.5" />
+              )}
+              {delta.value}
+            </span>
+          )}
+          {hint && <span className="text-muted-foreground">{hint}</span>}
+        </div>
+      )}
     </Card>
   );
 }

@@ -1,24 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Building2, Wallet, Receipt, AlertTriangle, Download, Filter } from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
+import { BarList } from "@/components/charts/bar-list";
 
 import { PageHeader } from "@/components/page-header";
 import { KpiCard } from "@/components/kpi-card";
 import { ChartCard } from "@/components/chart-card";
+import { SectionHeading } from "@/components/section-heading";
+import { FiscalFlowChart } from "@/components/dashboard/fiscal-flow-chart";
+import { TopMunicipiosChart } from "@/components/dashboard/top-municipios-chart";
 import { SeverityBadge } from "@/components/severity-badge";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { Button } from "@/components/ui/button";
@@ -36,7 +25,7 @@ import { formatBRL, formatNum } from "@/lib/observa-data";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — Observa Brasil" },
+      { title: "Visão Geral — Observa Brasil" },
       {
         name: "description",
         content: "Visão consolidada de receitas, despesas e alertas municipais.",
@@ -45,15 +34,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Dashboard,
 });
-
-const PIE_COLORS = [
-  "oklch(0.28 0.08 255)",
-  "oklch(0.5 0.13 230)",
-  "oklch(0.72 0.13 230)",
-  "oklch(0.62 0.14 200)",
-  "oklch(0.78 0.12 160)",
-  "oklch(0.7 0.04 240)",
-];
 
 function Dashboard() {
   const { data, error, isLoading, retry, source } = useDashboardData();
@@ -81,8 +61,9 @@ function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Dashboard"
-        description="Indicadores agregados de gestão fiscal e desempenho municipal no Brasil."
+        title="Visão Geral"
+        eyebrow="Exercício 2025 · municípios brasileiros"
+        description="Panorama das finanças municipais: quanto se arrecada, onde se gasta e quais municípios merecem atenção."
         actions={
           <>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
@@ -117,7 +98,11 @@ function Dashboard() {
 
       {!isLoading && !error && municipios.length > 0 && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SectionHeading
+            title="Resumo dos dados"
+            description="Números gerais do período analisado"
+          />
+          <div className="-mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <KpiCard
               label="Municípios monitorados"
               value={isPublicData ? formatNum(municipios.length) : "5.570"}
@@ -148,140 +133,40 @@ function Dashboard() {
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <ChartCard
-              title="Receita vs Despesa"
-              description="Série consolidada dos municípios monitorados (R$ milhões)"
-              className="lg:col-span-2"
-            >
-              <div className="h-72 w-full">
-                <ResponsiveContainer>
-                  <AreaChart
-                    data={serieReceitaDespesa}
-                    margin={{ top: 5, right: 12, left: -10, bottom: 0 }}
-                  >
-                    <defs>
-                      <linearGradient id="rec" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="oklch(0.72 0.13 230)" stopOpacity={0.5} />
-                        <stop offset="100%" stopColor="oklch(0.72 0.13 230)" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="des" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="oklch(0.28 0.08 255)" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="oklch(0.28 0.08 255)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                    <XAxis dataKey="mes" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                    <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Area
-                      type="monotone"
-                      dataKey="receita"
-                      stroke="oklch(0.5 0.13 230)"
-                      strokeWidth={2}
-                      fill="url(#rec)"
-                      name="Receita"
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="despesa"
-                      stroke="oklch(0.28 0.08 255)"
-                      strokeWidth={2}
-                      fill="url(#des)"
-                      name="Despesa"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
+          <SectionHeading
+            className="mt-4"
+            title="Receitas e despesas"
+            description="Como o dinheiro entra e para onde vai"
+          />
+          <div className="-mt-2 grid gap-4 lg:grid-cols-3">
+            <FiscalFlowChart data={serieReceitaDespesa} className="lg:col-span-2" />
 
-            <ChartCard title="Composição de despesas" description="Por categoria (%)">
-              <div className="h-72 w-full">
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie
-                      data={composicaoDespesas}
-                      dataKey="valor"
-                      nameKey="categoria"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={55}
-                      outerRadius={90}
-                      paddingAngle={2}
-                    >
-                      {composicaoDespesas.map((_, i) => (
-                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+            <ChartCard
+              title="Para onde vai o dinheiro"
+              description="Composição da despesa por categoria, em % do total"
+            >
+              <BarList
+                ariaLabel="Composição da despesa por categoria"
+                items={composicaoDespesas.map((c) => ({ label: c.categoria, value: c.valor }))}
+                format={(v) => `${v.toLocaleString("pt-BR")}%`}
+              />
             </ChartCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard
-              title="Top 10 — Receita per capita"
-              description="Municípios com maior arrecadação por habitante"
-            >
-              <div className="h-80 w-full">
-                <ResponsiveContainer>
-                  <BarChart
-                    data={topReceitaPerCapita}
-                    layout="vertical"
-                    margin={{ top: 5, right: 12, left: 60, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="oklch(0.92 0.01 240)"
-                      horizontal={false}
-                    />
-                    <XAxis type="number" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                    <YAxis
-                      type="category"
-                      dataKey="nome"
-                      stroke="oklch(0.52 0.02 250)"
-                      fontSize={11}
-                      width={120}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Bar
-                      dataKey="receitaPerCapita"
-                      fill="oklch(0.5 0.13 230)"
-                      radius={[0, 4, 4, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
+          <SectionHeading
+            className="mt-4"
+            title="Destaques e alertas"
+            description="Quem arrecada mais por habitante e o que o monitoramento encontrou"
+          />
+          <div className="-mt-2 grid gap-4 lg:grid-cols-2">
+            <TopMunicipiosChart municipios={municipios} />
 
             <ChartCard
               title="Últimos alertas"
               description="Eventos detectados pelo sistema de monitoramento"
               action={
-                <Button variant="ghost" size="sm" className="text-xs">
-                  Ver todos
+                <Button asChild variant="ghost" size="sm" className="text-xs">
+                  <Link to="/alertas">Ver todos</Link>
                 </Button>
               }
             >
@@ -289,7 +174,7 @@ function Dashboard() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="text-xs">Município</TableHead>
-                    <TableHead className="text-xs">Título</TableHead>
+                    <TableHead className="hidden text-xs sm:table-cell">Título</TableHead>
                     <TableHead className="text-xs">Severidade</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -299,8 +184,11 @@ function Dashboard() {
                       <TableCell className="text-sm font-medium">
                         {a.municipio}
                         <span className="ml-1 text-xs text-muted-foreground">/{a.uf}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground sm:hidden">
+                          {a.title}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground line-clamp-1 max-w-[280px]">
+                      <TableCell className="hidden max-w-[280px] truncate text-sm text-muted-foreground sm:table-cell">
                         {a.title}
                       </TableCell>
                       <TableCell>
