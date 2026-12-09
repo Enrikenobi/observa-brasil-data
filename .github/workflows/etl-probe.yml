@@ -1,0 +1,18 @@
+name: ETL probe (temporário)
+on:
+  push:
+    branches: ["claude/project-thread-gg9the"]
+    paths: ["etl/probe.sh", ".github/workflows/etl-probe.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash etl/probe.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: probe/
