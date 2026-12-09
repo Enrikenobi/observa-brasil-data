@@ -1,8 +1,0 @@
-200 idhm_1.json https://servicodados.ibge.gov.br/api/v1/pesquisas/37/periodos/all/indicadores/30255/resultados/3550308
-400 idhm_2.json https://servicodados.ibge.gov.br/api/v1/pesquisas/37/periodos/-/indicadores/30255/resultados/3550308
-200 idhm_3.json https://servicodados.ibge.gov.br/api/v1/pesquisas/37/indicadores/30255/resultados/3550308
-404 idhm_4.json https://servicodados.ibge.gov.br/api/v1/pesquisas/37/periodos/2010/resultados/3550308
-200 idhm_5.json https://servicodados.ibge.gov.br/api/v1/pesquisas/37/periodos/2010/indicadores/30255/resultados/355030
-200 pesq37_per.json https://servicodados.ibge.gov.br/api/v1/pesquisas/37/periodos
-200 fpm_latest.csv https://www.tesourotransparente.gov.br/ckan/dataset/af4e7c47-2132-4d9a-bd7c-34e28a210b03/resource/63b5f470-135f-4431-9158-ca8b7a43f61b/download/transferenciamensalmunicipios202610.csv.csv
-probe/fpm_latest.csv: ISO-8859 text, with CRLF line terminators

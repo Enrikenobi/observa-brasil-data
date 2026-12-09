@@ -1,0 +1,59 @@
+name: ETL dados públicos
+
+# Gera public/data/snapshot.json a partir de IBGE, SICONFI e Tesouro Transparente
+# e grava o arquivo na própria branch. Na main, o commit dispara o deploy da Vercel.
+on:
+  schedule:
+    # Dia 10 de cada mês, 09:00 UTC: o Tesouro publica o CSV de transferências por volta do dia 8.
+    - cron: "0 9 10 * *"
+  workflow_dispatch:
+    inputs:
+      ano_base:
+        description: "Último exercício da DCA a tentar (padrão: ano passado)"
+        required: false
+  push:
+    branches: ["claude/project-thread-gg9the"]
+    paths: ["etl/**", ".github/workflows/etl.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etl-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testes do ETL
+        working-directory: etl
+        run: python -m unittest discover -s tests -t .
+
+      - name: Gerar snapshot
+        working-directory: etl
+        env:
+          ANO_BASE: ${{ inputs.ano_base }}
+        run: python -m observa_etl --out ../public/data/snapshot.json ${ANO_BASE:+--ano-base "$ANO_BASE"}
+
+      - name: Validar contrato do snapshot
+        run: python -c "import json; d=json.load(open('public/data/snapshot.json')); assert len(d['municipios']) >= 10, 'poucos municípios'; print(len(d['municipios']), 'municípios;', d['metadata'])"
+
+      - name: Gravar snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/snapshot.json
+          if git diff --cached --quiet; then
+            echo "Snapshot sem mudanças."
+          else
+            git commit -m "data: atualiza snapshot de dados públicos"
+            git push
+          fi
