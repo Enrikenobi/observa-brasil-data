@@ -19,6 +19,7 @@ type DataFreshnessProps = {
     coverage?: string;
     kind: string;
     isFallback?: boolean;
+    isPending?: boolean;
     label: string;
     updatedAt: string;
   };
@@ -140,6 +141,19 @@ function DataFreshness({
     dateStyle: "short",
     timeZone: "UTC",
   }).format(new Date(source.updatedAt));
+
+  if (source.isPending) {
+    return (
+      <div
+        className={cn("flex flex-wrap items-center gap-2 text-xs text-muted-foreground", className)}
+      >
+        <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1">
+          <Database className="h-3.5 w-3.5" />
+          {source.label}…
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div

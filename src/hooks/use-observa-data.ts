@@ -62,7 +62,11 @@ function useObservaDomainQuery() {
   });
 
   const initial = useMemo(() => getInitialObservaDomainData(), []);
-  return isHydrated ? query : { ...query, data: initial };
+  const data = isHydrated ? query.data : initial;
+  // Enquanto o snapshot não chega, as telas mostram o esqueleto de carregamento
+  // em vez dos números do mock.
+  const isLoading = query.isLoading || Boolean(data.source.isPending);
+  return { ...query, data, isLoading };
 }
 
 function repositoryState<T>(
@@ -357,10 +361,10 @@ export function useObservaDataSource() {
 
 export function useIndicadoresSocioData() {
   const query = useObservaDomainQuery();
-  return query.data.data.indicadoresSocio;
+  return query.data.source.isPending ? [] : query.data.data.indicadoresSocio;
 }
 
 export function useFontesDadosData() {
   const query = useObservaDomainQuery();
-  return query.data.data.fontesDados;
+  return query.data.source.isPending ? [] : query.data.data.fontesDados;
 }

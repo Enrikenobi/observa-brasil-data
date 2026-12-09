@@ -13,6 +13,8 @@ export type ObservaDataSourceInfo = {
   // Preenchidos quando o snapshot vem do ETL de dados públicos.
   simulatedFields?: string[];
   fiscalYear?: number;
+  // true enquanto a API/snapshot configurado ainda não carregou (SSR e 1º render).
+  isPending?: boolean;
 };
 
 export const mockDataSource = {
@@ -65,11 +67,13 @@ export function getActiveDataSource(): ObservaDataSourceInfo {
   const apiBaseUrl = getObservaApiBaseUrl();
 
   if (requestedMode === "api") {
-    return getApiFallbackDataSource(
-      apiBaseUrl
-        ? "API configurada; aguardando carregamento"
-        : "API selecionada sem URL; usando mock",
-    );
+    if (apiBaseUrl) {
+      return {
+        ...getApiFallbackDataSource("Carregando dados públicos oficiais"),
+        isPending: true,
+      };
+    }
+    return getApiFallbackDataSource("API selecionada sem URL; usando mock");
   }
 
   return {
