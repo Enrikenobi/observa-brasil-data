@@ -23,12 +23,7 @@ function quebrarLinhas(ctx: CanvasRenderingContext2D, texto: string, largura: nu
 }
 
 // Imagem quadrada (1080 px) para WhatsApp e redes. Cores fixas do tema claro.
-async function desenharCard({
-  titulo,
-  subtitulo,
-  frases,
-  caminho,
-}: CardInfo): Promise<Blob> {
+async function desenharCard({ titulo, subtitulo, frases, caminho }: CardInfo): Promise<Blob> {
   const lado = 1080;
   const canvas = document.createElement("canvas");
   canvas.width = lado;

@@ -135,7 +135,7 @@ function ContasSection({
         )}
         <Card className="flex flex-col gap-3 p-5">
           <h3 className="text-base font-semibold">Emendas parlamentares recebidas</h3>
-          <EmendasLista emendas={emendas} populacao={populacao} />
+          <EmendasLista emendas={emendas} populacao={populacao} anoReferencia={contas.emendasAno} />
         </Card>
       </div>
       <Compartilhar
@@ -210,7 +210,8 @@ function MunicipioProfilePage() {
 
   const scoreLabel = getScoreLabel(analytics.score);
   const receitaPropriaPct = Math.round(analytics.autossuficiencia * 100);
-  const dependenciaPct = Math.round(analytics.dependenciaFiscal * 100);
+  // Com as contas da fase 2, a dependência vem das fontes da receita (União, estado e Fundeb).
+  const dependenciaPct = Math.round(contas?.dependencia ?? analytics.dependenciaFiscal * 100);
 
   const financialRows = [
     { label: "Receita total", value: formatBRL(municipio.receita) },
@@ -275,7 +276,11 @@ function MunicipioProfilePage() {
         <KpiCard
           label="Dependência fiscal"
           value={`${dependenciaPct}%`}
-          hint={analytics.dependenciaFiscalLabel}
+          hint={
+            contas?.dependencia != null
+              ? "vem da União, do estado e do Fundeb"
+              : analytics.dependenciaFiscalLabel
+          }
           icon={Landmark}
         />
         <KpiCard

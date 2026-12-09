@@ -292,6 +292,19 @@ class FontesRgfTest(unittest.TestCase):
         self.assertEqual(siconfi.rgf_periodicidade([]), "Q")
 
 
+class DcaConsistenteTest(unittest.TestCase):
+    def test_descarta_balanco_pela_metade(self):
+        from observa_etl.build import dca_consistente
+
+        def ano(receita):
+            return {"receitas": {"total": receita}}
+
+        dca = {2022: ano(67e6), 2023: ano(81e6), 2024: ano(101e6), 2025: ano(132.01)}
+        with self.assertLogs("observa_etl", level="WARNING"):
+            self.assertEqual(sorted(dca_consistente(dca)), [2022, 2023, 2024])
+        self.assertEqual(sorted(dca_consistente({2024: ano(10e6), 2025: ano(9e6)})), [2024, 2025])
+
+
 class TesouroDadosTest(unittest.TestCase):
     def test_capag_estados(self):
         raw = "UF;Indicador 1;Nota 1;Indicador 2;Nota 2;Indicador 3;Nota 3;Classificação da CAPAG;Qualidade\nAC;27,98%;A;93,52%;B;-1,07%;C;C;Bicf\n".encode("utf-8")

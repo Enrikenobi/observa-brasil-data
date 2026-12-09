@@ -54,7 +54,7 @@ const LISTAS: Record<
     rotulo: "Gastou mais do que arrecadou",
     explicacao:
       "Despesa empenhada maior que a receita no último balanço entregue. Ordenado pelo rombo em proporção da receita. Um ano no vermelho pode ser obra paga com dinheiro guardado; vários anos seguidos é sinal de problema.",
-    filtro: (m) => m.despesa > m.receita,
+    filtro: (m) => m.receita > 0 && m.despesa > m.receita,
     ordem: (a, b) => (b.despesa - b.receita) / b.receita - (a.despesa - a.receita) / a.receita,
     colunas: [
       { titulo: "Gastou a mais", alinhar: "direita", valor: (m) => mi(m.despesa - m.receita) },

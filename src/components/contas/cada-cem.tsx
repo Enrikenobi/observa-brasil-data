@@ -11,17 +11,20 @@ export function CadaCem({
   ano,
   className,
   compacto = false,
+  ente,
 }: {
   fontes: FontesAno;
   ano: number;
   className?: string;
   compacto?: boolean;
+  /** Quem arrecada: "pela própria cidade" (padrão) ou "pelo próprio estado". */
+  ente?: string;
 }) {
   const partes = cadaCem(fontes).filter((p) => p.porCem >= 0.05);
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       {!compacto && (
-        <p className="text-sm leading-relaxed text-foreground">{fraseDeFora(partes)}</p>
+        <p className="text-sm leading-relaxed text-foreground">{fraseDeFora(partes, ente)}</p>
       )}
       <div
         className="flex h-9 w-full overflow-hidden rounded-lg"

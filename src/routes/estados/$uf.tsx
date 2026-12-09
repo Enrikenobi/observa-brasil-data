@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useEstadosData } from "@/hooks/use-observa-data";
-import { cadaCem, fraseDeFora, semaforoEstado, ultimoAnoFontes } from "@/lib/contas";
+import { cadaCem, fraseDeFora, governoDe, semaforoEstado, ultimoAnoFontes } from "@/lib/contas";
 import { formatNum, formatReais } from "@/lib/format";
 
 export const Route = createFileRoute("/estados/$uf")({
@@ -48,7 +48,7 @@ function Voltar() {
 
 function EstadoPage() {
   const uf = Route.useParams().uf.toUpperCase();
-  const { estados, error, isLoading, disponivel, retry } = useEstadosData();
+  const { estados, anoBase, error, isLoading, disponivel, retry } = useEstadosData();
   const estado = estados.find((e) => e.uf === uf);
 
   if (isLoading) return <DataSkeleton rows={8} />;
@@ -69,10 +69,8 @@ function EstadoPage() {
   const luzes = semaforoEstado(estado);
   const m = estado.municipios;
   const frases = [
-    `Governo de ${estado.nome}: ${luzes[0].frase[0].toLowerCase()}${luzes[0].frase.slice(1)}`,
-    ...(ultimo
-      ? [fraseDeFora(cadaCem(ultimo[1])).replace("pela própria cidade", "pelo próprio estado")]
-      : []),
+    `${governoDe(estado.nome)}: ${luzes[0].frase[0].toLowerCase()}${luzes[0].frase.slice(1)}`,
+    ...(ultimo ? [fraseDeFora(cadaCem(ultimo[1]), "pelo próprio estado")] : []),
     ...(m
       ? [
           `${formatNum(m.deficitUltimoAno)} das ${formatNum(m.comDados)} prefeituras do estado gastaram mais do que arrecadaram.`,
@@ -83,7 +81,7 @@ function EstadoPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={`Governo de ${estado.nome}`}
+        title={governoDe(estado.nome)}
         description={`${estado.regiao} · ${formatNum(estado.populacao)} habitantes · contas do governo estadual e das prefeituras.`}
         actions={<Voltar />}
       />
@@ -97,7 +95,7 @@ function EstadoPage() {
         {ultimo && (
           <Card className="flex flex-col gap-3 p-5">
             <h3 className="text-base font-semibold">De onde vem cada R$ 100 ({ultimo[0]})</h3>
-            <CadaCem fontes={ultimo[1]} ano={ultimo[0]} />
+            <CadaCem fontes={ultimo[1]} ano={ultimo[0]} ente="pelo próprio estado" />
           </Card>
         )}
         <Card className="flex flex-col gap-3 p-5">
@@ -174,10 +172,14 @@ function EstadoPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-3 p-5">
           <h3 className="text-base font-semibold">Emendas pagas ao governo estadual</h3>
-          <EmendasLista emendas={estado.emendas} populacao={estado.populacao} />
+          <EmendasLista
+            emendas={estado.emendas}
+            populacao={estado.populacao}
+            anoReferencia={anoBase ?? undefined}
+          />
         </Card>
         <Compartilhar
-          titulo={`Governo de ${estado.nome}`}
+          titulo={governoDe(estado.nome)}
           subtitulo="Contas públicas estaduais"
           frases={frases}
           caminho={`/estados/${uf.toLowerCase()}`}

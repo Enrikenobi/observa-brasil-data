@@ -202,6 +202,25 @@ def fetch_rgf_resumo(codigo: str, ano: int, periodicidade: str, esfera: str = "M
     return {"ano": ano, "periodicidade": periodicidade, **arredondar(resumo)} if resumo else None
 
 
+def dca_consistente(dca: dict[int, dict]) -> dict[int, dict]:
+    """Descarta balanços entregues pela metade: receita zerada ou abaixo de 20% da mediana dos outros anos.
+
+    Ex.: Epitaciolândia/AC declarou R$ 132 de receita e R$ 18 mi de despesa na DCA 2025.
+    """
+    def receita(d: dict) -> float:
+        return d["receitas"]["total"]
+
+    out = {}
+    for ano, d in dca.items():
+        outros = sorted(receita(v) for a, v in dca.items() if a != ano and receita(v) > 0)
+        mediana = outros[len(outros) // 2] if outros else 0.0
+        if receita(d) <= 0 or (mediana and receita(d) < 0.2 * mediana):
+            log.warning("DCA %s descartada: receita %.2f contra mediana %.2f", ano, receita(d), mediana)
+            continue
+        out[ano] = d
+    return out
+
+
 def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[int, dict], rgf_cache: dict | None = None) -> dict:
     dca: dict[int, dict] = {}
     buscados = 0
@@ -377,7 +396,7 @@ def build_estados_publicacao(base: dict, parte: dict | None, resumos: list[dict]
     for e in base["estados"]:
         uf = e["uf"]
         d = dados.get(uf) or {k: anteriores.get(uf, {}).get(k) for k in ("dca", "rgf")}
-        dca = {int(a): v for a, v in (d.get("dca") or {}).items()}
+        dca = dca_consistente({int(a): v for a, v in (d.get("dca") or {}).items()})
         pop = int(e.get("populacao") or 0)
         item = {
             "codigo": e["codigo"], "uf": uf, "nome": e["nome"], "regiao": e["regiao"], "populacao": pop,
@@ -580,7 +599,7 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             if cache:
                 dados = {"dca": {str(a): d for a, d in cache.items()}, "transparencia": None, "rgf": rgf_cache}
                 reaproveitados += 1
-        dca = {int(a): d for a, d in (dados.get("dca") or {}).items()}
+        dca = dca_consistente({int(a): d for a, d in (dados.get("dca") or {}).items()})
         pop = int((m.get("populacao") or (None, 0))[1])
         if not dca:
             sem_dados.append([codigo, m["nome"], m["uf"], pop])

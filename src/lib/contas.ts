@@ -180,11 +180,11 @@ export function ultimoAnoFontes(fontes: Record<string, FontesAno>): [number, Fon
   return anos.length ? [anos[0], fontes[String(anos[0])]] : null;
 }
 
-export function fraseDeFora(partes: FonteParte[]): string {
+export function fraseDeFora(partes: FonteParte[], ente = "pela própria cidade"): string {
   const por = (chave: string) => partes.find((p) => p.chave === chave)?.porCem ?? 0;
   const propria = Math.round(por("propria"));
   const fora = Math.round(por("uniao") + por("estado") + por("fundeb"));
-  return `De cada R$ 100 que entram, R$ ${propria} são arrecadados pela própria cidade e R$ ${fora} vêm da União, do estado e do Fundeb.`;
+  return `De cada R$ 100 que entram, R$ ${propria} são arrecadados ${ente} e R$ ${fora} vêm da União, do estado e do Fundeb.`;
 }
 
 export function fraseEstrutura(cobertura: number | null): string | null {
@@ -326,4 +326,23 @@ export function semaforoEstado(estado: EstadoContas): LuzSemaforo[] {
 export function dependenciaFontes(fontes: FontesAno): number | null {
   if (!fontes.total) return null;
   return ((fontes.uniao + fontes.estado + fontes.fundeb) / fontes.total) * 100;
+}
+
+const ESTADOS_DA = new Set(["Bahia", "Paraíba"]);
+const ESTADOS_DE = new Set([
+  "Alagoas",
+  "Goiás",
+  "Minas Gerais",
+  "Pernambuco",
+  "Rondônia",
+  "Roraima",
+  "Santa Catarina",
+  "São Paulo",
+  "Sergipe",
+]);
+
+/** "Governo do Acre", "Governo da Bahia", "Governo de São Paulo". */
+export function governoDe(nome: string) {
+  const prep = ESTADOS_DA.has(nome) ? "da" : ESTADOS_DE.has(nome) ? "de" : "do";
+  return `Governo ${prep} ${nome}`;
 }

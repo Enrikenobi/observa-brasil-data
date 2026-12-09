@@ -3,7 +3,16 @@ import type { EmendaAno } from "@/lib/api/contracts-v2";
 import { formatReais } from "@/lib/format";
 
 /** Emendas parlamentares pagas por ano (Tesouro Transparente). */
-export function EmendasLista({ emendas, populacao }: { emendas: EmendaAno[]; populacao?: number }) {
+export function EmendasLista({
+  emendas,
+  populacao,
+  anoReferencia,
+}: {
+  emendas: EmendaAno[];
+  populacao?: number;
+  /** Último ano completo; anos depois dele aparecem como parciais. */
+  anoReferencia?: number;
+}) {
   const anos = [...emendas].sort((a, b) => b.ano - a.ano).slice(0, 6);
   if (!anos.length) {
     return (
@@ -12,7 +21,9 @@ export function EmendasLista({ emendas, populacao }: { emendas: EmendaAno[]; pop
       </p>
     );
   }
-  const ultimo = anos[0];
+  const ultimo = anos.find((e) => anoReferencia === undefined || e.ano <= anoReferencia) ?? anos[0];
+  const rotulo = (ano: number) =>
+    anoReferencia !== undefined && ano > anoReferencia ? `${ano} (parcial)` : String(ano);
   const porHabitante = populacao ? ultimo.total / populacao : null;
   return (
     <div className="flex flex-col gap-4">
@@ -26,7 +37,7 @@ export function EmendasLista({ emendas, populacao }: { emendas: EmendaAno[]; pop
       </p>
       <BarList
         sort={false}
-        items={anos.map((e) => ({ label: String(e.ano), value: e.total }))}
+        items={anos.map((e) => ({ label: rotulo(e.ano), value: e.total }))}
         format={formatReais}
         ariaLabel="Emendas pagas por ano"
       />
