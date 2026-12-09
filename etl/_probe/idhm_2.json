@@ -1,0 +1,1 @@
+{"statusCode":400,"message":"Um ou mais períodos NÃO compartilham os mesmos indicadores! Especifique apenas períodos que possuem o mesmo valor para a propriedade versao, conforme https://servicodados.ibge.gov.br/api/v1/pesquisas/37/periodos"}
