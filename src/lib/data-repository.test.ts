@@ -67,6 +67,8 @@ describe("observa data repository", () => {
       indicadoresMunicipais: [],
       receitasMunicipais: [],
       seriesHistoricasMunicipais: [],
+      serieHistoricaNacional: [],
+      municipiosSemDados: [],
     });
 
     const result = await getObservaDomainData();

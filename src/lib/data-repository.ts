@@ -1,4 +1,4 @@
-import type { ApiDomainData } from "@/lib/api/adapters";
+import { sumSerieHistorica, type ApiDomainData } from "@/lib/api/adapters";
 import { observaApi } from "@/lib/api/client";
 import { logApiDiagnostic, logApiErrorDiagnostic } from "@/lib/api/diagnostics";
 import {
@@ -40,6 +40,7 @@ function byMunicipio<T extends { municipioId: string }>(
 }
 
 export function getMockDomainData(): ApiDomainData {
+  const seriesHistoricasMunicipais = byMunicipio(getMunicipioSerieHistorica);
   return {
     alertas,
     composicaoDespesas,
@@ -59,7 +60,9 @@ export function getMockDomainData(): ApiDomainData {
     receitasMunicipais: byMunicipio(getMunicipioReceitas),
     relatorios,
     serieReceitaDespesa,
-    seriesHistoricasMunicipais: byMunicipio(getMunicipioSerieHistorica),
+    seriesHistoricasMunicipais,
+    serieHistoricaNacional: sumSerieHistorica(seriesHistoricasMunicipais),
+    municipiosSemDados: [],
   };
 }
 

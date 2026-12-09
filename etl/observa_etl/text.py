@@ -8,3 +8,8 @@ def normalize_name(value: str) -> str:
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
     value = re.sub(r"[^a-z0-9 ]", " ", value.lower())
     return re.sub(r"\s+", " ", value).strip()
+
+
+def slugify(value: str) -> str:
+    """"São Paulo" -> "sao-paulo", para URLs."""
+    return normalize_name(value).replace(" ", "-")

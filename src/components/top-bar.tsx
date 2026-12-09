@@ -1,7 +1,6 @@
-import { Search, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { BuscaGlobal } from "@/components/busca-global";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 // Mesma largura e respiro do <main>, para o topo alinhar com o conteúdo da página.
@@ -15,25 +14,7 @@ export function TopBar() {
           Observa <span className="text-primary">Brasil</span>
         </span>
 
-        <form
-          role="search"
-          className="relative hidden max-w-md flex-1 md:block"
-          onSubmit={(e) => e.preventDefault()}
-        >
-          <label htmlFor="busca-global" className="sr-only">
-            Buscar município, contrato ou indicador
-          </label>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            id="busca-global"
-            type="search"
-            placeholder="Buscar município, contrato, indicador…"
-            className="h-9 rounded-lg border-border bg-card pl-9 text-sm shadow-none"
-          />
-        </form>
+        <BuscaGlobal />
 
         <div className="ml-auto flex items-center gap-2">
           <span className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground sm:inline-flex">
@@ -41,9 +22,6 @@ export function TopBar() {
             Exercício <strong className="font-semibold text-foreground">2025</strong>
           </span>
           <ThemeToggle />
-          <Button size="icon" variant="ghost" className="h-9 w-9 md:hidden" aria-label="Buscar">
-            <Search className="h-4 w-4" />
-          </Button>
         </div>
       </div>
     </header>

@@ -18,7 +18,15 @@ def _cache_path(url: str) -> Path:
     return CACHE_DIR / hashlib.sha256(url.encode()).hexdigest()
 
 
-def fetch_bytes(url: str, *, retries: int = 4, timeout: int = 120, use_cache: bool = True) -> bytes:
+def _retry_after(error: urllib.error.HTTPError, attempt: int) -> float:
+    """Espera para 429: o Retry-After do servidor ou 15 s, 30 s, 60 s... até 2 min."""
+    header = error.headers.get("Retry-After") if error.headers else None
+    if header and header.strip().isdigit():
+        return min(float(header), 120.0)
+    return min(15.0 * 2 ** attempt, 120.0)
+
+
+def fetch_bytes(url: str, *, retries: int = 6, timeout: int = 120, use_cache: bool = True) -> bytes:
     path = _cache_path(url)
     if use_cache and path.exists():
         return path.read_bytes()
@@ -35,8 +43,12 @@ def fetch_bytes(url: str, *, retries: int = 4, timeout: int = 120, use_cache: bo
             return body
         except urllib.error.HTTPError as error:
             last_error = error
-            # 4xx (exceto 429) não melhora com nova tentativa.
-            if 400 <= error.code < 500 and error.code != 429:
+            if error.code == 429:
+                # Limite de pedidos da API (o SICONFI responde 429 sob carga).
+                time.sleep(_retry_after(error, attempt))
+                continue
+            # Outros 4xx não melhoram com nova tentativa.
+            if 400 <= error.code < 500:
                 break
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
             last_error = error

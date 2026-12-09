@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, observaApi } from "@/lib/api/client";
-import { makeSnapshotFixture } from "@/lib/api/test-fixtures";
+import { makeIndiceV2Fixture, makeSnapshotFixture } from "@/lib/api/test-fixtures";
 
 function mockFetch(response: Partial<Response>) {
   return vi.spyOn(globalThis, "fetch").mockResolvedValue(response as Response);
@@ -13,21 +13,54 @@ describe("observa api client", () => {
     vi.unstubAllEnvs();
   });
 
-  it("fetches and adapts the configured snapshot endpoint", async () => {
-    vi.stubEnv("VITE_OBSERVA_API_URL", "https://api.example.test/");
-    mockFetch({
-      json: () => Promise.resolve(makeSnapshotFixture()),
-      ok: true,
-    });
+  it("loads the v2 index from a data folder and expands the compact rows", async () => {
+    vi.stubEnv("VITE_OBSERVA_API_URL", "/data/v2/");
+    mockFetch({ json: () => Promise.resolve(makeIndiceV2Fixture()), ok: true });
 
-    const snapshot = await observaApi.getSnapshot();
+    const data = await observaApi.getSnapshot();
 
-    expect(fetch).toHaveBeenCalledWith("https://api.example.test/snapshot", {
+    expect(fetch).toHaveBeenCalledWith("/data/v2/indice.json", {
       headers: { accept: "application/json" },
       signal: undefined,
     });
-    expect(snapshot.municipios[0]?.nome).toBe("Manaus");
-    expect(snapshot.receitasMunicipais).toEqual([]);
+    expect(data.municipios).toHaveLength(1);
+    expect(data.municipios[0]).toMatchObject({
+      id: "1302603",
+      nome: "Manaus",
+      receita: 9000,
+      idh: null,
+      pib: undefined,
+    });
+    expect(data.receitasMunicipais.find((r) => r.origem === "FPM")?.valor).toBe(1200);
+    expect(data.despesasMunicipais.find((d) => d.funcao === "Saúde")?.valor).toBe(2000);
+    expect(data.municipiosSemDados[0]?.nome).toBe("Japurá");
+    expect(data.serieHistoricaNacional[0]?.exercicio).toBe(2025);
+  });
+
+  it("loads one municipality file by IBGE code", async () => {
+    vi.stubEnv("VITE_OBSERVA_API_URL", "/data/v2");
+    mockFetch({
+      json: () =>
+        Promise.resolve({
+          versao: 2,
+          codigoIbge: "1302603",
+          nome: "Manaus",
+          uf: "AM",
+          atualizadoEm: "2026-12-10",
+          serieHistorica: [
+            { exercicio: 2025, receita: 9000, despesa: 8500, fpm: 1200, receitaPropria: 3000 },
+          ],
+          indicadores: [],
+          dca: {},
+        }),
+      ok: true,
+    });
+
+    const detalhe = await observaApi.getMunicipioDetalhe("1302603");
+
+    expect(fetch).toHaveBeenCalledWith("/data/v2/municipios/1302603.json", expect.anything());
+    expect(detalhe.serieHistorica[0]).toMatchObject({ municipioId: "1302603", receita: 9000 });
+    await expect(observaApi.getMunicipioDetalhe("../x")).rejects.toBeInstanceOf(ApiError);
   });
 
   it("fetches a static snapshot file directly when the URL ends in .json", async () => {

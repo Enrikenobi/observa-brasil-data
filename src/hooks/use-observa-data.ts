@@ -6,6 +6,8 @@ import {
   getMunicipioAnalytics,
   getRegionalAnalytics,
 } from "@/lib/analytics";
+import { observaApi, isLegacySnapshotUrl } from "@/lib/api/client";
+import type { MunicipioDetalheData } from "@/lib/api/adapters";
 import {
   getObservaApiBaseUrl,
   getObservaDataSourceMode,
@@ -154,7 +156,10 @@ export function useMunicipiosIndexData({
     return repositoryState(
       queryResult.data,
       {
-        filtered: filterMunicipiosData({ municipios, query, uf, porte }),
+        // Mais populosos primeiro: com 5.570 municípios, a ordem por código não ajuda ninguém.
+        filtered: filterMunicipiosData({ municipios, query, uf, porte }).sort(
+          (a, b) => b.populacao - a.populacao,
+        ),
         municipios,
         ufs,
       },
@@ -165,9 +170,88 @@ export function useMunicipiosIndexData({
   }, [porte, query, queryResult.data, queryResult.error, queryResult.isLoading, retry, uf]);
 }
 
+function usesPerMunicipioFiles() {
+  return (
+    getObservaDataSourceMode() === "api" &&
+    Boolean(getObservaApiBaseUrl()) &&
+    !isLegacySnapshotUrl()
+  );
+}
+
+// Série histórica e indicadores de um município. No formato v2 vêm do arquivo do
+// município; no mock e no snapshot v1, das listas que já estão em memória.
+export function useMunicipioDetalhe(id: string | null) {
+  const domainQuery = useObservaDomainQuery();
+  const fromFile = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const enabled = Boolean(id) && fromFile;
+  const query = useQuery({
+    queryKey: ["observa-municipio-detalhe", getObservaApiBaseUrl() ?? "", id],
+    queryFn: ({ signal }) => observaApi.getMunicipioDetalhe(id as string, { signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+
+  return useMemo(() => {
+    const empty = { indicadores: [], serieHistorica: [] } satisfies Pick<
+      MunicipioDetalheData,
+      "indicadores" | "serieHistorica"
+    >;
+    const noRefetch = () => Promise.resolve();
+    if (!id) return { ...empty, error: null, isLoading: false, refetch: noRefetch };
+    if (!fromFile) {
+      const domain = domainQuery.data.data;
+      return {
+        indicadores: domain.indicadoresMunicipais.filter((item) => item.municipioId === id),
+        serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
+        error: null,
+        isLoading: domainQuery.isLoading,
+        refetch: noRefetch,
+      };
+    }
+    return {
+      indicadores: query.data?.indicadores ?? empty.indicadores,
+      serieHistorica: query.data?.serieHistorica ?? empty.serieHistorica,
+      error: toError(query.error),
+      isLoading: query.isLoading,
+    };
+  }, [
+    domainQuery.data,
+    domainQuery.isLoading,
+    fromFile,
+    id,
+    query.data,
+    query.error,
+    query.isLoading,
+  ]);
+}
+
+// Série anual de receita, despesa, FPM e receita própria: soma nacional ("todos") ou
+// de um município.
+export function useSerieHistorica(municipioId: string) {
+  const domainQuery = useObservaDomainQuery();
+  const detalhe = useMunicipioDetalhe(municipioId === "todos" ? null : municipioId);
+  return municipioId === "todos"
+    ? domainQuery.data.data.serieHistoricaNacional
+    : detalhe.serieHistorica;
+}
+
 export function useMunicipioProfileData(id: string) {
   const query = useObservaDomainQuery();
-  const retry = useObservaDataRetry(query.refetch);
+  const detalhe = useMunicipioDetalhe(id);
+  const retryIndice = useObservaDataRetry(query.refetch);
+  const detalheRefetch = detalhe.refetch;
+  // Falha do arquivo do município aparece como erro (não como "sem dados") e o
+  // "tentar de novo" busca o índice e o arquivo outra vez.
+  const retry = useMemo(
+    () => () => {
+      retryIndice();
+      void detalheRefetch?.();
+    },
+    [detalheRefetch, retryIndice],
+  );
+  const isLoading = query.isLoading || detalhe.isLoading;
+  const error = query.error ?? detalhe.error;
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -186,8 +270,8 @@ export function useMunicipioProfileData(id: string) {
           receitas: [],
           serieHistorica: [],
         },
-        query.error,
-        query.isLoading,
+        error,
+        isLoading,
         retry,
       );
     }
@@ -198,16 +282,16 @@ export function useMunicipioProfileData(id: string) {
         analytics: getMunicipioAnalytics(municipio, { receitas }),
         contratos: domain.contratosMunicipais.filter((item) => item.municipioId === id),
         despesas: domain.despesasMunicipais.filter((item) => item.municipioId === id),
-        indicadores: domain.indicadoresMunicipais.filter((item) => item.municipioId === id),
+        indicadores: detalhe.indicadores,
         municipio,
         receitas,
-        serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
+        serieHistorica: detalhe.serieHistorica,
       },
-      query.error,
-      query.isLoading,
+      error,
+      isLoading,
       retry,
     );
-  }, [id, query.data, query.error, query.isLoading, retry]);
+  }, [detalhe, error, id, isLoading, query.data, retry]);
 }
 
 export function useDashboardData() {

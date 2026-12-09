@@ -23,6 +23,7 @@ import {
 import { useMunicipiosData, useReceitasByMunicipio } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics, type MunicipioAnalytics } from "@/lib/analytics";
 import { formatBRL, type Municipio } from "@/lib/observa-data";
+import { municipioPathParam } from "@/lib/municipio-url";
 
 export const Route = createFileRoute("/ranking")({
   head: () => ({
@@ -218,7 +219,7 @@ function RankingPage() {
                       <TableCell className="font-medium">
                         <Link
                           to="/municipios/$id"
-                          params={{ id: row.municipio.id }}
+                          params={{ id: municipioPathParam(row.municipio) }}
                           className="text-primary underline-offset-4 hover:underline"
                         >
                           {row.municipio.nome}

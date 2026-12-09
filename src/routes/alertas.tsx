@@ -26,6 +26,7 @@ export const Route = createFileRoute("/alertas")({
 function AlertasPage() {
   const [filtro, setFiltro] = useState<"Todos" | "Crítico" | "Atenção" | "Info">("Todos");
   const { data: alertas, error, isLoading, retry, source } = useAlertsData();
+  const [limite, setLimite] = useState(50);
   const filtered = alertas.filter((a) => filtro === "Todos" || a.level === filtro);
   const criticalCount = alertas.filter((a) => a.level === "Crítico").length;
   const attentionCount = alertas.filter((a) => a.level === "Atenção").length;
@@ -46,7 +47,10 @@ function AlertasPage() {
             variant={filtro === f ? "default" : "outline"}
             size="sm"
             className="h-8 text-xs"
-            onClick={() => setFiltro(f)}
+            onClick={() => {
+              setFiltro(f);
+              setLimite(50);
+            }}
           >
             {f}
           </Button>
@@ -71,7 +75,7 @@ function AlertasPage() {
 
       {!isLoading && !error && filtered.length > 0 && (
         <div className="flex flex-col gap-3">
-          {filtered.map((a) => (
+          {filtered.slice(0, limite).map((a) => (
             <Card key={a.id} className="p-4 hover:border-primary/40 transition-colors">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1 min-w-0">
@@ -100,6 +104,15 @@ function AlertasPage() {
               </div>
             </Card>
           ))}
+          {filtered.length > limite ? (
+            <Button
+              variant="outline"
+              className="self-center"
+              onClick={() => setLimite(limite + 50)}
+            >
+              Mostrar mais ({filtered.length - limite} restantes)
+            </Button>
+          ) : null}
         </div>
       )}
     </div>

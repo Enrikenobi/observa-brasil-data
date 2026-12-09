@@ -24,6 +24,7 @@ import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/component
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
+import { MunicipioPicker } from "@/components/municipio-picker";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -167,19 +168,13 @@ function ContratosPage() {
                 className="pl-8 h-9"
               />
             </div>
-            <Select value={municipioId} onValueChange={setMunicipioId}>
-              <SelectTrigger className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="max-h-72">
-                <SelectItem value="todos">Todos os municípios</SelectItem>
-                {municipios.map((municipio) => (
-                  <SelectItem key={municipio.id} value={municipio.id}>
-                    {municipio.nome} / {municipio.uf}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <MunicipioPicker
+              municipios={municipios}
+              value={municipioId}
+              onChange={setMunicipioId}
+              allLabel="Todos os municípios"
+              className="w-full"
+            />
             <Select value={categoria} onValueChange={setCategoria}>
               <SelectTrigger className="h-9">
                 <SelectValue />

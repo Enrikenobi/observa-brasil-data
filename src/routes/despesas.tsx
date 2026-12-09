@@ -30,14 +30,8 @@ import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useMunicipalFinanceData } from "@/hooks/use-observa-data";
+import { MunicipioPicker } from "@/components/municipio-picker";
+import { useMunicipalFinanceData, useSerieHistorica } from "@/hooks/use-observa-data";
 import {
   formatBRL,
   type DespesaFuncao,
@@ -45,6 +39,7 @@ import {
   type Municipio,
   type SerieHistoricaMunicipal,
 } from "@/lib/observa-data";
+import { municipioPathParam } from "@/lib/municipio-url";
 
 export const Route = createFileRoute("/despesas")({
   head: () => ({
@@ -75,50 +70,16 @@ function getDespesasForScope(municipioId: string, despesas: DespesaMunicipal[]) 
   return despesas.filter((despesa) => despesa.municipioId === municipioId);
 }
 
-function getHistoricoForScope(
-  municipioId: string,
-  municipios: Municipio[],
-  series: SerieHistoricaMunicipal[],
-) {
-  if (municipioId !== "todos") {
-    return series.filter((row) => row.municipioId === municipioId);
-  }
-
-  const byYear = new Map<
-    number,
-    { exercicio: number; receita: number; despesa: number; score: number }
-  >();
-  series.forEach((row) => {
-    const current = byYear.get(row.exercicio) ?? {
-      exercicio: row.exercicio,
-      receita: 0,
-      despesa: 0,
-      score: 0,
-    };
-    current.receita += row.receita;
-    current.despesa += row.despesa;
-    current.score += row.score ?? 0;
-    byYear.set(row.exercicio, current);
-  });
-
-  return Array.from(byYear.values())
-    .map((row) => ({ ...row, score: Math.round(row.score / municipios.length) }))
-    .sort((a, b) => a.exercicio - b.exercicio);
-}
-
 function DespesasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
   const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
-  const { despesasMunicipais, municipios, seriesHistoricasMunicipais } = data;
+  const { despesasMunicipais, municipios } = data;
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const despesas = useMemo(
     () => aggregateDespesas(getDespesasForScope(municipioId, despesasMunicipais)),
     [despesasMunicipais, municipioId],
   );
-  const historico = useMemo(
-    () => getHistoricoForScope(municipioId, municipios, seriesHistoricasMunicipais),
-    [municipioId, municipios, seriesHistoricasMunicipais],
-  );
+  const historico = useSerieHistorica(municipioId);
   const totalDespesa = despesas.reduce((sum, despesa) => sum + despesa.valor, 0);
   const totalReceita =
     municipioId === "todos"
@@ -143,19 +104,13 @@ function DespesasPage() {
         title="Despesas"
         description="Detalhamento das despesas públicas por função, pressão fiscal e evolução histórica."
         actions={
-          <Select value={municipioId} onValueChange={setMunicipioId}>
-            <SelectTrigger className="h-9 w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SelectItem value="todos">Visão nacional agregada</SelectItem>
-              {municipios.map((municipio) => (
-                <SelectItem key={municipio.id} value={municipio.id}>
-                  {municipio.nome} / {municipio.uf}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MunicipioPicker
+            municipios={municipios}
+            value={municipioId}
+            onChange={setMunicipioId}
+            allLabel="Visão nacional agregada"
+            className="w-64"
+          />
         }
       />
 
@@ -189,7 +144,7 @@ function DespesasPage() {
           </div>
           <Link
             to="/municipios/$id"
-            params={{ id: selectedMunicipio.id }}
+            params={{ id: municipioPathParam(selectedMunicipio) }}
             className="text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             Abrir perfil

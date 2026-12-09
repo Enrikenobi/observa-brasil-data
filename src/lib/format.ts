@@ -6,6 +6,16 @@ export function formatBRL(n: number) {
   });
 }
 
+// Valor já em R$ milhões -> "R$ 850 mi", "R$ 12,3 bi", "R$ 1,36 tri".
+export function formatMilhoes(milhoes: number) {
+  const fmt = (v: number, digits: number) =>
+    v.toLocaleString("pt-BR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  const abs = Math.abs(milhoes);
+  if (abs >= 1_000_000) return `R$ ${fmt(milhoes / 1_000_000, 2)} tri`;
+  if (abs >= 1_000) return `R$ ${fmt(milhoes / 1_000, 1)} bi`;
+  return `R$ ${fmt(milhoes, 0)} mi`;
+}
+
 export function formatNum(n: number) {
   return n.toLocaleString("pt-BR");
 }
