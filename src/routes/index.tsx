@@ -156,7 +156,7 @@ function Dashboard() {
                     <Tooltip
                       {...chartTooltip}
                       cursor={chartLineCursor}
-                      formatter={(value) => formatBRL(Number(value))}
+                      formatter={(value) => `${formatBRL(Number(value))} mi`}
                     />
                     <Legend {...chartLegend} />
                     <Line {...chartLine} dataKey="receita" stroke="var(--chart-1)" name="Receita" />
