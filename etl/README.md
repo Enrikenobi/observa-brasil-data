@@ -1,39 +1,58 @@
 # ETL de dados públicos
 
-Gera `public/data/snapshot.json`, no formato do contrato `/snapshot`
-(`src/lib/api/contracts.ts`), a partir de fontes abertas e sem chave de acesso.
-A chave de todos os registros é o **código IBGE de 7 dígitos** do município.
+Gera os dados do site para **todos os municípios do IBGE** (5.569; Brasília fica
+de fora porque o DF presta contas ao SICONFI como estado), a partir de fontes
+abertas e sem chave de acesso. A chave de todos os registros é o **código IBGE
+de 7 dígitos**.
+
+Saída (formato em `src/lib/api/contracts-v2.ts`):
+
+| Arquivo | Conteúdo | Tamanho |
+| --- | --- | --- |
+| `public/data/v2/indice.json` | resumo de todos os municípios em linhas compactas (ordem em `colunas`), receitas por origem, despesas por função e agregados nacionais | ~2 MB (~0,5 MB comprimido) |
+| `public/data/v2/municipios/{ibge}.json` | série histórica, indicadores e DCA por exercício (em reais) de um município | ~3 KB cada |
+| `public/sitemap.xml` | páginas do site + uma URL por município | |
 
 | Fonte | O que entra | Endpoint |
 | --- | --- | --- |
-| IBGE Localidades | nome, UF, região, código | `servicodados.ibge.gov.br/api/v1/localidades` |
-| IBGE Agregados 6579 | população estimada (último ano) | `/api/v3/agregados/6579/.../variaveis/9324` |
-| IBGE Agregados 5938 | PIB a preços correntes (último ano); o per capita usa a população do mesmo ano (estimativa ou Censo 2022) | `/api/v3/agregados/5938/.../variaveis/37` |
+| IBGE Localidades | nome, UF, região, código | `servicodados.ibge.gov.br/api/v1/localidades/municipios` |
+| IBGE Agregados 6579 e 4709 | população estimada e Censo 2022 | `/api/v3/agregados/.../localidades=N6[all]` |
+| IBGE Agregados 5938 | PIB a preços correntes (último ano); o per capita usa a população do mesmo ano | idem |
 | SICONFI DCA Anexo I-C | receita líquida por origem (FPM, ICMS, IPTU, ISS, Fundeb, SUS…) | `apidatalake.tesouro.gov.br/ords/siconfi/tt/dca` |
 | SICONFI DCA Anexo I-E | despesa empenhada por função | idem |
 | SICONFI extrato de entregas | pontualidade de RREO, RGF, DCA e MSC (campo `transparencia`) | `.../tt/extrato_entregas` |
 | Tesouro Transparente | FPM mensal creditado e bruto (antes da retenção do Fundeb) | CSV mensal do dataset "Transferências Constitucionais para Municípios" |
+
+## Etapas
+
+1. `base`: IBGE e FPM, poucas chamadas que já trazem todos os municípios.
+2. `uf`: SICONFI dos municípios de uma UF (no Actions, um job por UF, até 9 em
+   paralelo, 3 pedidos por job). Exercícios fechados são lidos do arquivo já
+   publicado de cada município; só o exercício corrente e o extrato são rebuscados.
+3. `publicar`: junta tudo e grava os arquivos. Se o job de uma UF falhar, os
+   municípios dela ficam com a publicação anterior.
 
 ## Rodar
 
 ```bash
 cd etl
 python -m unittest discover -s tests -t .
-python -m observa_etl --out ../public/data/snapshot.json        # todos os municípios
-python -m observa_etl --limite 3 --out /tmp/snapshot.json       # teste rápido
+python -m observa_etl base --ufs AC --out /tmp/base.json            # teste rápido com uma UF
+python -m observa_etl uf --base /tmp/base.json --uf AC --data-dir ../public/data/v2 --out /tmp/parte-AC.json
+python -m observa_etl publicar --base /tmp/base.json --partes /tmp/parte-*.json --out-dir /tmp/v2
 ```
 
 Só usa a biblioteca padrão do Python 3.12. As respostas ficam em `etl/.cache`
 (ignorado pelo git) para reexecuções rápidas.
 
-Os municípios monitorados estão em `municipios.json` (nome + UF; o ETL resolve
-o código IBGE e falha se não achar).
-
 ## Agendamento
 
 `.github/workflows/etl.yml` roda no dia 10 de cada mês (e manualmente em
-Actions → "ETL dados públicos" → Run workflow) e faz commit do snapshot na
-branch. Na `main`, esse commit dispara o deploy da Vercel.
+Actions → "ETL dados públicos" → Run workflow, com opção de rodar só algumas UFs)
+e faz commit dos arquivos na branch. Na `main`, esse commit dispara o deploy da Vercel.
+
+Municípios sem DCA entregue no período ficam em `semDados` no índice, para a
+cobertura ser contada, e não aparecem nas telas de finanças.
 
 ## O que ainda é simulado
 
@@ -51,3 +70,4 @@ regras analíticas sobre os dados reais.
   "Pessoal" não é função orçamentária e não aparece no snapshot real.
 - Exercício: o mais recente com DCA entregue (tenta o ano passado primeiro).
 - Brasília fica de fora porque o DF presta contas ao SICONFI como estado.
+- O FPM mensal casa o município por nome + UF (o CSV do Tesouro não tem código IBGE); grafias diferentes aparecem como aviso no log e ficam fora da soma nacional.
