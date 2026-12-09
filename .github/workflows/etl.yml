@@ -4,8 +4,8 @@ name: ETL dados públicos
 # a partir de IBGE, SICONFI e Tesouro Transparente, e grava na própria branch.
 # Na main, o commit dispara o deploy da Vercel.
 #
-# Etapas: base (IBGE + FPM, todos os municípios) -> uf (SICONFI, um job por UF em
-# paralelo) -> publicar (junta tudo e faz o commit).
+# Etapas: base (IBGE, FPM, CAPAG e emendas) -> uf (SICONFI DCA e RGF, um job por UF em
+# paralelo) e estados (os 27 governos estaduais) -> publicar (junta tudo e faz o commit).
 on:
   schedule:
     # Dia 10 de cada mês, 09:00 UTC: o Tesouro publica o CSV de transferências por volta do dia 8.
@@ -96,8 +96,34 @@ jobs:
           path: work/parte-${{ matrix.uf }}.json
           retention-days: 7
 
+  estados:
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: base
+          path: work
+
+      - name: SICONFI dos governos estaduais
+        working-directory: etl
+        run: python -m observa_etl estados --base ../work/base.json --data-dir ../public/data/v2 --out ../work/estados.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: estados
+          path: work/estados.json
+          retention-days: 7
+
   publicar:
-    needs: [base, uf]
+    needs: [base, uf, estados]
     # Publica mesmo se alguma UF falhar: os municípios dela ficam com a publicação anterior.
     if: ${{ always() && needs.base.result == 'success' }}
     runs-on: ubuntu-latest
@@ -118,7 +144,7 @@ jobs:
         working-directory: etl
         env:
           MINIMO: ${{ inputs.minimo || '5000' }}
-        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
+        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --estados ../work/estados.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
 
       - name: Resumo
         run: python -c "import json; d=json.load(open('public/data/v2/indice.json')); print(json.dumps(d['metadata'], ensure_ascii=False, indent=1))"

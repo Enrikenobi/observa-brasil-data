@@ -148,3 +148,14 @@ def fetch_populacao_series_todos() -> dict[str, dict[int, float]]:
             for year, value in points.items():
                 merged.setdefault(year, value)
     return series
+
+
+def list_estados() -> list[dict]:
+    """As 27 UFs: código IBGE de 2 dígitos, sigla, nome e região."""
+    return sorted(
+        (
+            {"codigo": str(e["id"]), "uf": e["sigla"], "nome": e["nome"], "regiao": e["regiao"]["nome"]}
+            for e in fetch_json(f"{BASE}/v1/localidades/estados")
+        ),
+        key=lambda e: e["uf"],
+    )

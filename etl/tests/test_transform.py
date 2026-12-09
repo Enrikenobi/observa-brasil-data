@@ -140,8 +140,12 @@ class PublicacaoTest(unittest.TestCase):
         funcoes = {f: 0.0 for f in build.FUNCOES}
         funcoes["Saúde"] = despesa * 0.3
         funcoes["Outras"] = despesa * 0.7
-        return {"receitas": {"total": receita, "origens": origens, "receitaPropria": receita * 0.2},
-                "despesas": {"total": despesa, "funcoes": funcoes}}
+        fontes = {"propria": receita * 0.2, "uniao": receita * 0.5, "estado": receita * 0.2, "fundeb": receita * 0.1,
+                  "emprestimos": 0.0, "outras": 0.0}
+        funcoes["Administração"] = despesa * 0.1
+        funcoes["Outras"] = despesa * 0.6
+        return {"receitas": {"total": receita, "origens": origens, "receitaPropria": receita * 0.2, "fontes": fontes},
+                "despesas": {"total": despesa, "funcoes": funcoes, "legislativa": despesa * 0.05}}
 
     def base(self):
         return {
@@ -162,7 +166,7 @@ class PublicacaoTest(unittest.TestCase):
             }},
             {"uf": "AC", "municipios": {"1200013": {"dca": {"2025": self.dca(50e6, 40e6)}, "transparencia": None}}},
         ]
-        indice, detalhes, sitemap = build.build_publicacao(self.base(), partes)
+        indice, detalhes, sitemap, _ = build.build_publicacao(self.base(), partes)
         cols = indice["colunas"]["municipio"]
         linha = dict(zip(cols, indice["municipios"][0]))
         self.assertEqual(linha["codigoIbge"], "1100015")
@@ -181,14 +185,15 @@ class PublicacaoTest(unittest.TestCase):
             anterior = Path(tmp)
             build.write_json(anterior / "municipios" / "1200013.json", {"dca": {"2025": self.dca(50e6, 40e6)}})
             partes = [{"uf": "RO", "municipios": {"1100015": {"dca": {"2025": self.dca(100e6, 90e6)}, "transparencia": None}}}]
-            indice, detalhes, _ = build.build_publicacao(self.base(), partes, anterior=anterior)
+            indice, detalhes, _, _ = build.build_publicacao(self.base(), partes, anterior=anterior)
         self.assertIn("1200013", detalhes)
         self.assertEqual(indice["metadata"]["municipiosComDados"], 2)
 
     def test_cache_so_para_exercicios_fechados(self):
         chamadas = []
         with mock.patch.object(build, "fetch_dca_ano", lambda codigo, ano: chamadas.append(ano) or self.dca(1e6, 1e6)), \
-                mock.patch.object(build.siconfi, "fetch_extrato", lambda codigo, ano: []):
+                mock.patch.object(build.siconfi, "fetch_extrato", lambda codigo, ano: []), \
+                mock.patch.object(build.siconfi, "fetch_rgf", lambda *a, **k: []):
             out = build.collect_municipio("1100015", [2024, 2025], 2025, {2024: self.dca(9e6, 9e6)})
         self.assertEqual(chamadas, [2025])
         self.assertEqual(out["dca"]["2024"]["receitas"]["total"], 9e6)
@@ -206,9 +211,107 @@ class PublicacaoTest(unittest.TestCase):
         base = {"anoBase": 2025, "anos": [2025], "municipios": [{"codigo": "1200013", "uf": "AC"}]}
         with mock.patch.object(build, "fetch_dca_ano", dca), \
                 mock.patch.object(build.siconfi, "fetch_extrato", lambda codigo, ano: []), \
+                mock.patch.object(build.siconfi, "fetch_rgf", lambda *a, **k: []), \
                 mock.patch.object(build.time, "sleep", lambda s: None):
             parte = build.build_uf(base, "AC", data_dir=None, workers=1)
         self.assertEqual(list(parte["municipios"]["1200013"]["dca"]), ["2025"])
+
+    def test_contas_e_estados(self):
+        base = {**self.base(),
+                "estados": [{"codigo": "11", "uf": "RO", "nome": "Rondônia", "regiao": "Norte", "populacao": 1800000},
+                            {"codigo": "12", "uf": "AC", "nome": "Acre", "regiao": "Norte", "populacao": 900000}],
+                "capag": {"municipios": {"1100015": {"nota": "C", "notas": ["A", "C", "C"]}},
+                          "estados": {"RO": {"nota": "B"}}, "posicao": {"municipios": "Capag 2026"}},
+                "emendas": {"1100015": {"2025": {"total": 2e6, "individual": 1.5e6, "bancada": 0.5e6, "especial": 1e6}}}}
+        rgf = {"ano": 2025, "periodicidade": "Q", "pessoalPct": 56.2, "caixaLivre": -3e6}
+        partes = [{"uf": "RO", "municipios": {"1100015": {
+            "dca": {"2024": self.dca(90e6, 95e6), "2025": self.dca(100e6, 110e6)}, "transparencia": None, "rgf": rgf}}}]
+        estados_parte = {"estados": {"RO": {"dca": {"2025": self.dca(10e9, 11e9)}, "rgf": None}}}
+        indice, detalhes, sitemap, estados = build.build_publicacao(base, partes, estados_parte=estados_parte)
+        linha = dict(zip(indice["colunas"]["municipio"], indice["municipios"][0]))
+        self.assertEqual(linha["deficitAnos"], 2)
+        self.assertEqual(linha["capag"], "C")
+        self.assertEqual(linha["pessoalPct"], 56.2)
+        self.assertEqual(linha["caixaLivre"], -3.0)
+        self.assertEqual(linha["dependencia"], 80.0)
+        self.assertEqual(linha["emendas"], 2.0)
+        # Receita própria 20 mi contra câmara (5,5 mi) + administração (11 mi).
+        self.assertEqual(linha["coberturaEstrutura"], round(20e6 / (0.15 * 110e6), 2))
+        detalhe = detalhes["1100015"]
+        self.assertEqual(detalhe["fontes"]["2025"]["uniao"], 50e6)
+        self.assertEqual(detalhe["emendas"][0]["especial"], 1e6)
+        self.assertEqual(detalhe["contas"]["capag"]["posicao"], "Capag 2026")
+        ro = next(e for e in estados["estados"] if e["uf"] == "RO")
+        self.assertEqual(ro["deficitAnos"], 1)
+        self.assertEqual(ro["capag"]["nota"], "B")
+        self.assertEqual(ro["municipios"]["caixaNegativo"], 1)
+        self.assertEqual(ro["municipios"]["pessoalAcimaLimite"], 1)
+        self.assertIn("/estados/ro", sitemap)
+
+
+class FontesRgfTest(unittest.TestCase):
+    def test_fontes_da_receita(self):
+        rows = [
+            rec("Receitas Brutas Realizadas", "ReceitasExcetoIntraOrcamentarias", 1000.0),
+            rec("Receitas Brutas Realizadas", "RO1.1.0.0.00.0.0", 100.0),
+            rec("Receitas Brutas Realizadas", "RO1.7.1.0.00.0.0", 500.0),
+            rec("Deduções - FUNDEB", "RO1.7.1.0.00.0.0", 50.0),
+            rec("Receitas Brutas Realizadas", "RO1.7.2.0.00.0.0", 200.0),
+            rec("Receitas Brutas Realizadas", "RO1.7.5.1.00.0.0", 150.0),
+            rec("Receitas Brutas Realizadas", "RO2.1.0.0.00.0.0", 30.0),
+            rec("Receitas Brutas Realizadas", "RO2.4.1.0.00.0.0", 20.0),
+        ]
+        f = siconfi.summarize_receitas(rows)["fontes"]
+        self.assertEqual((f["propria"], f["uniao"], f["estado"], f["fundeb"], f["emprestimos"]), (100.0, 470.0, 200.0, 150.0, 30.0))
+        self.assertAlmostEqual(f["outras"], 50.0)
+
+    def test_rgf(self):
+        def r(anexo, cod, coluna, valor, conta=""):
+            return {"anexo": anexo, "cod_conta": cod, "coluna": coluna, "valor": valor, "conta": conta}
+
+        rows = [
+            r("RGF-Anexo 01", "DespesaComPessoalTotal", "Valor", 160.0),
+            r("RGF-Anexo 01", "DespesaComPessoalTotal", "% sobre a RCL Ajustada", 50.82),
+            r("RGF-Anexo 01", "LimiteMaximoDespesaComPessoalTotal", "% sobre a RCL Ajustada", 54),
+            r("RGF-Anexo 01", "ReceitaCorrenteLiquidaAjustada", "Valor", 314.0),
+            r("RGF-Anexo 05", "DisponibilidadeDeCaixaLiquidaAposRP", "x", -5.0, "TOTAL DOS RECURSOS NÃO VINCULADOS (I)"),
+            r("RGF-Anexo 05", "DisponibilidadeDeCaixaLiquidaAposRP", "x", 9.0, "TOTAL (IV) = (I + II + III)"),
+            r("RGF-Anexo 05", "DisponibilidadeDeCaixaLiquidaAposRP", "x", 99.0, "Recursos Vinculados à Saúde"),
+            r("RGF-Anexo 02", "PercentualDaDCLSobreARCL", "Até o 1º Quadrimestre", 10.0),
+            r("RGF-Anexo 02", "PercentualDaDCLSobreARCL", "Até o 3º Quadrimestre", 12.5),
+        ]
+        out = siconfi.summarize_rgf(rows)
+        self.assertEqual(out, {"pessoal": 160.0, "pessoalPct": 50.82, "pessoalLimitePct": 54.0, "rcl": 314.0,
+                               "caixaLivre": -5.0, "caixaTotal": 9.0, "dividaPct": 12.5})
+        self.assertIsNone(siconfi.summarize_rgf([]))
+
+    def test_periodicidade(self):
+        extrato = [{"instituicao": "Câmara", "entregavel": "Relatório de Gestão Fiscal", "periodicidade": "Q"},
+                   {"instituicao": "Prefeitura Municipal de X", "entregavel": "Relatório de Gestão Fiscal", "periodicidade": "S"}]
+        self.assertEqual(siconfi.rgf_periodicidade(extrato), "S")
+        self.assertEqual(siconfi.rgf_periodicidade([]), "Q")
+
+
+class TesouroDadosTest(unittest.TestCase):
+    def test_capag_estados(self):
+        raw = "UF;Indicador 1;Nota 1;Indicador 2;Nota 2;Indicador 3;Nota 3;Classificação da CAPAG;Qualidade\nAC;27,98%;A;93,52%;B;-1,07%;C;C;Bicf\n".encode("utf-8")
+        out = tesouro.parse_capag_estados(raw)
+        self.assertEqual(out["AC"]["nota"], "C")
+        self.assertEqual(out["AC"]["endividamento"], 27.98)
+        self.assertEqual(out["AC"]["notas"], ["A", "B", "C"])
+
+    def test_emendas(self):
+        raw = ("Nome Ente;UF;Código Siafi;Código IBGE;Data;Ano;Mês;Tipo Ente;OB;CNPJ do Favorecido;Nome Favorecido;Nome Emenda;Transferência Especial;Categoria Econômica Despesa;Valor\n"
+               "Gravatal;SC;8121;4206207;42005;2025;janeiro;Município;x;1;M;Emenda Individual;Sim;DESPESAS DE CAPITAL;195000\n"
+               "Gravatal;SC;8121;4206207;42005;2025;março;Município;x;1;M;Emenda de Bancada;Não;DESPESAS CORRENTES;1000,50\n"
+               "Gravatal;SC;8121;4206207;42005;2019;março;Município;x;1;M;Emenda de Bancada;Não;DESPESAS CORRENTES;7\n").encode("utf-8")
+        out = tesouro.parse_emendas(raw, {2025})
+        self.assertEqual(out["4206207"][2025], {"total": 196000.5, "individual": 195000.0, "bancada": 1000.5, "especial": 195000.0})
+        self.assertNotIn(2019, out["4206207"])
+
+    def test_recurso_mais_novo_pelo_nome(self):
+        nomes = ["CAPAG Municípios 2024 - 15/10/2024", "Capag Municípios 2026 - 01/06/2026", "Capag Municípios 2026 - 01/09/2026", "Capag Municípios 2025 - 09/11/2025"]
+        self.assertEqual(max(nomes, key=tesouro._ordem_recurso), "Capag Municípios 2026 - 01/09/2026")
 
 
 if __name__ == "__main__":

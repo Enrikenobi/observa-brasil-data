@@ -5,8 +5,10 @@
 2. ``uf``: SICONFI (DCA e extrato de entregas) dos municípios de uma UF. No GitHub
    Actions roda um job por UF em paralelo. Exercícios fechados são lidos dos arquivos
    já publicados (``municipios/{ibge}.json``) e só o exercício corrente é rebuscado.
-3. ``publicar``: junta base + partes e grava ``indice.json``, um arquivo por município
-   e o ``sitemap.xml``. O formato está em ``src/lib/api/contracts-v2.ts``.
+   Também busca o RGF do último exercício (pessoal sobre a RCL e caixa livre).
+3. ``estados``: DCA e RGF dos 27 governos estaduais (roda em paralelo às UFs).
+4. ``publicar``: junta base + partes e grava ``indice.json``, um arquivo por município,
+   ``estados.json`` e o ``sitemap.xml``. O formato está em ``src/lib/api/contracts-v2.ts``.
 """
 
 from __future__ import annotations
@@ -32,7 +34,11 @@ COLUNAS_MUNICIPIO = [
     "codigoIbge", "nome", "uf", "regiao", "populacao", "populacaoAno", "receita", "despesa",
     "receitaPerCapita", "porte", "status", "transparencia", "exercicio", "receitaPropria",
     "transferencias", "pib", "pibPerCapita", "populacaoPibAno", "pibAno",
+    # Fase 2: contas e quem financia.
+    "deficitAnos", "anosDca", "dependencia", "coberturaEstrutura", "pessoalPct", "caixaLivre",
+    "capag", "emendas", "emendasAno",
 ]
+FONTES = ["propria", "uniao", "estado", "fundeb", "emprestimos", "outras"]
 SITE_URL = "https://observa-brasil-data.vercel.app"
 
 # Campos do contrato que ainda não têm fonte oficial integrada. O aviso da interface lê esta lista.
@@ -119,12 +125,33 @@ def build_base(*, ano_base: int, ufs: list[str] | None = None, limite: int = 0, 
         }
         for (ano, mes), por_mun in fpm_mensal.items()
     ]
+    estados = ibge.list_estados()
+    uf_por_codigo = {e["codigo"]: e["uf"] for e in estados}
+    populacao_uf: dict[str, int] = {}
+    for codigo, (_, valor) in populacao.items():
+        uf = uf_por_codigo.get(codigo[:2])
+        if uf:
+            populacao_uf[uf] = populacao_uf.get(uf, 0) + int(valor)
+
+    log.info("Tesouro: CAPAG e emendas parlamentares")
+    capag = tesouro.fetch_capag()
+    anos_emendas = set(anos_dca(ano_base)) | {ano_base + 1}
+    try:
+        emendas_raw = tesouro.fetch_emendas(anos_emendas)
+    except RuntimeError as error:
+        log.warning("Emendas parlamentares indisponíveis: %s", error)
+        emendas_raw = {}
+    emendas = {codigo: {str(a): arredondar(v) for a, v in por_ano.items()} for codigo, por_ano in emendas_raw.items()}
+    log.info("CAPAG: %d municípios, %d estados; emendas: %d entes", len(capag["municipios"]), len(capag["estados"]), len(emendas))
     return {
         "geradoEm": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "anoBase": ano_base,
         "anos": anos_dca(ano_base),
         "municipios": municipios,
+        "estados": [{**e, "populacao": populacao_uf.get(e["uf"], 0)} for e in estados],
         "fpmSerie": fpm_serie,
+        "capag": capag,
+        "emendas": emendas,
     }
 
 
@@ -146,20 +173,36 @@ def arredondar(value):
     return value
 
 
-def load_cached_dca(data_dir: Path | None, codigo: str) -> dict[int, dict]:
-    """DCA já publicada no arquivo do município (exercícios fechados quase não mudam)."""
+def _dca_completa(dados: dict) -> bool:
+    """Cache de versões antigas do ETL (sem "fontes" ou "legislativa") é rebuscado."""
+    return "fontes" in dados.get("receitas", {}) and "legislativa" in dados.get("despesas", {})
+
+
+def load_cached(data_dir: Path | None, codigo: str) -> tuple[dict[int, dict], dict | None]:
+    """DCA e RGF já publicados no arquivo do município (exercícios fechados quase não mudam)."""
     if not data_dir:
-        return {}
+        return {}, None
     path = data_dir / "municipios" / f"{codigo}.json"
     if not path.exists():
-        return {}
+        return {}, None
     try:
-        return {int(ano): dados for ano, dados in read_json(path).get("dca", {}).items()}
+        detalhe = read_json(path)
+        dca = {int(ano): dados for ano, dados in detalhe.get("dca", {}).items() if _dca_completa(dados)}
+        return dca, detalhe.get("rgf")
     except (ValueError, json.JSONDecodeError):
-        return {}
+        return {}, None
 
 
-def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[int, dict]) -> dict:
+def load_cached_dca(data_dir: Path | None, codigo: str) -> dict[int, dict]:
+    return load_cached(data_dir, codigo)[0]
+
+
+def fetch_rgf_resumo(codigo: str, ano: int, periodicidade: str, esfera: str = "M") -> dict | None:
+    resumo = siconfi.summarize_rgf(siconfi.fetch_rgf(codigo, ano, periodicidade, esfera))
+    return {"ano": ano, "periodicidade": periodicidade, **arredondar(resumo)} if resumo else None
+
+
+def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[int, dict], rgf_cache: dict | None = None) -> dict:
     dca: dict[int, dict] = {}
     buscados = 0
     falhas = 0
@@ -177,16 +220,31 @@ def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[i
         if dados:
             dca[ano] = dados
     transparencia = None
+    rgf = None
     if dca:
         exercicio = max(dca)
+        extrato: list[dict] = []
         try:
-            transparencia = siconfi.pontualidade_score(siconfi.fetch_extrato(codigo, exercicio), exercicio)
+            extrato = siconfi.fetch_extrato(codigo, exercicio)
+            transparencia = siconfi.pontualidade_score(extrato, exercicio)
         except RuntimeError as error:
             log.warning("Extrato SICONFI %s indisponível: %s", codigo, error)
             falhas += 1
+        if rgf_cache and rgf_cache.get("ano") == exercicio:
+            rgf = rgf_cache
+        else:
+            try:
+                rgf = fetch_rgf_resumo(codigo, exercicio, siconfi.rgf_periodicidade(extrato))
+                buscados += 1
+            except RuntimeError as error:
+                log.warning("RGF %s/%s indisponível: %s", codigo, exercicio, error)
+                falhas += 1
+            if rgf is None and rgf_cache:
+                rgf = rgf_cache
     return {
         "dca": {str(a): d for a, d in sorted(dca.items())},
         "transparencia": transparencia,
+        "rgf": rgf,
         "buscados": buscados,
         "falhas": falhas,
     }
@@ -199,7 +257,8 @@ def build_uf(base: dict, uf: str, *, data_dir: Path | None, workers: int = 3) ->
     started = time.monotonic()
 
     def run(m: dict) -> tuple[str, dict]:
-        return m["codigo"], collect_municipio(m["codigo"], anos, ano_base, load_cached_dca(data_dir, m["codigo"]))
+        cache, rgf_cache = load_cached(data_dir, m["codigo"])
+        return m["codigo"], collect_municipio(m["codigo"], anos, ano_base, cache, rgf_cache)
 
     out: dict[str, dict] = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -214,9 +273,10 @@ def build_uf(base: dict, uf: str, *, data_dir: Path | None, workers: int = 3) ->
         time.sleep(30)
         for m in com_falha:
             anterior = out[m["codigo"]]
-            cache = {**load_cached_dca(data_dir, m["codigo"]), **{int(a): d for a, d in anterior["dca"].items()}}
+            cache_dca, rgf_cache = load_cached(data_dir, m["codigo"])
+            cache = {**cache_dca, **{int(a): d for a, d in anterior["dca"].items()}}
             # Exercícios já obtidos na 1ª volta entram como cache (inclusive o corrente).
-            novo = collect_municipio(m["codigo"], anos, ano_base + 1, cache)
+            novo = collect_municipio(m["codigo"], anos, ano_base + 1, cache, anterior.get("rgf") or rgf_cache)
             if anterior["transparencia"] is not None and novo["transparencia"] is None:
                 novo["transparencia"] = anterior["transparencia"]
             novo["buscados"] += anterior["buscados"]
@@ -224,13 +284,135 @@ def build_uf(base: dict, uf: str, *, data_dir: Path | None, workers: int = 3) ->
     buscados = sum(d.pop("buscados") for d in out.values())
     falhas = sum(1 for d in out.values() if d.pop("falhas"))
     log.info(
-        "%s: %d DCAs baixadas, %d municípios sem DCA, %d ainda com falha",
-        uf, buscados, sum(1 for d in out.values() if not d["dca"]), falhas,
+        "%s: %d DCAs/RGFs baixados, %d municípios sem DCA, %d sem RGF, %d ainda com falha",
+        uf, buscados, sum(1 for d in out.values() if not d["dca"]),
+        sum(1 for d in out.values() if d["dca"] and not d.get("rgf")), falhas,
     )
     return {"uf": uf, "municipios": out}
 
 
-# --------------------------------------------------------------------------- etapa 3: publicar
+# --------------------------------------------------------------------------- etapa 3: estados
+
+def load_cached_estados(data_dir: Path | None) -> dict[str, dict]:
+    path = data_dir / "estados.json" if data_dir else None
+    if not path or not path.exists():
+        return {}
+    try:
+        return {e["uf"]: e for e in read_json(path).get("estados", [])}
+    except (ValueError, json.JSONDecodeError, KeyError):
+        return {}
+
+
+def build_estados(base: dict, *, data_dir: Path | None) -> dict:
+    """DCA (receitas e despesas) e RGF dos governos estaduais, com o mesmo cache dos municípios."""
+    anos, ano_base = base["anos"], base["anoBase"]
+    anteriores = load_cached_estados(data_dir)
+    out: dict[str, dict] = {}
+    for estado in base["estados"]:
+        uf, codigo = estado["uf"], estado["codigo"]
+        anterior = anteriores.get(uf) or {}
+        cache = {int(a): d for a, d in (anterior.get("dca") or {}).items() if _dca_completa(d)}
+        dca: dict[int, dict] = {}
+        for ano in anos:
+            if ano < ano_base and ano in cache:
+                dca[ano] = cache[ano]
+                continue
+            try:
+                dados = fetch_dca_ano(codigo, ano)
+            except RuntimeError as error:
+                log.warning("DCA do estado %s/%s indisponível: %s", uf, ano, error)
+                dados = cache.get(ano)
+            if dados:
+                dca[ano] = dados
+        rgf = None
+        if dca:
+            exercicio = max(dca)
+            if (anterior.get("rgf") or {}).get("ano") == exercicio:
+                rgf = anterior["rgf"]
+            else:
+                try:
+                    rgf = fetch_rgf_resumo(codigo, exercicio, "Q", esfera="E")
+                except RuntimeError as error:
+                    log.warning("RGF do estado %s indisponível: %s", uf, error)
+                rgf = rgf or anterior.get("rgf")
+        out[uf] = {"dca": {str(a): d for a, d in sorted(dca.items())}, "rgf": rgf}
+        log.info("Estado %s: DCA %s, RGF %s", uf, sorted(dca), "sim" if rgf else "não")
+    return {"estados": out}
+
+
+def agregados_municipais(resumos: list[dict], sem_dados: list[list]) -> dict[str, dict]:
+    """Contagens do semáforo fiscal dos municípios de cada UF."""
+    out: dict[str, dict] = {}
+    for r in resumos:
+        a = out.setdefault(r["uf"], {
+            "total": 0, "comDados": 0, "deficitUltimoAno": 0, "deficitCronico": 0, "caixaNegativo": 0,
+            "pessoalAcimaLimite": 0, "capagCD": 0, "naoSustentam": 0, "emendas": 0.0, "populacao": 0,
+        })
+        a["total"] += 1
+        a["comDados"] += 1
+        a["populacao"] += r["populacao"]
+        a["deficitUltimoAno"] += int(r["despesa"] > r["receita"])
+        a["deficitCronico"] += int((r["deficitAnos"] or 0) >= 3)
+        a["caixaNegativo"] += int(r["caixaLivre"] is not None and r["caixaLivre"] < 0)
+        a["pessoalAcimaLimite"] += int(r["pessoalPct"] is not None and r["pessoalPct"] > 54)
+        a["capagCD"] += int(r["capag"] in ("C", "D"))
+        a["naoSustentam"] += int(r["coberturaEstrutura"] is not None and r["coberturaEstrutura"] < 1)
+        a["emendas"] = round(a["emendas"] + (r["emendas"] or 0), 2)
+    for codigo, nome, uf, pop in sem_dados:
+        a = out.setdefault(uf, {"total": 0, "comDados": 0, "deficitUltimoAno": 0, "deficitCronico": 0, "caixaNegativo": 0, "pessoalAcimaLimite": 0, "capagCD": 0, "naoSustentam": 0, "emendas": 0.0, "populacao": 0})
+        a["total"] += 1
+        a["populacao"] += pop
+    return out
+
+
+def build_estados_publicacao(base: dict, parte: dict | None, resumos: list[dict], sem_dados: list[list], *, anterior: Path | None) -> dict:
+    hoje = date.today().isoformat()
+    dados = (parte or {}).get("estados") or {}
+    anteriores = load_cached_estados(anterior)
+    capag = (base.get("capag") or {}).get("estados", {})
+    posicao = (base.get("capag") or {}).get("posicao", {}).get("estados")
+    emendas = base.get("emendas") or {}
+    municipais = agregados_municipais(resumos, sem_dados)
+    estados = []
+    for e in base["estados"]:
+        uf = e["uf"]
+        d = dados.get(uf) or {k: anteriores.get(uf, {}).get(k) for k in ("dca", "rgf")}
+        dca = {int(a): v for a, v in (d.get("dca") or {}).items()}
+        pop = int(e.get("populacao") or 0)
+        item = {
+            "codigo": e["codigo"], "uf": uf, "nome": e["nome"], "regiao": e["regiao"], "populacao": pop,
+            "serieHistorica": [
+                {
+                    "exercicio": ano,
+                    "receita": mi(v["receitas"]["total"]),
+                    "despesa": mi(v["despesas"]["total"]),
+                    "receitaPropria": mi(max(v["receitas"]["receitaPropria"], 0)),
+                }
+                for ano, v in sorted(dca.items())
+            ],
+            "fontes": {
+                str(ano): {k: round(v["receitas"]["fontes"].get(k, 0.0), 2) for k in FONTES} | {"total": round(v["receitas"]["total"], 2)}
+                for ano, v in sorted(dca.items()) if v["receitas"].get("fontes")
+            },
+            "despesasFuncao": (
+                {k: round(v, 2) for k, v in dca[max(dca)]["despesas"]["funcoes"].items()} if dca else {}
+            ),
+            "deficitAnos": sum(1 for v in dca.values() if v["despesas"]["total"] > v["receitas"]["total"]),
+            "rgf": d.get("rgf"),
+            "capag": {**capag[uf], "posicao": posicao} if uf in capag else None,
+            "emendas": [
+                {"ano": int(ano), **{k: round(v, 2) for k, v in valores.items()}}
+                for ano, valores in sorted((emendas.get(e["codigo"]) or {}).items())
+            ],
+            "municipios": municipais.get(uf),
+            # Cache do próximo ETL.
+            "dca": {str(a): v for a, v in sorted(dca.items())},
+        }
+        estados.append(item)
+    return {"versao": 2, "atualizadoEm": hoje, "anoBase": base["anoBase"], "estados": estados}
+
+
+# --------------------------------------------------------------------------- etapa 4: publicar
 
 def consolidar_serie_anual(series: list[dict], total_municipios: int, cobertura_minima: float = 0.8) -> list[dict]:
     """Soma receita e despesa por ano (a DCA é anual) num painel fixo de municípios.
@@ -256,7 +438,39 @@ def consolidar_serie_anual(series: list[dict], total_municipios: int, cobertura_
     return [{"exercicio": a, **{k: round(v, 2) for k, v in valores.items()}} for a, valores in soma.items()]
 
 
-def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | None) -> dict:
+def contas_municipio(dca: dict[int, dict], rgf: dict | None, capag: dict | None, emendas: dict | None, populacao: int, ano_emendas: int) -> dict:
+    """Semáforo fiscal e "quem financia" a partir de DCA, RGF, CAPAG e emendas (valores em reais)."""
+    exercicio = max(dca)
+    atual = dca[exercicio]
+    receitas, despesas = atual["receitas"], atual["despesas"]
+    total = receitas["total"]
+    fontes = receitas.get("fontes") or {}
+    de_fora = sum(fontes.get(k, 0.0) for k in ("uniao", "estado", "fundeb"))
+    estrutura = despesas.get("legislativa", 0.0) + despesas["funcoes"].get("Administração", 0.0)
+    propria = max(receitas["receitaPropria"], 0.0)
+    deficit_anos = sum(1 for d in dca.values() if d["despesas"]["total"] > d["receitas"]["total"])
+    emendas_ano = (emendas or {}).get(str(ano_emendas)) or {}
+    return {
+        "exercicio": exercicio,
+        "deficitAnos": deficit_anos,
+        "anosDca": len(dca),
+        "resultado": round(total - despesas["total"], 2),
+        "dependencia": round(de_fora / total * 100, 1) if total and fontes else None,
+        "estrutura": {
+            "receitaPropria": round(propria, 2),
+            "legislativa": round(despesas.get("legislativa", 0.0), 2),
+            "administracao": round(despesas["funcoes"].get("Administração", 0.0), 2),
+            "cobertura": round(propria / estrutura, 2) if estrutura else None,
+        },
+        "rgf": rgf,
+        "capag": capag,
+        "emendasAno": ano_emendas,
+        "emendas": round(emendas_ano.get("total", 0.0), 2),
+        "emendasPerCapita": round(emendas_ano.get("total", 0.0) / populacao, 2) if populacao else None,
+    }
+
+
+def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | None, contas: dict | None = None) -> dict:
     exercicio = max(dca)
     atual = dca[exercicio]
     receita_total = atual["receitas"]["total"]
@@ -283,7 +497,29 @@ def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | No
         "pibPerCapita": None,
         "populacaoPibAno": None,
         "pibAno": None,
+        "deficitAnos": None,
+        "anosDca": None,
+        "dependencia": None,
+        "coberturaEstrutura": None,
+        "pessoalPct": None,
+        "caixaLivre": None,
+        "capag": None,
+        "emendas": None,
+        "emendasAno": None,
     }
+    if contas:
+        rgf = contas.get("rgf") or {}
+        resumo.update({
+            "deficitAnos": contas["deficitAnos"],
+            "anosDca": contas["anosDca"],
+            "dependencia": contas["dependencia"],
+            "coberturaEstrutura": contas["estrutura"]["cobertura"],
+            "pessoalPct": rgf.get("pessoalPct"),
+            "caixaLivre": mi(rgf["caixaLivre"]) if rgf.get("caixaLivre") is not None else None,
+            "capag": (contas.get("capag") or {}).get("nota"),
+            "emendas": mi(contas["emendas"]),
+            "emendasAno": contas["emendasAno"],
+        })
     if base.get("pib"):
         pib_ano, pib_mil = base["pib"]
         resumo["pib"] = round(pib_mil / 1000, 2)  # mil R$ -> R$ milhões
@@ -298,7 +534,11 @@ def indicadores_municipio(resumo: dict, atual: dict) -> list[dict]:
     codigo, exercicio, pop = resumo["codigoIbge"], resumo["exercicio"], resumo["populacao"]
     receita = atual["receitas"]
     total = receita["total"]
-    dependencia = sum(receita["origens"].get(k, 0) for k in TRANSFERENCIAS) / total if total else 0
+    fontes = receita.get("fontes")
+    if fontes:
+        dependencia = sum(fontes.get(k, 0) for k in ("uniao", "estado", "fundeb")) / total if total else 0
+    else:
+        dependencia = sum(receita["origens"].get(k, 0) for k in TRANSFERENCIAS) / total if total else 0
     funcoes = atual["despesas"]["funcoes"]
     out = [
         {"municipioId": codigo, "exercicio": exercicio, "categoria": "Fiscal", "nome": "Dependência de transferências", "valor": round(dependencia * 100, 1), "unidade": "%", "fonteId": "siconfi"},
@@ -313,13 +553,17 @@ def indicadores_municipio(resumo: dict, atual: dict) -> list[dict]:
     return out
 
 
-def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None) -> tuple[dict, dict[str, dict], str]:
+def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
     """-> (indice, {codigo: detalhe}, sitemap).
 
     Município de uma UF cujo job falhou continua com a DCA da publicação `anterior`.
     """
     hoje = date.today().isoformat()
     siconfi_por_codigo = {codigo: dados for parte in partes for codigo, dados in parte["municipios"].items()}
+    capag_mun = (base.get("capag") or {}).get("municipios", {})
+    capag_posicao = (base.get("capag") or {}).get("posicao", {})
+    emendas = base.get("emendas") or {}
+    ano_emendas = base["anoBase"]
     ufs_processadas = {parte["uf"] for parte in partes}
     reaproveitados = 0
 
@@ -332,16 +576,20 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         codigo = m["codigo"]
         dados = siconfi_por_codigo.get(codigo) or {}
         if m["uf"] not in ufs_processadas:
-            cache = load_cached_dca(anterior, codigo)
+            cache, rgf_cache = load_cached(anterior, codigo)
             if cache:
-                dados = {"dca": {str(a): d for a, d in cache.items()}, "transparencia": None}
+                dados = {"dca": {str(a): d for a, d in cache.items()}, "transparencia": None, "rgf": rgf_cache}
                 reaproveitados += 1
         dca = {int(a): d for a, d in (dados.get("dca") or {}).items()}
         pop = int((m.get("populacao") or (None, 0))[1])
         if not dca:
             sem_dados.append([codigo, m["nome"], m["uf"], pop])
             continue
-        resumo = municipio_resumo(m, dca, dados.get("transparencia"))
+        capag = capag_mun.get(codigo)
+        if capag:
+            capag = {**capag, "posicao": capag_posicao.get("municipios")}
+        contas = contas_municipio(dca, dados.get("rgf"), capag, emendas.get(codigo), pop, ano_emendas)
+        resumo = municipio_resumo(m, dca, dados.get("transparencia"), contas)
         exercicio = resumo["exercicio"]
         exercicios[exercicio] = exercicios.get(exercicio, 0) + 1
         atual = dca[exercicio]
@@ -372,8 +620,18 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             "atualizadoEm": hoje,
             "serieHistorica": serie,
             "indicadores": indicadores_municipio(resumo, atual),
+            "contas": contas,
+            "fontes": {
+                str(ano): {k: round(d["receitas"]["fontes"].get(k, 0.0), 2) for k in FONTES} | {"total": round(d["receitas"]["total"], 2)}
+                for ano, d in sorted(dca.items()) if d["receitas"].get("fontes")
+            },
+            "emendas": [
+                {"ano": int(ano), **{k: round(v, 2) for k, v in valores.items()}}
+                for ano, valores in sorted((emendas.get(codigo) or {}).items())
+            ],
             # Valores em reais por exercício. Também servem de cache para o próximo ETL.
             "dca": {str(a): d for a, d in sorted(dca.items())},
+            "rgf": dados.get("rgf"),
         }
 
     if reaproveitados:
@@ -419,6 +677,11 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
     ]
     if base["fpmSerie"]:
         fontes.append({"id": "tesouro-transferencias", "nome": "Transferências constitucionais", "orgao": "Tesouro Transparente", "periodicidade": "Mensal", "ultimaAtualizacao": hoje})
+    fontes.append({"id": "siconfi-rgf", "nome": "SICONFI (Relatório de Gestão Fiscal)", "orgao": "Secretaria do Tesouro Nacional", "periodicidade": "Quadrimestral", "ultimaAtualizacao": hoje})
+    if capag_mun:
+        fontes.append({"id": "capag", "nome": "Capacidade de Pagamento (CAPAG)", "orgao": "Tesouro Transparente", "periodicidade": "Anual", "ultimaAtualizacao": hoje})
+    if emendas:
+        fontes.append({"id": "emendas", "nome": "Emendas parlamentares pagas", "orgao": "Tesouro Transparente", "periodicidade": "Mensal", "ultimaAtualizacao": hoje})
 
     total_ibge = len(base["municipios"])
     cobertura = "Completa" if not sem_dados and base["fpmSerie"] else "Parcial"
@@ -446,18 +709,26 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         "indicadoresSocio": indicadores_socio,
         "fontesDados": fontes,
     }
-    return indice, detalhes, build_sitemap(resumos, hoje)
+    if capag_posicao:
+        indice["metadata"]["capagPosicao"] = capag_posicao
+    if emendas:
+        indice["metadata"]["emendasAno"] = ano_emendas
+    estados = None
+    if base.get("estados"):
+        estados = build_estados_publicacao(base, estados_parte, resumos, sem_dados, anterior=anterior)
+    return indice, detalhes, build_sitemap(resumos, hoje, [e["uf"] for e in base.get("estados", [])]), estados
 
 
-def build_sitemap(resumos: list[dict], hoje: str) -> str:
-    paginas = ["", "municipios", "mapa", "ranking", "comparador", "receitas", "despesas", "fpm", "indicadores", "alertas", "metodologia"]
+def build_sitemap(resumos: list[dict], hoje: str, ufs: list[str] | None = None) -> str:
+    paginas = ["", "municipios", "contas", "quem-financia", "estados", "mapa", "ranking", "comparador", "receitas", "despesas", "fpm", "indicadores", "alertas", "metodologia"]
     urls = [f"{SITE_URL}/{p}" for p in paginas]
+    urls += [f"{SITE_URL}/estados/{uf.lower()}" for uf in ufs or []]
     urls += [f"{SITE_URL}/municipios/{r['codigoIbge']}-{slugify(r['nome'])}" for r in resumos]
     body = "".join(f"<url><loc>{u}</loc><lastmod>{hoje}</lastmod></url>\n" for u in urls)
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
 
 
-def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Path, sitemap_path: Path | None) -> None:
+def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Path, sitemap_path: Path | None, estados: dict | None = None) -> None:
     municipios_dir = out_dir / "municipios"
     municipios_dir.mkdir(parents=True, exist_ok=True)
     for codigo, detalhe in detalhes.items():
@@ -467,6 +738,8 @@ def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Pat
         if path.stem not in detalhes:
             path.unlink()
     write_json(out_dir / "indice.json", indice)
+    if estados:
+        write_json(out_dir / "estados.json", estados)
     if sitemap_path:
         sitemap_path.write_text(sitemap, encoding="utf-8")
 
@@ -492,9 +765,15 @@ def main(argv: list[str] | None = None) -> int:
     p_uf.add_argument("--workers", type=int, default=3)
     p_uf.add_argument("--out", required=True)
 
+    p_est = sub.add_parser("estados", help="SICONFI dos 27 governos estaduais")
+    p_est.add_argument("--base", required=True)
+    p_est.add_argument("--data-dir", default="", help="Pasta publicada (lê o cache de estados.json)")
+    p_est.add_argument("--out", required=True)
+
     p_pub = sub.add_parser("publicar", help="Junta as partes e grava os arquivos do site")
     p_pub.add_argument("--base", required=True)
     p_pub.add_argument("--partes", nargs="+", required=True)
+    p_pub.add_argument("--estados", default="", help="Saída da etapa estados (opcional)")
     p_pub.add_argument("--out-dir", required=True)
     p_pub.add_argument("--sitemap", default="")
     p_pub.add_argument("--minimo", type=int, default=1, help="Falha se publicar menos municípios que isso")
@@ -517,13 +796,21 @@ def main(argv: list[str] | None = None) -> int:
         write_json(Path(args.out), build_uf(read_json(Path(args.base)), args.uf.upper(), data_dir=data_dir, workers=args.workers))
         return 0
 
-    partes = [read_json(Path(p)) for p in args.partes]
-    indice, detalhes, sitemap = build_publicacao(read_json(Path(args.base)), partes, anterior=Path(args.out_dir))
+    if args.etapa == "estados":
+        data_dir = Path(args.data_dir) if args.data_dir else None
+        write_json(Path(args.out), build_estados(read_json(Path(args.base)), data_dir=data_dir))
+        return 0
+
+    partes = [read_json(Path(p)) for p in args.partes if Path(p).exists()]
+    estados_parte = read_json(Path(args.estados)) if args.estados and Path(args.estados).exists() else None
+    indice, detalhes, sitemap, estados = build_publicacao(
+        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte
+    )
     publicados = indice["metadata"]["municipiosComDados"]
     if publicados < args.minimo:
         log.error("Só %d municípios com dados (mínimo %d); nada publicado.", publicados, args.minimo)
         return 1
-    publicar(indice, detalhes, sitemap, Path(args.out_dir), Path(args.sitemap) if args.sitemap else None)
+    publicar(indice, detalhes, sitemap, Path(args.out_dir), Path(args.sitemap) if args.sitemap else None, estados)
     log.info("Publicados %d municípios (%d sem DCA) em %s", publicados, len(indice["semDados"]), args.out_dir)
     return 0
 

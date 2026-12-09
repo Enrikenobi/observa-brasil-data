@@ -67,6 +67,14 @@ ORIGEM_CONTAS: dict[str, list[str]] = {
     "Royalties": ["RO1.7.1.2.00.0.0", "RO1.7.2.2.00.0.0"],
 }
 TOTAL_RECEITAS = "ReceitasExcetoIntraOrcamentarias"
+# "De onde vem cada R$ 100": blocos da receita líquida por quem paga.
+FONTE_CONTAS: dict[str, list[str]] = {
+    "uniao": ["RO1.7.1.0.00.0.0", "RO2.4.1.0.00.0.0"],
+    "estado": ["RO1.7.2.0.00.0.0", "RO2.4.2.0.00.0.0"],
+    # Fundeb: fundo estadual formado por impostos do estado e dos municípios, redistribuído por aluno.
+    "fundeb": ["RO1.7.5.1.00.0.0"],
+    "emprestimos": ["RO2.1.0.0.00.0.0"],
+}
 RECEITA_PROPRIA_CONTAS = [
     "RO1.1.0.0.00.0.0",  # impostos, taxas e contribuições de melhoria
     "RO1.2.0.0.00.0.0",  # contribuições
@@ -87,10 +95,15 @@ def summarize_receitas(rows: list[dict]) -> dict | None:
         origem: sum(net.get(code, 0.0) for code in codes) for origem, codes in ORIGEM_CONTAS.items()
     }
     origens["Outras"] = max(0.0, total - sum(origens.values()))
+    propria = sum(net.get(code, 0.0) for code in RECEITA_PROPRIA_CONTAS)
+    fontes = {"propria": propria}
+    fontes.update({fonte: sum(net.get(code, 0.0) for code in codes) for fonte, codes in FONTE_CONTAS.items()})
+    fontes["outras"] = total - sum(fontes.values())
     return {
         "total": total,
         "origens": origens,
-        "receitaPropria": sum(net.get(code, 0.0) for code in RECEITA_PROPRIA_CONTAS),
+        "receitaPropria": propria,
+        "fontes": fontes,
     }
 
 
@@ -114,6 +127,7 @@ COLUNA_DESPESA = "Despesas Empenhadas"
 
 def summarize_despesas(rows: list[dict]) -> dict | None:
     total = None
+    legislativa = 0.0
     funcoes: dict[str, float] = {}
     for row in rows:
         if row.get("coluna") != COLUNA_DESPESA:
@@ -124,13 +138,80 @@ def summarize_despesas(rows: list[dict]) -> dict | None:
             total = valor
             continue
         match = FUNCAO_RE.match(conta)
+        if match and match.group(1) == "01":
+            legislativa += valor
         if match and match.group(1) in FUNCAO_MAP:
             key = FUNCAO_MAP[match.group(1)]
             funcoes[key] = funcoes.get(key, 0.0) + valor
     if total is None:
         return None
     funcoes["Outras"] = max(0.0, total - sum(funcoes.values()))
-    return {"total": total, "funcoes": funcoes}
+    # Função 01 (Legislativa): o custo da câmara, usado em "a receita própria paga a estrutura?".
+    return {"total": total, "funcoes": funcoes, "legislativa": legislativa}
+
+
+# --------------------------------------------------------------------------- RGF
+
+def rgf_periodicidade(extrato: list[dict]) -> str:
+    """Q (quadrimestral, RGF completo) ou S (semestral, RGF Simplificado), pelo extrato da prefeitura."""
+    for item in extrato:
+        if "Prefeitura" in (item.get("instituicao") or "") and (item.get("entregavel") or "").startswith("Relatório de Gestão Fiscal"):
+            return item.get("periodicidade") or "Q"
+    return "Q"
+
+
+def fetch_rgf(codigo: str, ano: int, periodicidade: str = "Q", esfera: str = "M") -> list[dict]:
+    """RGF do último período do ano (3º quadrimestre ou 2º semestre), Poder Executivo, todos os anexos."""
+    params = {
+        "an_exercicio": ano,
+        "in_periodicidade": periodicidade,
+        "nr_periodo": 3 if periodicidade == "Q" else 2,
+        "co_tipo_demonstrativo": "RGF" if periodicidade == "Q" else "RGF Simplificado",
+        "co_esfera": esfera,
+        "co_poder": "E",
+        "id_ente": codigo,
+    }
+    rows = fetch_paginated("rgf", params)
+    if rows or periodicidade != "Q":
+        return rows
+    # Alguns entes só respondem com o anexo explícito.
+    out: list[dict] = []
+    for anexo in ("RGF-Anexo 01", "RGF-Anexo 02", "RGF-Anexo 05"):
+        out.extend(fetch_paginated("rgf", {**params, "no_anexo": anexo}))
+    return out
+
+
+def summarize_rgf(rows: list[dict]) -> dict | None:
+    """Pessoal sobre a RCL, caixa livre depois dos restos a pagar e dívida, em reais e %."""
+    out: dict[str, float] = {}
+    divida: dict[str, float] = {}
+    for row in rows:
+        cod = row.get("cod_conta") or ""
+        coluna = row.get("coluna") or ""
+        conta = (row.get("conta") or "").strip()
+        anexo = row.get("anexo") or ""
+        try:
+            valor = float(row.get("valor"))
+        except (TypeError, ValueError):
+            continue
+        if anexo == "RGF-Anexo 01":
+            if cod == "DespesaComPessoalTotal":
+                out["pessoalPct" if coluna.startswith("%") else "pessoal"] = valor
+            elif cod == "LimiteMaximoDespesaComPessoalTotal" and coluna.startswith("%"):
+                out["pessoalLimitePct"] = valor
+            elif cod == "ReceitaCorrenteLiquidaAjustada":
+                out["rcl"] = valor
+        elif anexo == "RGF-Anexo 05" and cod == "DisponibilidadeDeCaixaLiquidaAposRP":
+            if conta.startswith("TOTAL DOS RECURSOS NÃO VINCULADOS"):
+                out["caixaLivre"] = valor
+            elif conta.startswith("TOTAL (IV)"):
+                out["caixaTotal"] = valor
+        elif anexo == "RGF-Anexo 02" and cod == "PercentualDaDCLSobreARCL" and coluna.startswith("Até o"):
+            divida[coluna] = valor
+    if divida:
+        # A última coluna "Até o 3º Quadrimestre" / "Até o 2º Semestre" é o fim do ano.
+        out["dividaPct"] = divida[max(divida)]
+    return out or None
 
 
 # --------------------------------------------------------------------------- pontualidade
