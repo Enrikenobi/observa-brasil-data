@@ -13,6 +13,9 @@ import {
   AlertTriangle,
   FileText,
   BookOpen,
+  Scale,
+  HandCoins,
+  Landmark,
 } from "lucide-react";
 
 import {
@@ -37,6 +40,14 @@ const groups = [
       { title: "Ranking Nacional", url: "/ranking", icon: Trophy },
       { title: "Mapa Interativo", url: "/mapa", icon: Map },
       { title: "Comparador", url: "/comparador", icon: GitCompare },
+    ],
+  },
+  {
+    label: "Contas Públicas",
+    items: [
+      { title: "Quem gasta mais", url: "/contas", icon: Scale },
+      { title: "Quem financia", url: "/quem-financia", icon: HandCoins },
+      { title: "Estados", url: "/estados", icon: Landmark },
     ],
   },
   {

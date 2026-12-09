@@ -12,15 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertasRouteImport } from './routes/alertas'
 import { Route as ComparadorRouteImport } from './routes/comparador'
+import { Route as ContasRouteImport } from './routes/contas'
 import { Route as ContratosRouteImport } from './routes/contratos'
 import { Route as DespesasRouteImport } from './routes/despesas'
 import { Route as FpmRouteImport } from './routes/fpm'
 import { Route as IndicadoresRouteImport } from './routes/indicadores'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as MetodologiaRouteImport } from './routes/metodologia'
+import { Route as QuemFinanciaRouteImport } from './routes/quem-financia'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as EstadosIndexRouteImport } from './routes/estados/index'
+import { Route as EstadosUfRouteImport } from './routes/estados/$uf'
 import { Route as MunicipiosIndexRouteImport } from './routes/municipios/index'
 import { Route as MunicipiosIdRouteImport } from './routes/municipios/$id'
 
@@ -37,6 +41,11 @@ const AlertasRoute = AlertasRouteImport.update({
 const ComparadorRoute = ComparadorRouteImport.update({
   id: '/comparador',
   path: '/comparador',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContasRoute = ContasRouteImport.update({
+  id: '/contas',
+  path: '/contas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContratosRoute = ContratosRouteImport.update({
@@ -69,6 +78,11 @@ const MetodologiaRoute = MetodologiaRouteImport.update({
   path: '/metodologia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuemFinanciaRoute = QuemFinanciaRouteImport.update({
+  id: '/quem-financia',
+  path: '/quem-financia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RankingRoute = RankingRouteImport.update({
   id: '/ranking',
   path: '/ranking',
@@ -82,6 +96,16 @@ const ReceitasRoute = ReceitasRouteImport.update({
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EstadosIndexRoute = EstadosIndexRouteImport.update({
+  id: '/estados/',
+  path: '/estados/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EstadosUfRoute = EstadosUfRouteImport.update({
+  id: '/estados/$uf',
+  path: '/estados/$uf',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MunicipiosIndexRoute = MunicipiosIndexRouteImport.update({
@@ -99,32 +123,40 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alertas': typeof AlertasRoute
   '/comparador': typeof ComparadorRoute
+  '/contas': typeof ContasRoute
   '/contratos': typeof ContratosRoute
   '/despesas': typeof DespesasRoute
   '/fpm': typeof FpmRoute
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
+  '/quem-financia': typeof QuemFinanciaRoute
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/estados/': typeof EstadosIndexRoute
   '/municipios/': typeof MunicipiosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alertas': typeof AlertasRoute
   '/comparador': typeof ComparadorRoute
+  '/contas': typeof ContasRoute
   '/contratos': typeof ContratosRoute
   '/despesas': typeof DespesasRoute
   '/fpm': typeof FpmRoute
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
+  '/quem-financia': typeof QuemFinanciaRoute
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/estados': typeof EstadosIndexRoute
   '/municipios': typeof MunicipiosIndexRoute
 }
 export interface FileRoutesById {
@@ -132,16 +164,20 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alertas': typeof AlertasRoute
   '/comparador': typeof ComparadorRoute
+  '/contas': typeof ContasRoute
   '/contratos': typeof ContratosRoute
   '/despesas': typeof DespesasRoute
   '/fpm': typeof FpmRoute
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
+  '/quem-financia': typeof QuemFinanciaRoute
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/estados/': typeof EstadosIndexRoute
   '/municipios/': typeof MunicipiosIndexRoute
 }
 export interface FileRouteTypes {
@@ -150,48 +186,60 @@ export interface FileRouteTypes {
     | '/'
     | '/alertas'
     | '/comparador'
+    | '/contas'
     | '/contratos'
     | '/despesas'
     | '/fpm'
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
+    | '/quem-financia'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/estados/$uf'
     | '/municipios/$id'
+    | '/estados/'
     | '/municipios/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/alertas'
     | '/comparador'
+    | '/contas'
     | '/contratos'
     | '/despesas'
     | '/fpm'
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
+    | '/quem-financia'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/estados/$uf'
     | '/municipios/$id'
+    | '/estados'
     | '/municipios'
   id:
     | '__root__'
     | '/'
     | '/alertas'
     | '/comparador'
+    | '/contas'
     | '/contratos'
     | '/despesas'
     | '/fpm'
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
+    | '/quem-financia'
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/estados/$uf'
     | '/municipios/$id'
+    | '/estados/'
     | '/municipios/'
   fileRoutesById: FileRoutesById
 }
@@ -199,16 +247,20 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlertasRoute: typeof AlertasRoute
   ComparadorRoute: typeof ComparadorRoute
+  ContasRoute: typeof ContasRoute
   ContratosRoute: typeof ContratosRoute
   DespesasRoute: typeof DespesasRoute
   FpmRoute: typeof FpmRoute
   IndicadoresRoute: typeof IndicadoresRoute
   MapaRoute: typeof MapaRoute
   MetodologiaRoute: typeof MetodologiaRoute
+  QuemFinanciaRoute: typeof QuemFinanciaRoute
   RankingRoute: typeof RankingRoute
   ReceitasRoute: typeof ReceitasRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  EstadosUfRoute: typeof EstadosUfRoute
   MunicipiosIdRoute: typeof MunicipiosIdRoute
+  EstadosIndexRoute: typeof EstadosIndexRoute
   MunicipiosIndexRoute: typeof MunicipiosIndexRoute
 }
 
@@ -233,6 +285,13 @@ declare module '@tanstack/react-router' {
       path: '/comparador'
       fullPath: '/comparador'
       preLoaderRoute: typeof ComparadorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contas': {
+      id: '/contas'
+      path: '/contas'
+      fullPath: '/contas'
+      preLoaderRoute: typeof ContasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contratos': {
@@ -277,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MetodologiaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quem-financia': {
+      id: '/quem-financia'
+      path: '/quem-financia'
+      fullPath: '/quem-financia'
+      preLoaderRoute: typeof QuemFinanciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ranking': {
       id: '/ranking'
       path: '/ranking'
@@ -296,6 +362,20 @@ declare module '@tanstack/react-router' {
       path: '/relatorios'
       fullPath: '/relatorios'
       preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/estados/': {
+      id: '/estados/'
+      path: '/estados'
+      fullPath: '/estados/'
+      preLoaderRoute: typeof EstadosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/estados/$uf': {
+      id: '/estados/$uf'
+      path: '/estados/$uf'
+      fullPath: '/estados/$uf'
+      preLoaderRoute: typeof EstadosUfRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/municipios/': {
@@ -319,16 +399,20 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlertasRoute: AlertasRoute,
   ComparadorRoute: ComparadorRoute,
+  ContasRoute: ContasRoute,
   ContratosRoute: ContratosRoute,
   DespesasRoute: DespesasRoute,
   FpmRoute: FpmRoute,
   IndicadoresRoute: IndicadoresRoute,
   MapaRoute: MapaRoute,
   MetodologiaRoute: MetodologiaRoute,
+  QuemFinanciaRoute: QuemFinanciaRoute,
   RankingRoute: RankingRoute,
   ReceitasRoute: ReceitasRoute,
   RelatoriosRoute: RelatoriosRoute,
+  EstadosUfRoute: EstadosUfRoute,
   MunicipiosIdRoute: MunicipiosIdRoute,
+  EstadosIndexRoute: EstadosIndexRoute,
   MunicipiosIndexRoute: MunicipiosIndexRoute,
 }
 export const routeTree = rootRouteImport

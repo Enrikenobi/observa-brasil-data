@@ -36,3 +36,15 @@ export function normalizeSearch(value: string) {
     .toLowerCase()
     .trim();
 }
+
+// Valor em reais -> forma curta para leitura rápida: "R$ 1,2 bi", "R$ 3,4 mi", "R$ 850 mil".
+export function formatReais(reais: number) {
+  const fmt = (v: number, digits: number) =>
+    v.toLocaleString("pt-BR", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  const abs = Math.abs(reais);
+  const sinal = reais < 0 ? "-" : "";
+  if (abs >= 1e9) return `${sinal}R$ ${fmt(abs / 1e9, 1)} bi`;
+  if (abs >= 1e6) return `${sinal}R$ ${fmt(abs / 1e6, 1)} mi`;
+  if (abs >= 1e4) return `${sinal}R$ ${fmt(abs / 1e3, 0)} mil`;
+  return `${sinal}R$ ${fmt(abs, 0)}`;
+}
