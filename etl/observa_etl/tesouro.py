@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import re
 
 from .http import fetch_bytes, fetch_json
@@ -67,8 +68,13 @@ def parse_fpm_csv(raw: bytes, wanted: dict[tuple[str, str], str]) -> dict[tuple[
 
 
 def fetch_fpm_mensal(municipios: list[dict], months: int = 12) -> dict[tuple[int, int], dict[str, dict[str, float]]]:
-    wanted = {(normalize_name(m["nome"]), m["uf"]): m["codigo"] for m in municipios}
+    wanted = {(normalize_name(m["nome"]), m["uf"]): m["id"] for m in municipios}
     merged: dict[tuple[int, int], dict[str, dict[str, float]]] = {}
     for _, url in list_monthly_resources(months):
         merged.update(parse_fpm_csv(fetch_bytes(url), wanted))
-    return dict(sorted(merged.items())[-months:])
+    result = dict(sorted(merged.items())[-months:])
+    found = {codigo for por_mun in result.values() for codigo in por_mun}
+    missing = [nome for (nome, uf), codigo in wanted.items() if codigo not in found]
+    if missing:
+        logging.getLogger("observa_etl").warning("FPM sem correspondência no CSV: %s", ", ".join(missing))
+    return result
