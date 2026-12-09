@@ -11,9 +11,6 @@ on:
       ano_base:
         description: "Último exercício da DCA a tentar (padrão: ano passado)"
         required: false
-  push:
-    branches: ["claude/project-thread-gg9the"]
-    paths: ["etl/**", ".github/workflows/etl.yml"]
 
 permissions:
   contents: write
