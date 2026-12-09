@@ -8,7 +8,23 @@ import { useObservaDataSource } from "@/hooks/use-observa-data";
 export function DataSourceBanner() {
   const { retry, source } = useObservaDataSource();
 
-  if (source.kind === "api") return null;
+  if (source.kind === "api") {
+    // PIB, indicadores sociais e score ainda são gerados em src/lib/analytics.ts
+    // a partir de sementes sintéticas, mesmo com a API ativa. Remover este aviso
+    // só quando esses valores vierem de fontes oficiais.
+    return (
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground md:px-6 lg:px-8"
+      >
+        <AlertTriangle className="h-4 w-4 shrink-0" />
+        <span className="flex-1">
+          Receitas, despesas e contratos vêm da API. PIB, indicadores sociais, score e alertas
+          derivados ainda são simulados e não devem ser usados em análises.
+        </span>
+      </div>
+    );
+  }
 
   const isFallback = source.isFallback;
 

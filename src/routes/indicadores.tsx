@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { indicadoresSocio } from "@/lib/observa-data";
+import { useIndicadoresSocioData } from "@/hooks/use-observa-data";
 import { TrendingUp, TrendingDown } from "lucide-react";
 
 export const Route = createFileRoute("/indicadores")({
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/indicadores")({
 });
 
 function IndicadoresPage() {
+  const indicadoresSocio = useIndicadoresSocioData();
   return (
     <div className="flex flex-col gap-6">
       <PageHeader

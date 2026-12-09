@@ -329,3 +329,13 @@ export function useObservaDataSource() {
   const retry = useObservaDataRetry(query.refetch);
   return { retry, source: query.data.source };
 }
+
+export function useIndicadoresSocioData() {
+  const query = useObservaDomainQuery();
+  return query.data.data.indicadoresSocio;
+}
+
+export function useFontesDadosData() {
+  const query = useObservaDomainQuery();
+  return query.data.data.fontesDados;
+}

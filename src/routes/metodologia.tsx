@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { fontesDados } from "@/lib/observa-data";
+import { useFontesDadosData } from "@/hooks/use-observa-data";
 
 export const Route = createFileRoute("/metodologia")({
   head: () => ({
@@ -89,6 +89,7 @@ function FormulaCard({
 }
 
 function MetodologiaPage() {
+  const fontesDados = useFontesDadosData();
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
