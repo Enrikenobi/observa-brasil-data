@@ -65,9 +65,14 @@ def collect_dca(codigo: str, anos: list[int]) -> dict[int, dict]:
     return out
 
 
+# A partir de 2022 o ementário de receitas dos municípios usa os códigos de
+# ORIGEM_CONTAS; antes disso o FPM aparecia em outra conta e sairia zerado.
+PRIMEIRO_ANO_EMENTARIO = 2022
+
+
 def build_snapshot(pairs: list[tuple[str, str]], *, ano_base: int, anos_historico: int = 5, meses_fpm: int = 12) -> dict:
     hoje = date.today().isoformat()
-    anos = list(range(ano_base - anos_historico + 1, ano_base + 1))
+    anos = list(range(max(ano_base - anos_historico + 1, PRIMEIRO_ANO_EMENTARIO), ano_base + 1))
 
     log.info("Resolvendo %d municípios no IBGE", len(pairs))
     municipios_ibge = ibge.resolve_municipios(pairs)
