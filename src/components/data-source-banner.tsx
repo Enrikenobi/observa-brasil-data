@@ -30,6 +30,18 @@ export function DataSourceBanner() {
     );
   }
 
+  if (source.isPending) {
+    return (
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground md:px-6 lg:px-8"
+      >
+        <RefreshCw className="h-4 w-4 shrink-0 animate-spin" />
+        <span className="flex-1">Carregando dados públicos oficiais…</span>
+      </div>
+    );
+  }
+
   const isFallback = source.isFallback;
 
   return (
