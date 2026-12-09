@@ -37,7 +37,10 @@ async function fetchJson(path: string, options: FetchOptions = {}) {
 
 export const observaApi = {
   async getSnapshot(options?: FetchOptions) {
-    const payload = await fetchJson("/snapshot", options);
+    // Uma URL terminada em .json aponta direto para o arquivo estático gerado
+    // pelo ETL (ex.: /data/snapshot.json); qualquer outra é a base da API.
+    const path = getObservaApiBaseUrl()?.endsWith(".json") ? "" : "/snapshot";
+    const payload = await fetchJson(path, options);
     return adaptApiSnapshot(payload);
   },
 };

@@ -1,0 +1,19 @@
+{
+  "_comentario": "Municípios monitorados. A chave em todo o snapshot é o código IBGE de 7 dígitos, resolvido pelo ETL a partir de nome + UF. Brasília fica de fora porque o DF presta contas ao SICONFI como estado.",
+  "municipios": [
+    ["Rio Branco", "AC"], ["Maceió", "AL"], ["Macapá", "AP"], ["Manaus", "AM"], ["Salvador", "BA"],
+    ["Fortaleza", "CE"], ["Vitória", "ES"], ["Goiânia", "GO"], ["São Luís", "MA"], ["Cuiabá", "MT"],
+    ["Campo Grande", "MS"], ["Belo Horizonte", "MG"], ["Belém", "PA"], ["João Pessoa", "PB"],
+    ["Curitiba", "PR"], ["Recife", "PE"], ["Teresina", "PI"], ["Rio de Janeiro", "RJ"], ["Natal", "RN"],
+    ["Porto Alegre", "RS"], ["Porto Velho", "RO"], ["Boa Vista", "RR"], ["Florianópolis", "SC"],
+    ["São Paulo", "SP"], ["Aracaju", "SE"], ["Palmas", "TO"],
+    ["Campinas", "SP"], ["Santos", "SP"], ["Ribeirão Preto", "SP"], ["São Bernardo do Campo", "SP"],
+    ["Niterói", "RJ"], ["Petrópolis", "RJ"], ["Uberlândia", "MG"], ["Juiz de Fora", "MG"],
+    ["Feira de Santana", "BA"], ["Ilhéus", "BA"], ["Caxias do Sul", "RS"], ["Pelotas", "RS"],
+    ["Londrina", "PR"], ["Maringá", "PR"], ["Foz do Iguaçu", "PR"], ["Olinda", "PE"], ["Caruaru", "PE"],
+    ["Sobral", "CE"], ["Juazeiro do Norte", "CE"], ["Marabá", "PA"], ["Santarém", "PA"],
+    ["Joinville", "SC"], ["Blumenau", "SC"], ["Anápolis", "GO"], ["Rio Verde", "GO"],
+    ["Imperatriz", "MA"], ["Bacabal", "MA"], ["Parintins", "AM"], ["Manacapuru", "AM"],
+    ["Vila Velha", "ES"], ["Cariacica", "ES"], ["Campina Grande", "PB"], ["Patos", "PB"], ["Mossoró", "RN"]
+  ]
+}

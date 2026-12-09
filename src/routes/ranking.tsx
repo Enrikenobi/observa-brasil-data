@@ -20,8 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useMunicipiosData } from "@/hooks/use-observa-data";
-import { getMunicipioAnalytics } from "@/lib/analytics";
+import { useMunicipiosData, useReceitasByMunicipio } from "@/hooks/use-observa-data";
+import { getMunicipioAnalytics, type MunicipioAnalytics } from "@/lib/analytics";
 import { formatBRL, type Municipio } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/ranking")({
@@ -44,17 +44,20 @@ function RankingPage() {
   const [uf, setUf] = useState("todas");
   const [regiao, setRegiao] = useState("todas");
   const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
+  const receitasByMunicipio = useReceitasByMunicipio();
 
   const rankingRows = useMemo(() => {
-    return municipios.map((municipio) => {
-      const analytics = getMunicipioAnalytics(municipio);
-      return {
-        municipio,
-        analytics,
-        value: getRankingMetricValue(municipio, ind),
-      };
-    });
-  }, [ind, municipios]);
+    return municipios
+      .map((municipio) => {
+        const analytics = getMunicipioAnalytics(municipio, { receitasByMunicipio });
+        return {
+          municipio,
+          analytics,
+          value: getRankingMetricValue(municipio, analytics, ind),
+        };
+      })
+      .filter((row): row is typeof row & { value: number } => row.value !== null);
+  }, [ind, municipios, receitasByMunicipio]);
 
   const ufs = Array.from(new Set(municipios.map((m) => m.uf))).sort();
   const regioes = Array.from(new Set(rankingRows.map((row) => row.analytics.regiao))).sort();
@@ -263,9 +266,13 @@ const rankingMetrics = [
 type RankingMetric = (typeof rankingMetrics)[number];
 type RankingMetricKey = RankingMetric["key"];
 
-function getRankingMetricValue(municipio: Municipio, metric: RankingMetricKey) {
-  const analytics = getMunicipioAnalytics(municipio);
-  const values: Record<RankingMetricKey, number> = {
+// null quando o indicador não tem dado para o município (fica fora do ranking).
+function getRankingMetricValue(
+  municipio: Municipio,
+  analytics: MunicipioAnalytics,
+  metric: RankingMetricKey,
+) {
+  const values: Record<RankingMetricKey, number | null> = {
     score: analytics.score,
     gestaoFiscal: analytics.scoreBreakdown.gestaoFiscal,
     educacao: analytics.scoreBreakdown.educacao,

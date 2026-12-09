@@ -10,6 +10,9 @@ export type ObservaDataSourceInfo = {
   requestedMode: ObservaDataSourceMode;
   apiBaseUrl?: string;
   isFallback: boolean;
+  // Preenchidos quando o snapshot vem do ETL de dados públicos.
+  simulatedFields?: string[];
+  fiscalYear?: number;
 };
 
 export const mockDataSource = {
@@ -35,11 +38,13 @@ export function getApiDataSource(metadata: SnapshotMetadata): ObservaDataSourceI
   return {
     coverage: metadata.cobertura,
     kind: "api",
-    label: "API Observa Brasil",
+    label: metadata.fontes?.length ? "Dados públicos oficiais" : "API Observa Brasil",
     updatedAt: metadata.dataAtualizacao,
     requestedMode: "api",
     apiBaseUrl: getObservaApiBaseUrl(),
     isFallback: false,
+    simulatedFields: metadata.camposSimulados,
+    fiscalYear: metadata.exercicioFiscal,
   };
 }
 

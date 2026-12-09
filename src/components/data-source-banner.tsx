@@ -9,9 +9,10 @@ export function DataSourceBanner() {
   const { retry, source } = useObservaDataSource();
 
   if (source.kind === "api") {
-    // PIB, indicadores sociais e score ainda são gerados em src/lib/analytics.ts
-    // a partir de sementes sintéticas, mesmo com a API ativa. Remover este aviso
-    // só quando esses valores vierem de fontes oficiais.
+    // O snapshot do ETL lista em metadata.camposSimulados o que ainda não tem
+    // fonte oficial. Remover este aviso só quando essa lista ficar vazia.
+    const simulated = source.simulatedFields;
+    if (simulated && simulated.length === 0) return null;
     return (
       <div
         role="status"
@@ -19,8 +20,11 @@ export function DataSourceBanner() {
       >
         <AlertTriangle className="h-4 w-4 shrink-0" />
         <span className="flex-1">
-          Receitas, despesas e contratos vêm da API. PIB, indicadores sociais, score e alertas
-          derivados ainda são simulados e não devem ser usados em análises.
+          {simulated
+            ? `População, PIB, receitas, despesas e FPM vêm do IBGE, do SICONFI e do Tesouro${
+                source.fiscalYear ? ` (exercício ${source.fiscalYear})` : ""
+              }. Ainda sem fonte oficial, simulados ou ausentes: ${simulated.join(", ")}.`
+            : "Receitas, despesas e contratos vêm da API. PIB, indicadores sociais, score e alertas derivados ainda são simulados e não devem ser usados em análises."}
         </span>
       </div>
     );

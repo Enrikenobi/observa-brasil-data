@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import {
   getGlobalAnalyticAlerts,
@@ -34,11 +34,24 @@ function toError(error: unknown) {
   return error instanceof Error ? error : new Error("Falha ao carregar dados.");
 }
 
+const noopSubscribe = () => () => {};
+
+// false no SSR e durante a hidratação, true depois. Evita que o snapshot já
+// carregado no cliente divirja do HTML do servidor (que usa os dados iniciais).
+function useIsHydrated() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 function useObservaDomainQuery() {
   const requestedMode = getObservaDataSourceMode();
   const apiBaseUrl = getObservaApiBaseUrl();
+  const isHydrated = useIsHydrated();
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ["observa-domain-data", requestedMode, apiBaseUrl ?? ""],
     queryFn: getObservaDomainData,
     initialData: getInitialObservaDomainData,
@@ -47,6 +60,9 @@ function useObservaDomainQuery() {
     initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
   });
+
+  const initial = useMemo(() => getInitialObservaDomainData(), []);
+  return isHydrated ? query : { ...query, data: initial };
 }
 
 function repositoryState<T>(
@@ -321,6 +337,15 @@ export function useMunicipalFinanceData() {
         retry,
       ),
     [query.data, query.error, query.isLoading, retry],
+  );
+}
+
+// Receitas reais por município, para as telas que calculam analytics em lista.
+export function useReceitasByMunicipio() {
+  const query = useObservaDomainQuery();
+  return useMemo(
+    () => buildReceitasByMunicipio(query.data.data.receitasMunicipais),
+    [query.data.data.receitasMunicipais],
   );
 }
 

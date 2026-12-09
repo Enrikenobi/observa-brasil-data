@@ -104,7 +104,7 @@ function getHistoricoForScope(
     };
     current.receita += row.receita;
     current.despesa += row.despesa;
-    current.score += row.score;
+    current.score += row.score ?? 0;
     byYear.set(row.exercicio, current);
   });
 
@@ -131,7 +131,9 @@ function DespesasPage() {
     municipioId === "todos"
       ? municipios.reduce((sum, municipio) => sum + municipio.receita, 0)
       : (selectedMunicipio?.receita ?? 0);
-  const pessoal = despesas.find((despesa) => despesa.funcao === "Pessoal")?.valor ?? 0;
+  // Nos dados do SICONFI, "Pessoal" é natureza de despesa, não função: fica sem linha própria.
+  const pessoalRow = despesas.find((despesa) => despesa.funcao === "Pessoal");
+  const pessoal = pessoalRow?.valor ?? 0;
   const educacao = despesas.find((despesa) => despesa.funcao === "Educação")?.valor ?? 0;
   const saude = despesas.find((despesa) => despesa.funcao === "Saúde")?.valor ?? 0;
   const investimentos = despesas
@@ -211,10 +213,10 @@ function DespesasPage() {
         />
         <KpiCard
           label="Pessoal"
-          value={`${pessoalPct}%`}
+          value={pessoalRow ? `${pessoalPct}%` : "—"}
           icon={Users}
-          hint={formatBRL(pessoal)}
-          delta={{ value: "limite ref. 54%", positive: pessoalPct < 54 }}
+          hint={pessoalRow ? formatBRL(pessoal) : "Sem dado por função no SICONFI"}
+          delta={pessoalRow ? { value: "limite ref. 54%", positive: pessoalPct < 54 } : undefined}
         />
         <KpiCard
           label="Saúde + Educação"
