@@ -18,7 +18,8 @@ function color(i: number) {
 }
 
 function textOn(i: number) {
-  return i >= 0.5 ? "#ffffff" : "var(--foreground)";
+  // Degraus claros pedem tinta escura e vice-versa (vale nos dois temas).
+  return i >= 0.5 ? "var(--map-ink-on-strong)" : "var(--map-ink-on-soft)";
 }
 
 export function BrazilMapPlaceholder({

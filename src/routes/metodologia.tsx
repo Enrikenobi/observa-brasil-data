@@ -205,7 +205,7 @@ function MetodologiaPage() {
             </div>
             <div className="mt-3 space-y-3">
               {fontesDados.map((fonte) => (
-                <div key={fonte.id} className="border-l-2 border-accent pl-3">
+                <div key={fonte.id} className="border-l-2 border-primary pl-3">
                   <div className="text-sm font-medium">{fonte.nome}</div>
                   <div className="text-xs text-muted-foreground">{fonte.orgao}</div>
                   <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">

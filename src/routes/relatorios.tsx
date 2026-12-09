@@ -145,7 +145,7 @@ function RelatoriosPage() {
                 {report.highlights.slice(0, 3).map((highlight) => (
                   <div
                     key={highlight}
-                    className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-muted-foreground"
+                    className="border-l-2 border-primary pl-3 text-xs leading-relaxed text-muted-foreground"
                   >
                     {highlight}
                   </div>

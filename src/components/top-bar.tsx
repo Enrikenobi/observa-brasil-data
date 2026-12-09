@@ -2,6 +2,7 @@ import { Search, CalendarDays } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function TopBar() {
   return (
@@ -35,6 +36,7 @@ export function TopBar() {
           <CalendarDays aria-hidden className="h-3.5 w-3.5" />
           Exercício <strong className="font-semibold text-foreground">2025</strong>
         </span>
+        <ThemeToggle />
         <Button size="icon" variant="ghost" className="md:hidden" aria-label="Buscar">
           <Search className="h-4 w-4" />
         </Button>
