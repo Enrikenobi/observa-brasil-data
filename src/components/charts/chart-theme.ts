@@ -1,3 +1,7 @@
+import { createElement } from "react";
+
+import { ChartTooltipContent } from "@/components/charts/chart-tooltip";
+
 // Tema único dos gráficos (Recharts).
 // As cores vêm de variáveis CSS definidas em src/styles.css, então claro/escuro
 // e qualquer ajuste de marca mudam em um só lugar.
@@ -63,27 +67,11 @@ export const chartGridVertical = {
   horizontal: false,
 } as const;
 
-/** Tooltip com a cara de um cartão do sistema. */
+/** Tooltip com a cara de um cartão do sistema (conteúdo próprio, ver chart-tooltip.tsx). */
 export const chartTooltip = {
-  cursor: { fill: "var(--muted)", opacity: 0.6, stroke: "var(--chart-axis)", strokeWidth: 1 },
-  contentStyle: {
-    background: "var(--popover)",
-    color: "var(--popover-foreground)",
-    border: "1px solid var(--border)",
-    borderRadius: 6,
-    boxShadow: "0 4px 16px -4px rgb(0 0 0 / 0.12)",
-    fontSize: 12,
-    padding: "8px 10px",
-  },
-  labelStyle: {
-    color: "var(--popover-foreground)",
-    fontWeight: 600,
-    marginBottom: 4,
-  },
-  itemStyle: {
-    color: "var(--popover-foreground)",
-    padding: "1px 0",
-  },
+  cursor: { fill: "var(--muted)", opacity: 0.7 },
+  content: createElement(ChartTooltipContent),
+  wrapperStyle: { outline: "none" },
 } as const;
 
 /** Cursor de linha (crosshair) para gráficos de linha/área. */

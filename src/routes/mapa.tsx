@@ -3,9 +3,9 @@ import { useState } from "react";
 
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { PageHeader } from "@/components/page-header";
-import { BrazilMapPlaceholder } from "@/components/brazil-map-placeholder";
+import { BrazilMap, UF_NOME, UF_REGIAO, type MapDatum } from "@/components/brazil-map";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getRegionalMetricValue, type GeoMetricKey } from "@/lib/analytics";
-import { useRegionalAnalyticsData } from "@/hooks/use-observa-data";
+import { useRegionalAnalyticsData, useStateAnalyticsData } from "@/hooks/use-observa-data";
 
 export const Route = createFileRoute("/mapa")({
   head: () => ({
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/mapa")({
       { title: "Mapa Interativo — Observa Brasil" },
       {
         name: "description",
-        content: "Visualização geográfica dos indicadores municipais por região.",
+        content: "Mapa do Brasil com os indicadores municipais por estado e por região.",
       },
     ],
   }),
@@ -40,27 +40,83 @@ const metricOptions = [
   { key: "alertas", label: "Alertas", suffix: "" },
 ] as const satisfies ReadonlyArray<{ key: GeoMetricKey; label: string; suffix: string }>;
 
+type Mode = "estados" | "regioes";
+
 function MapaPage() {
   const [metric, setMetric] = useState<GeoMetricKey>("score");
-  const [year, setYear] = useState("2025");
+  const [mode, setMode] = useState<Mode>("estados");
+  const [selected, setSelected] = useState<string | null>(null);
   const { data: regions, error, isLoading, retry, source } = useRegionalAnalyticsData();
+  const { data: states } = useStateAnalyticsData();
   const selectedMetric = metricOptions.find((item) => item.key === metric) ?? metricOptions[0];
-  const values = Object.fromEntries(
-    regions.map((region) => [region.regiao, getRegionalMetricValue(region, metric)]),
+  const format = (v: number) => `${Math.round(v).toLocaleString("pt-BR")}${selectedMetric.suffix}`;
+
+  const regionByName = new Map(regions.map((r) => [r.regiao, r]));
+  const stateByUf = new Map(states.map((s) => [s.uf, s]));
+
+  const mapData: Record<string, MapDatum | undefined> = Object.fromEntries(
+    Object.keys(UF_REGIAO).map((uf) => {
+      if (mode === "regioes") {
+        const region = regionByName.get(UF_REGIAO[uf]);
+        return [
+          uf,
+          region
+            ? {
+                value: getRegionalMetricValue(region, metric),
+                details: [
+                  `Média da região ${region.regiao}`,
+                  `${region.municipios} municípios monitorados`,
+                ],
+              }
+            : undefined,
+        ];
+      }
+      const state = stateByUf.get(uf);
+      return [
+        uf,
+        state
+          ? {
+              value: getRegionalMetricValue(state, metric),
+              details: [
+                `${state.municipios} ${state.municipios === 1 ? "município monitorado" : "municípios monitorados"}`,
+                `${state.alertas} ${state.alertas === 1 ? "alerta" : "alertas"}`,
+              ],
+            }
+          : undefined,
+      ];
+    }),
   );
-  const sorted = [...regions].sort(
-    (a, b) => getRegionalMetricValue(b, metric) - getRegionalMetricValue(a, metric),
-  );
-  const nationalAverage = Math.round(
-    sorted.reduce((sum, region) => sum + getRegionalMetricValue(region, metric), 0) /
-      Math.max(sorted.length, 1),
-  );
+
+  const ranking =
+    mode === "regioes"
+      ? regions.map((r) => ({
+          key: r.regiao,
+          label: r.regiao,
+          value: getRegionalMetricValue(r, metric),
+          sub: `${r.municipios} municípios · ${r.alertas} alertas`,
+          ufs: Object.keys(UF_REGIAO).filter((uf) => UF_REGIAO[uf] === r.regiao),
+        }))
+      : states.map((s) => ({
+          key: s.uf,
+          label: `${UF_NOME[s.uf] ?? s.uf} (${s.uf})`,
+          value: getRegionalMetricValue(s, metric),
+          sub: `${UF_REGIAO[s.uf] ?? ""} · ${s.municipios} municípios`,
+          ufs: [s.uf],
+        }));
+  ranking.sort((a, b) => b.value - a.value);
+  // Índices e percentuais vão de 0 a 100; alertas usam o maior valor como teto.
+  const top = metric === "alertas" ? Math.max(...ranking.map((r) => r.value), 1) : 100;
+  const average = ranking.reduce((sum, r) => sum + r.value, 0) / Math.max(ranking.length, 1);
+  const selectedRow = selected
+    ? ranking.find((r) => (mode === "regioes" ? r.ufs.includes(selected) : r.key === selected))
+    : undefined;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Mapa Interativo"
-        description="Distribuição regional dos indicadores analíticos. A futura versão usará malha municipal com Leaflet/GeoJSON."
+        eyebrow="Indicadores municipais agregados por estado ou região"
+        description="Passe o mouse (ou toque) em um estado para ver os números e clique para destacá-lo. Estados sem municípios na amostra aparecem hachurados."
       />
 
       <DataFreshness source={source} onRetry={retry} />
@@ -83,83 +139,106 @@ function MapaPage() {
 
       {!isLoading && !error && regions.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-          <Card className="p-3">
-            <BrazilMapPlaceholder values={values} valueSuffix={selectedMetric.suffix} />
+          <Card className="p-4 md:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <SegmentedControl
+                ariaLabel="Agrupar o mapa por"
+                value={mode}
+                onChange={(v) => {
+                  setMode(v);
+                  setSelected(null);
+                }}
+                options={[
+                  { value: "estados", label: "Estados" },
+                  { value: "regioes", label: "Regiões" },
+                ]}
+              />
+              <Select value={metric} onValueChange={(value) => setMetric(value as GeoMetricKey)}>
+                <SelectTrigger className="h-9 w-[200px]" aria-label="Indicador do mapa">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {metricOptions.map((option) => (
+                    <SelectItem key={option.key} value={option.key}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <BrazilMap
+              data={mapData}
+              format={format}
+              metricLabel={selectedMetric.label}
+              selected={selected}
+              onSelect={setSelected}
+            />
           </Card>
 
           <div className="flex flex-col gap-4">
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">Indicador</CardTitle>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {selectedRow
+                    ? selectedRow.label
+                    : `Média ${mode === "regioes" ? "das regiões" : "dos estados"}`}
+                </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <Select value={metric} onValueChange={(value) => setMetric(value as GeoMetricKey)}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {metricOptions.map((option) => (
-                      <SelectItem key={option.key} value={option.key}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={year} onValueChange={setYear}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2025">2025</SelectItem>
-                    <SelectItem value="2024">2024</SelectItem>
-                    <SelectItem value="2023">2023</SelectItem>
-                  </SelectContent>
-                </Select>
-                <div className="rounded-md bg-muted/40 p-3 text-sm">
-                  <div className="text-xs text-muted-foreground">Média nacional regional</div>
-                  <div className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-primary">
-                    {nationalAverage}
-                    {selectedMetric.suffix}
-                  </div>
+              <CardContent>
+                <div className="font-numeric text-3xl font-bold text-primary">
+                  {format(selectedRow ? selectedRow.value : average)}
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selectedRow
+                    ? `${selectedMetric.label} · ${selectedRow.sub}`
+                    : `${selectedMetric.label} · clique no mapa ou na lista para detalhar`}
+                </p>
+                {selectedRow && (
+                  <button
+                    type="button"
+                    className="mt-3 text-xs font-medium text-primary underline underline-offset-2"
+                    onClick={() => setSelected(null)}
+                  >
+                    Limpar seleção
+                  </button>
+                )}
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">Resumo por região</CardTitle>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold">
+                  Ranking por {mode === "regioes" ? "região" : "estado"}
+                </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                {sorted.map((region, index) => {
-                  const value = getRegionalMetricValue(region, metric);
-                  const width =
-                    metric === "alertas" ? Math.min(100, value * 10) : Math.min(100, value);
+              <CardContent className="max-h-[480px] space-y-1 overflow-y-auto pr-1 text-sm">
+                {ranking.map((row, index) => {
+                  const active = selectedRow?.key === row.key;
                   return (
-                    <div key={region.regiao} className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-muted-foreground">{region.regiao}</span>
-                        <div className="flex items-center gap-2">
-                          {index === 0 && (
-                            <Badge variant="secondary" className="text-[10px]">
-                              top
-                            </Badge>
-                          )}
-                          <span className="tabular-nums font-medium">
-                            {value}
-                            {selectedMetric.suffix}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-chart-1"
-                          style={{ width: `${width}%` }}
-                        />
-                      </div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {region.municipios} municípios monitorados · {region.alertas} alertas
-                      </div>
-                    </div>
+                    <button
+                      key={row.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelected(active ? null : row.ufs[0])}
+                      className={
+                        "grid w-full grid-cols-[1.75rem_1fr_auto] items-center gap-x-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted " +
+                        (active ? "bg-accent" : "")
+                      }
+                    >
+                      <span className="font-numeric text-xs text-muted-foreground">
+                        #{index + 1}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{row.label}</span>
+                        <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+                          <span
+                            className="block h-full rounded-full bg-chart-1"
+                            style={{ width: `${(row.value / top) * 100}%` }}
+                          />
+                        </span>
+                      </span>
+                      <span className="font-numeric text-xs font-bold">{format(row.value)}</span>
+                    </button>
                   );
                 })}
               </CardContent>

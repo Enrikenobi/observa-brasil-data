@@ -20,7 +20,7 @@ export function ChartCard({
 }) {
   return (
     <Card className={cn("flex min-w-0 flex-col gap-4 p-5 md:p-6", className)}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold leading-snug text-foreground text-balance">
             {title}

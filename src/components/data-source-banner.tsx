@@ -15,7 +15,7 @@ export function DataSourceBanner() {
     return (
       <div
         role="status"
-        className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs text-warning-ink md:px-6 lg:px-8"
+        className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 py-2 text-xs text-warning-ink px-[max(1rem,calc((100%_-_1400px)/2_+_1rem))] md:px-[max(1.5rem,calc((100%_-_1400px)/2_+_1.5rem))] lg:px-[max(2.5rem,calc((100%_-_1400px)/2_+_2.5rem))]"
       >
         <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
         <span className="flex-1">
@@ -33,8 +33,8 @@ export function DataSourceBanner() {
       role="status"
       className={
         isFallback
-          ? "flex flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/8 px-4 py-2 text-sm text-destructive md:px-6 lg:px-8"
-          : "flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs text-warning-ink md:px-6 lg:px-8"
+          ? "flex flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/8 py-2 text-sm text-destructive px-[max(1rem,calc((100%_-_1400px)/2_+_1rem))] md:px-[max(1.5rem,calc((100%_-_1400px)/2_+_1.5rem))] lg:px-[max(2.5rem,calc((100%_-_1400px)/2_+_2.5rem))]"
+          : "flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 py-2 text-xs text-warning-ink px-[max(1rem,calc((100%_-_1400px)/2_+_1rem))] md:px-[max(1.5rem,calc((100%_-_1400px)/2_+_1.5rem))] lg:px-[max(2.5rem,calc((100%_-_1400px)/2_+_2.5rem))]"
       }
     >
       <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />

@@ -1,34 +1,13 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Building2, Wallet, Receipt, AlertTriangle, Download, Filter } from "lucide-react";
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  LabelList,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
-import {
-  chartAxis,
-  chartGrid,
-  chartGridVertical,
-  chartLegend,
-  chartLine,
-  chartLineCursor,
-  chartTooltip,
-  formatAxisNumber,
-} from "@/components/charts/chart-theme";
 import { BarList } from "@/components/charts/bar-list";
 
 import { PageHeader } from "@/components/page-header";
 import { KpiCard } from "@/components/kpi-card";
 import { ChartCard } from "@/components/chart-card";
 import { SectionHeading } from "@/components/section-heading";
+import { FiscalFlowChart } from "@/components/dashboard/fiscal-flow-chart";
+import { TopMunicipiosChart } from "@/components/dashboard/top-municipios-chart";
 import { SeverityBadge } from "@/components/severity-badge";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { Button } from "@/components/ui/button";
@@ -150,33 +129,7 @@ function Dashboard() {
             description="Como o dinheiro entra e para onde vai"
           />
           <div className="-mt-2 grid gap-4 lg:grid-cols-3">
-            <ChartCard
-              title="Receita vs Despesa"
-              description="Série mensal consolidada (R$ milhões)"
-              className="lg:col-span-2"
-            >
-              <div className="h-64 w-full md:h-72">
-                <ResponsiveContainer>
-                  <LineChart
-                    data={serieReceitaDespesa}
-                    margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                    accessibilityLayer
-                  >
-                    <CartesianGrid {...chartGrid} />
-                    <XAxis {...chartAxis} dataKey="mes" interval="preserveStartEnd" />
-                    <YAxis {...chartAxis} width={44} tickFormatter={formatAxisNumber} />
-                    <Tooltip
-                      {...chartTooltip}
-                      cursor={chartLineCursor}
-                      formatter={(value) => `${formatBRL(Number(value))} mi`}
-                    />
-                    <Legend {...chartLegend} />
-                    <Line {...chartLine} dataKey="receita" stroke="var(--chart-1)" name="Receita" />
-                    <Line {...chartLine} dataKey="despesa" stroke="var(--chart-2)" name="Despesa" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
+            <FiscalFlowChart data={serieReceitaDespesa} className="lg:col-span-2" />
 
             <ChartCard
               title="Para onde vai o dinheiro"
@@ -196,45 +149,7 @@ function Dashboard() {
             description="Quem arrecada mais por habitante e o que o monitoramento encontrou"
           />
           <div className="-mt-2 grid gap-4 lg:grid-cols-2">
-            <ChartCard
-              title="Top 10 — Receita per capita"
-              description="Municípios com maior arrecadação por habitante"
-            >
-              <div className="h-80 w-full">
-                <ResponsiveContainer>
-                  <BarChart
-                    data={topReceitaPerCapita}
-                    layout="vertical"
-                    margin={{ top: 0, right: 72, left: 0, bottom: 0 }}
-                    accessibilityLayer
-                  >
-                    <CartesianGrid {...chartGridVertical} />
-                    <XAxis {...chartAxis} type="number" hide />
-                    <YAxis {...chartAxis} type="category" dataKey="nome" width={112} />
-                    <Tooltip
-                      {...chartTooltip}
-                      formatter={(value) => [formatBRL(Number(value)), "Receita per capita"]}
-                    />
-                    <Bar
-                      dataKey="receitaPerCapita"
-                      name="Receita per capita"
-                      fill="var(--chart-1)"
-                      radius={[0, 4, 4, 0]}
-                      barSize={16}
-                    >
-                      <LabelList
-                        dataKey="receitaPerCapita"
-                        position="right"
-                        formatter={(v: number) => formatBRL(Number(v))}
-                        fill="var(--foreground)"
-                        fontSize={11}
-                        fontWeight={700}
-                      />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
+            <TopMunicipiosChart municipios={municipios} />
 
             <ChartCard
               title="Últimos alertas"

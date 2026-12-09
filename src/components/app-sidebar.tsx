@@ -65,10 +65,10 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border">
+      <SidebarHeader className="h-16 shrink-0 justify-center border-b border-sidebar-border py-0">
         <Link
           to="/"
-          className="flex items-center gap-2.5 rounded-md px-2 py-2 focus-visible:outline-2"
+          className="flex items-center gap-2.5 rounded-md px-2 focus-visible:outline-2"
           aria-label="Observa Brasil — página inicial"
         >
           <BrandMark className="h-7 w-7 shrink-0" />
