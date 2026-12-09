@@ -162,6 +162,7 @@ def load_cached_dca(data_dir: Path | None, codigo: str) -> dict[int, dict]:
 def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[int, dict]) -> dict:
     dca: dict[int, dict] = {}
     buscados = 0
+    falhas = 0
     for ano in anos:
         if ano < ano_base and ano in cache:
             dca[ano] = cache[ano]
@@ -172,6 +173,7 @@ def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[i
         except RuntimeError as error:
             log.warning("DCA %s/%s indisponível: %s", codigo, ano, error)
             dados = cache.get(ano)
+            falhas += 1
         if dados:
             dca[ano] = dados
     transparencia = None
@@ -181,7 +183,13 @@ def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[i
             transparencia = siconfi.pontualidade_score(siconfi.fetch_extrato(codigo, exercicio), exercicio)
         except RuntimeError as error:
             log.warning("Extrato SICONFI %s indisponível: %s", codigo, error)
-    return {"dca": {str(a): d for a, d in sorted(dca.items())}, "transparencia": transparencia, "buscados": buscados}
+            falhas += 1
+    return {
+        "dca": {str(a): d for a, d in sorted(dca.items())},
+        "transparencia": transparencia,
+        "buscados": buscados,
+        "falhas": falhas,
+    }
 
 
 def build_uf(base: dict, uf: str, *, data_dir: Path | None, workers: int = 3) -> dict:
@@ -199,8 +207,26 @@ def build_uf(base: dict, uf: str, *, data_dir: Path | None, workers: int = 3) ->
             out[codigo] = dados
             if i % 50 == 0 or i == len(municipios):
                 log.info("%s: %d/%d municípios (%.0fs)", uf, i, len(municipios), time.monotonic() - started)
+    # Segunda volta, um pedido por vez, para quem falhou (em geral 429 da API).
+    com_falha = [m for m in municipios if out[m["codigo"]]["falhas"]]
+    if com_falha:
+        log.info("%s: nova tentativa para %d municípios com falha", uf, len(com_falha))
+        time.sleep(30)
+        for m in com_falha:
+            anterior = out[m["codigo"]]
+            cache = {**load_cached_dca(data_dir, m["codigo"]), **{int(a): d for a, d in anterior["dca"].items()}}
+            # Exercícios já obtidos na 1ª volta entram como cache (inclusive o corrente).
+            novo = collect_municipio(m["codigo"], anos, ano_base + 1, cache)
+            if anterior["transparencia"] is not None and novo["transparencia"] is None:
+                novo["transparencia"] = anterior["transparencia"]
+            novo["buscados"] += anterior["buscados"]
+            out[m["codigo"]] = novo
     buscados = sum(d.pop("buscados") for d in out.values())
-    log.info("%s: %d DCAs baixadas, %d municípios sem DCA", uf, buscados, sum(1 for d in out.values() if not d["dca"]))
+    falhas = sum(1 for d in out.values() if d.pop("falhas"))
+    log.info(
+        "%s: %d DCAs baixadas, %d municípios sem DCA, %d ainda com falha",
+        uf, buscados, sum(1 for d in out.values() if not d["dca"]), falhas,
+    )
     return {"uf": uf, "municipios": out}
 
 

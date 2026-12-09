@@ -70,8 +70,8 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      # Educado com a API do SICONFI: no máximo 9 UFs ao mesmo tempo, 3 pedidos por UF.
-      max-parallel: 9
+      # Educado com a API do SICONFI: no máximo 6 UFs ao mesmo tempo, 3 pedidos por UF.
+      max-parallel: 6
       matrix:
         uf: ${{ fromJson(needs.base.outputs.ufs) }}
     steps:

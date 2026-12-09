@@ -194,5 +194,22 @@ class PublicacaoTest(unittest.TestCase):
         self.assertEqual(out["dca"]["2024"]["receitas"]["total"], 9e6)
 
 
+    def test_segunda_volta_para_quem_falhou(self):
+        chamadas = {"n": 0}
+
+        def dca(codigo, ano):
+            chamadas["n"] += 1
+            if chamadas["n"] == 1:
+                raise RuntimeError("HTTP Error 429")
+            return self.dca(5e6, 4e6)
+
+        base = {"anoBase": 2025, "anos": [2025], "municipios": [{"codigo": "1200013", "uf": "AC"}]}
+        with mock.patch.object(build, "fetch_dca_ano", dca), \
+                mock.patch.object(build.siconfi, "fetch_extrato", lambda codigo, ano: []), \
+                mock.patch.object(build.time, "sleep", lambda s: None):
+            parte = build.build_uf(base, "AC", data_dir=None, workers=1)
+        self.assertEqual(list(parte["municipios"]["1200013"]["dca"]), ["2025"])
+
+
 if __name__ == "__main__":
     unittest.main()
