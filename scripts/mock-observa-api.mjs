@@ -8,6 +8,16 @@ const fixturePath = resolve(rootDir, "docs", "api-snapshot.fixture.json");
 const port = Number(process.env.OBSERVA_MOCK_API_PORT ?? 4174);
 const host = process.env.OBSERVA_MOCK_API_HOST ?? "127.0.0.1";
 const snapshot = await readFile(fixturePath, "utf8");
+// Formato v2 (o que o frontend usa): os mesmos arquivos que o ETL publica em public/data/v2.
+const v2Dir = resolve(rootDir, "public", "data", "v2");
+
+async function sendFile(response, path) {
+  try {
+    sendJson(response, 200, await readFile(path, "utf8"));
+  } catch {
+    sendJson(response, 404, { error: "not_found" });
+  }
+}
 
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
@@ -45,10 +55,24 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (request.method === "GET" && url.pathname === "/indice.json") {
+    void sendFile(response, resolve(v2Dir, "indice.json"));
+    return;
+  }
+
+  const municipio = /^\/municipios\/(\d{7})\.json$/.exec(url.pathname);
+  if (request.method === "GET" && municipio) {
+    void sendFile(response, resolve(v2Dir, "municipios", `${municipio[1]}.json`));
+    return;
+  }
+
   sendJson(response, 404, { error: "not_found" });
 });
 
 server.listen(port, host, () => {
   console.log(`Observa mock API running at http://${host}:${port}`);
-  console.log(`Snapshot endpoint: http://${host}:${port}/snapshot`);
+  console.log(
+    `Índice v2: http://${host}:${port}/indice.json (VITE_OBSERVA_API_URL=http://${host}:${port})`,
+  );
+  console.log(`Snapshot v1: http://${host}:${port}/snapshot`);
 });

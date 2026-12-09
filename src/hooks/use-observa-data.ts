@@ -194,7 +194,8 @@ export function useMunicipioDetalhe(id: string | null) {
       MunicipioDetalheData,
       "indicadores" | "serieHistorica"
     >;
-    if (!id) return { ...empty, error: null, isLoading: false };
+    const noRefetch = () => Promise.resolve();
+    if (!id) return { ...empty, error: null, isLoading: false, refetch: noRefetch };
     if (!fromFile) {
       const domain = domainQuery.data.data;
       return {
@@ -202,6 +203,7 @@ export function useMunicipioDetalhe(id: string | null) {
         serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
         error: null,
         isLoading: domainQuery.isLoading,
+        refetch: noRefetch,
       };
     }
     return {
@@ -233,8 +235,20 @@ export function useSerieHistorica(municipioId: string) {
 
 export function useMunicipioProfileData(id: string) {
   const query = useObservaDomainQuery();
-  const retry = useObservaDataRetry(query.refetch);
   const detalhe = useMunicipioDetalhe(id);
+  const retryIndice = useObservaDataRetry(query.refetch);
+  const detalheRefetch = detalhe.refetch;
+  // Falha do arquivo do município aparece como erro (não como "sem dados") e o
+  // "tentar de novo" busca o índice e o arquivo outra vez.
+  const retry = useMemo(
+    () => () => {
+      retryIndice();
+      void detalheRefetch?.();
+    },
+    [detalheRefetch, retryIndice],
+  );
+  const isLoading = query.isLoading || detalhe.isLoading;
+  const error = query.error ?? detalhe.error;
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -253,8 +267,8 @@ export function useMunicipioProfileData(id: string) {
           receitas: [],
           serieHistorica: [],
         },
-        query.error,
-        query.isLoading,
+        error,
+        isLoading,
         retry,
       );
     }
@@ -270,11 +284,11 @@ export function useMunicipioProfileData(id: string) {
         receitas,
         serieHistorica: detalhe.serieHistorica,
       },
-      query.error,
-      query.isLoading,
+      error,
+      isLoading,
       retry,
     );
-  }, [detalhe, id, query.data, query.error, query.isLoading, retry]);
+  }, [detalhe, error, id, isLoading, query.data, retry]);
 }
 
 export function useDashboardData() {
