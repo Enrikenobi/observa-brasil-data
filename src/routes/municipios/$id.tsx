@@ -48,12 +48,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMunicipioProfileData } from "@/hooks/use-observa-data";
+import { municipioIdFromParam } from "@/lib/municipio-url";
 import { getScoreLabel } from "@/lib/analytics";
 import { formatBRL, formatDateBR, formatNum, municipios } from "@/lib/observa-data";
 
 export const Route = createFileRoute("/municipios/$id")({
   head: ({ params }) => {
-    const municipio = municipios.find((m) => m.id === params.id);
+    const municipio = municipios.find((m) => m.id === municipioIdFromParam(params.id));
     return {
       meta: [
         { title: municipio ? `${municipio.nome} — Observa Brasil` : "Município — Observa Brasil" },
@@ -91,7 +92,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 }
 
 function MunicipioProfilePage() {
-  const { id } = Route.useParams();
+  const id = municipioIdFromParam(Route.useParams().id);
   const { data, error, isLoading, retry, source } = useMunicipioProfileData(id);
   const { analytics, contratos, despesas, indicadores, municipio, receitas, serieHistorica } = data;
 

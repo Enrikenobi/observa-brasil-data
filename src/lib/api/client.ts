@@ -1,4 +1,4 @@
-import { adaptApiSnapshot } from "@/lib/api/adapters";
+import { adaptApiSnapshot, adaptIndiceV2, adaptMunicipioDetalhe } from "@/lib/api/adapters";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
@@ -35,12 +35,24 @@ async function fetchJson(path: string, options: FetchOptions = {}) {
   return payload;
 }
 
+// Uma URL terminada em .json é o snapshot único v1 (ex.: /data/snapshot.json); uma
+// pasta (ex.: /data/v2) tem o índice e um arquivo por município, gerados pelo ETL.
+export function isLegacySnapshotUrl(url = getObservaApiBaseUrl()) {
+  return Boolean(url?.endsWith(".json"));
+}
+
 export const observaApi = {
   async getSnapshot(options?: FetchOptions) {
-    // Uma URL terminada em .json aponta direto para o arquivo estático gerado
-    // pelo ETL (ex.: /data/snapshot.json); qualquer outra é a base da API.
-    const path = getObservaApiBaseUrl()?.endsWith(".json") ? "" : "/snapshot";
-    const payload = await fetchJson(path, options);
-    return adaptApiSnapshot(payload);
+    if (isLegacySnapshotUrl()) {
+      return adaptApiSnapshot(await fetchJson("", options));
+    }
+    return adaptIndiceV2(await fetchJson("/indice.json", options));
+  },
+
+  async getMunicipioDetalhe(codigoIbge: string, options?: FetchOptions) {
+    if (!/^\d{7}$/.test(codigoIbge)) {
+      throw new ApiError("Código IBGE inválido.", 400, null);
+    }
+    return adaptMunicipioDetalhe(await fetchJson(`/municipios/${codigoIbge}.json`, options));
   },
 };

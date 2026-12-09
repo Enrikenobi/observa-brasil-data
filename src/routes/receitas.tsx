@@ -28,14 +28,8 @@ import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useMunicipalFinanceData } from "@/hooks/use-observa-data";
+import { MunicipioPicker } from "@/components/municipio-picker";
+import { useMunicipalFinanceData, useSerieHistorica } from "@/hooks/use-observa-data";
 import {
   formatBRL,
   type Municipio,
@@ -43,6 +37,7 @@ import {
   type ReceitaOrigem,
   type SerieHistoricaMunicipal,
 } from "@/lib/observa-data";
+import { municipioPathParam } from "@/lib/municipio-url";
 
 export const Route = createFileRoute("/receitas")({
   head: () => ({
@@ -74,44 +69,16 @@ function getReceitasForScope(municipioId: string, receitas: ReceitaMunicipal[]) 
   return receitas.filter((receita) => receita.municipioId === municipioId);
 }
 
-function getHistoricoForScope(municipioId: string, series: SerieHistoricaMunicipal[]) {
-  if (municipioId !== "todos") {
-    return series.filter((row) => row.municipioId === municipioId);
-  }
-
-  const byYear = new Map<
-    number,
-    { exercicio: number; receita: number; fpm: number; receitaPropria: number }
-  >();
-  series.forEach((row) => {
-    const current = byYear.get(row.exercicio) ?? {
-      exercicio: row.exercicio,
-      receita: 0,
-      fpm: 0,
-      receitaPropria: 0,
-    };
-    current.receita += row.receita;
-    current.fpm += row.fpm;
-    current.receitaPropria += row.receitaPropria;
-    byYear.set(row.exercicio, current);
-  });
-
-  return Array.from(byYear.values()).sort((a, b) => a.exercicio - b.exercicio);
-}
-
 function ReceitasPage() {
   const [municipioId, setMunicipioId] = useState("todos");
   const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
-  const { municipios, receitasMunicipais, seriesHistoricasMunicipais } = data;
+  const { municipios, receitasMunicipais } = data;
   const selectedMunicipio = municipios.find((municipio) => municipio.id === municipioId);
   const receitas = useMemo(
     () => aggregateReceitas(getReceitasForScope(municipioId, receitasMunicipais)),
     [municipioId, receitasMunicipais],
   );
-  const historico = useMemo(
-    () => getHistoricoForScope(municipioId, seriesHistoricasMunicipais),
-    [municipioId, seriesHistoricasMunicipais],
-  );
+  const historico = useSerieHistorica(municipioId);
   const totalReceita = receitas.reduce((sum, receita) => sum + receita.valor, 0);
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
   const transferencias = receitas
@@ -128,19 +95,13 @@ function ReceitasPage() {
         title="Receitas"
         description="Composição das receitas por origem, dependência de transferências e evolução histórica."
         actions={
-          <Select value={municipioId} onValueChange={setMunicipioId}>
-            <SelectTrigger className="h-9 w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SelectItem value="todos">Visão nacional agregada</SelectItem>
-              {municipios.map((municipio) => (
-                <SelectItem key={municipio.id} value={municipio.id}>
-                  {municipio.nome} / {municipio.uf}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MunicipioPicker
+            municipios={municipios}
+            value={municipioId}
+            onChange={setMunicipioId}
+            allLabel="Visão nacional agregada"
+            className="w-64"
+          />
         }
       />
 
@@ -174,7 +135,7 @@ function ReceitasPage() {
           </div>
           <Link
             to="/municipios/$id"
-            params={{ id: selectedMunicipio.id }}
+            params={{ id: municipioPathParam(selectedMunicipio) }}
             className="text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             Abrir perfil

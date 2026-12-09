@@ -6,6 +6,7 @@ import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/component
 import { PageHeader } from "@/components/page-header";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Select,
@@ -25,6 +26,7 @@ import {
 import { useMunicipiosIndexData, useReceitasByMunicipio } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
 import { formatNum, formatBRL } from "@/lib/observa-data";
+import { municipioPathParam } from "@/lib/municipio-url";
 
 export const Route = createFileRoute("/municipios/")({
   head: () => ({
@@ -40,6 +42,8 @@ export const Route = createFileRoute("/municipios/")({
   component: MunicipiosPage,
 });
 
+const POR_PAGINA = 50;
+
 function MunicipiosPage() {
   const [q, setQ] = useState("");
   const [uf, setUf] = useState<string>("todas");
@@ -47,6 +51,10 @@ function MunicipiosPage() {
   const { data, error, isLoading, retry, source } = useMunicipiosIndexData({ query: q, uf, porte });
   const { filtered, municipios, ufs } = data;
   const receitasByMunicipio = useReceitasByMunicipio();
+  const [pagina, setPagina] = useState(1);
+  const totalPaginas = Math.max(1, Math.ceil(filtered.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const visiveis = filtered.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
 
   return (
     <div className="flex flex-col gap-6">
@@ -63,12 +71,21 @@ function MunicipiosPage() {
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPagina(1);
+              }}
               placeholder="Buscar município..."
               className="pl-8 h-9"
             />
           </div>
-          <Select value={uf} onValueChange={setUf}>
+          <Select
+            value={uf}
+            onValueChange={(v) => {
+              setUf(v);
+              setPagina(1);
+            }}
+          >
             <SelectTrigger className="h-9 w-full md:w-40">
               <SelectValue placeholder="UF" />
             </SelectTrigger>
@@ -81,7 +98,13 @@ function MunicipiosPage() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={porte} onValueChange={setPorte}>
+          <Select
+            value={porte}
+            onValueChange={(v) => {
+              setPorte(v);
+              setPagina(1);
+            }}
+          >
             <SelectTrigger className="h-9 w-full md:w-44">
               <SelectValue placeholder="Porte" />
             </SelectTrigger>
@@ -130,14 +153,14 @@ function MunicipiosPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((m) => {
+                {visiveis.map((m) => {
                   const analytics = getMunicipioAnalytics(m, { receitasByMunicipio });
                   return (
                     <TableRow key={m.id} className="hover:bg-muted/40">
                       <TableCell className="font-medium">
                         <Link
                           to="/municipios/$id"
-                          params={{ id: m.id }}
+                          params={{ id: municipioPathParam(m) }}
                           className="text-primary underline-offset-4 hover:underline"
                         >
                           {m.nome}
@@ -179,9 +202,31 @@ function MunicipiosPage() {
           </div>
           <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
             <span>
-              Exibindo {filtered.length} de {municipios.length}
+              {formatNum(filtered.length)} de {formatNum(municipios.length)} municípios
             </span>
-            <span>Página 1 de 1</span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+                disabled={paginaAtual <= 1}
+                onClick={() => setPagina(paginaAtual - 1)}
+              >
+                Anterior
+              </Button>
+              <span className="tabular-nums">
+                Página {paginaAtual} de {totalPaginas}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+                disabled={paginaAtual >= totalPaginas}
+                onClick={() => setPagina(paginaAtual + 1)}
+              >
+                Próxima
+              </Button>
+            </div>
           </div>
         </Card>
       )}

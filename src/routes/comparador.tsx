@@ -34,13 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { MunicipioPicker } from "@/components/municipio-picker";
 import { useMunicipalFinanceData } from "@/hooks/use-observa-data";
 import {
   Table,
@@ -59,6 +53,7 @@ import {
   type Municipio,
   type ReceitaMunicipal,
 } from "@/lib/observa-data";
+import { municipioPathParam } from "@/lib/municipio-url";
 
 export const Route = createFileRoute("/comparador")({
   head: () => ({
@@ -74,31 +69,6 @@ export const Route = createFileRoute("/comparador")({
 });
 
 const colors = SERIES_COLORS;
-
-function MunicipioSelect({
-  municipios,
-  value,
-  onChange,
-}: {
-  municipios: Municipio[];
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent className="max-h-72">
-        {municipios.map((m) => (
-          <SelectItem key={m.id} value={m.id}>
-            {m.nome} / {m.uf}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 function buildComparisonColumn(
   municipio: Municipio,
@@ -137,11 +107,25 @@ function formatPercent(value: number) {
 }
 
 function ComparadorPage() {
-  const [a, setA] = useState("0001");
-  const [b, setB] = useState("0002");
-  const [c, setC] = useState("0003");
+  const [escolhidos, setEscolhidos] = useState<string[]>([]);
   const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
   const { contratosMunicipais, despesasMunicipais, municipios, receitasMunicipais } = data;
+  // Até a pessoa escolher, compara as três maiores cidades da base.
+  const padrao = useMemo(
+    () =>
+      [...municipios]
+        .sort((x, y) => y.populacao - x.populacao)
+        .slice(0, 3)
+        .map((m) => m.id),
+    [municipios],
+  );
+  const [a, b, c] = [0, 1, 2].map((i) => escolhidos[i] ?? padrao[i] ?? "");
+  const escolher = (index: number) => (id: string) =>
+    setEscolhidos(() => {
+      const next = [a, b, c];
+      next[index] = id;
+      return next;
+    });
 
   const selected = useMemo(() => {
     return [a, b, c]
@@ -262,9 +246,24 @@ function ComparadorPage() {
       {!isLoading && !error && municipios.length > 0 && (
         <>
           <div className="grid gap-3 md:grid-cols-3">
-            <MunicipioSelect municipios={municipios} value={a} onChange={setA} />
-            <MunicipioSelect municipios={municipios} value={b} onChange={setB} />
-            <MunicipioSelect municipios={municipios} value={c} onChange={setC} />
+            <MunicipioPicker
+              municipios={municipios}
+              value={a}
+              onChange={escolher(0)}
+              className="w-full"
+            />
+            <MunicipioPicker
+              municipios={municipios}
+              value={b}
+              onChange={escolher(1)}
+              className="w-full"
+            />
+            <MunicipioPicker
+              municipios={municipios}
+              value={c}
+              onChange={escolher(2)}
+              className="w-full"
+            />
           </div>
 
           <div className="grid gap-3 md:grid-cols-3">
@@ -308,7 +307,7 @@ function ComparadorPage() {
                   <Progress value={col.analytics.score} />
                 </div>
                 <Button asChild variant="outline" size="sm" className="mt-4 w-full">
-                  <Link to="/municipios/$id" params={{ id: col.municipio.id }}>
+                  <Link to="/municipios/$id" params={{ id: municipioPathParam(col.municipio) }}>
                     Abrir perfil
                   </Link>
                 </Button>

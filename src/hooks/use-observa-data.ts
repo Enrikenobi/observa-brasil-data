@@ -6,6 +6,8 @@ import {
   getMunicipioAnalytics,
   getRegionalAnalytics,
 } from "@/lib/analytics";
+import { observaApi, isLegacySnapshotUrl } from "@/lib/api/client";
+import type { MunicipioDetalheData } from "@/lib/api/adapters";
 import {
   getObservaApiBaseUrl,
   getObservaDataSourceMode,
@@ -165,9 +167,74 @@ export function useMunicipiosIndexData({
   }, [porte, query, queryResult.data, queryResult.error, queryResult.isLoading, retry, uf]);
 }
 
+function usesPerMunicipioFiles() {
+  return (
+    getObservaDataSourceMode() === "api" &&
+    Boolean(getObservaApiBaseUrl()) &&
+    !isLegacySnapshotUrl()
+  );
+}
+
+// Série histórica e indicadores de um município. No formato v2 vêm do arquivo do
+// município; no mock e no snapshot v1, das listas que já estão em memória.
+export function useMunicipioDetalhe(id: string | null) {
+  const domainQuery = useObservaDomainQuery();
+  const fromFile = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const enabled = Boolean(id) && fromFile;
+  const query = useQuery({
+    queryKey: ["observa-municipio-detalhe", getObservaApiBaseUrl() ?? "", id],
+    queryFn: ({ signal }) => observaApi.getMunicipioDetalhe(id as string, { signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+
+  return useMemo(() => {
+    const empty = { indicadores: [], serieHistorica: [] } satisfies Pick<
+      MunicipioDetalheData,
+      "indicadores" | "serieHistorica"
+    >;
+    if (!id) return { ...empty, error: null, isLoading: false };
+    if (!fromFile) {
+      const domain = domainQuery.data.data;
+      return {
+        indicadores: domain.indicadoresMunicipais.filter((item) => item.municipioId === id),
+        serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
+        error: null,
+        isLoading: domainQuery.isLoading,
+      };
+    }
+    return {
+      indicadores: query.data?.indicadores ?? empty.indicadores,
+      serieHistorica: query.data?.serieHistorica ?? empty.serieHistorica,
+      error: toError(query.error),
+      isLoading: query.isLoading,
+    };
+  }, [
+    domainQuery.data,
+    domainQuery.isLoading,
+    fromFile,
+    id,
+    query.data,
+    query.error,
+    query.isLoading,
+  ]);
+}
+
+// Série anual de receita, despesa, FPM e receita própria: soma nacional ("todos") ou
+// de um município.
+export function useSerieHistorica(municipioId: string) {
+  const domainQuery = useObservaDomainQuery();
+  const detalhe = useMunicipioDetalhe(municipioId === "todos" ? null : municipioId);
+  return municipioId === "todos"
+    ? domainQuery.data.data.serieHistoricaNacional
+    : detalhe.serieHistorica;
+}
+
 export function useMunicipioProfileData(id: string) {
   const query = useObservaDomainQuery();
   const retry = useObservaDataRetry(query.refetch);
+  const detalhe = useMunicipioDetalhe(id);
 
   return useMemo(() => {
     const domain = query.data.data;
@@ -198,16 +265,16 @@ export function useMunicipioProfileData(id: string) {
         analytics: getMunicipioAnalytics(municipio, { receitas }),
         contratos: domain.contratosMunicipais.filter((item) => item.municipioId === id),
         despesas: domain.despesasMunicipais.filter((item) => item.municipioId === id),
-        indicadores: domain.indicadoresMunicipais.filter((item) => item.municipioId === id),
+        indicadores: detalhe.indicadores,
         municipio,
         receitas,
-        serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
+        serieHistorica: detalhe.serieHistorica,
       },
       query.error,
       query.isLoading,
       retry,
     );
-  }, [id, query.data, query.error, query.isLoading, retry]);
+  }, [detalhe, id, query.data, query.error, query.isLoading, retry]);
 }
 
 export function useDashboardData() {
