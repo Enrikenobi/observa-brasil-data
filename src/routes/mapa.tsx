@@ -14,6 +14,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getRegionalMetricValue, type GeoMetricKey } from "@/lib/analytics";
+
+// Com dados reais alguns indicadores podem faltar (null): viram "sem dados" no mapa.
+function metricValue(...args: Parameters<typeof getRegionalMetricValue>): number | null {
+  const value = getRegionalMetricValue(...args) as number | null | undefined;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
 import { useRegionalAnalyticsData, useStateAnalyticsData } from "@/hooks/use-observa-data";
 
 export const Route = createFileRoute("/mapa")({
@@ -60,9 +66,9 @@ function MapaPage() {
         const region = regionByName.get(UF_REGIAO[uf]);
         return [
           uf,
-          region
+          region && metricValue(region, metric) !== null
             ? {
-                value: getRegionalMetricValue(region, metric),
+                value: metricValue(region, metric) as number,
                 details: [
                   `Média da região ${region.regiao}`,
                   `${region.municipios} municípios monitorados`,
@@ -74,9 +80,9 @@ function MapaPage() {
       const state = stateByUf.get(uf);
       return [
         uf,
-        state
+        state && metricValue(state, metric) !== null
           ? {
-              value: getRegionalMetricValue(state, metric),
+              value: metricValue(state, metric) as number,
               details: [
                 `${state.municipios} ${state.municipios === 1 ? "município monitorado" : "municípios monitorados"}`,
                 `${state.alertas} ${state.alertas === 1 ? "alerta" : "alertas"}`,
@@ -87,23 +93,25 @@ function MapaPage() {
     }),
   );
 
-  const ranking =
+  const rankingAll =
     mode === "regioes"
       ? regions.map((r) => ({
           key: r.regiao,
           label: r.regiao,
-          value: getRegionalMetricValue(r, metric),
+          value: metricValue(r, metric),
           sub: `${r.municipios} municípios · ${r.alertas} alertas`,
           ufs: Object.keys(UF_REGIAO).filter((uf) => UF_REGIAO[uf] === r.regiao),
         }))
       : states.map((s) => ({
           key: s.uf,
           label: `${UF_NOME[s.uf] ?? s.uf} (${s.uf})`,
-          value: getRegionalMetricValue(s, metric),
+          value: metricValue(s, metric),
           sub: `${UF_REGIAO[s.uf] ?? ""} · ${s.municipios} municípios`,
           ufs: [s.uf],
         }));
-  ranking.sort((a, b) => b.value - a.value);
+  const ranking = rankingAll
+    .filter((r): r is typeof r & { value: number } => r.value !== null)
+    .sort((a, b) => b.value - a.value);
   // Índices e percentuais vão de 0 a 100; alertas usam o maior valor como teto.
   const top = metric === "alertas" ? Math.max(...ranking.map((r) => r.value), 1) : 100;
   const average = ranking.reduce((sum, r) => sum + r.value, 0) / Math.max(ranking.length, 1);
@@ -186,7 +194,11 @@ function MapaPage() {
               </CardHeader>
               <CardContent>
                 <div className="font-numeric text-3xl font-bold text-primary">
-                  {format(selectedRow ? selectedRow.value : average)}
+                  {selectedRow
+                    ? format(selectedRow.value)
+                    : ranking.length > 0
+                      ? format(average)
+                      : "Sem dados"}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {selectedRow
