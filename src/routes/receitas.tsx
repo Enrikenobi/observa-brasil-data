@@ -5,7 +5,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   Line,
   LineChart,
@@ -14,8 +13,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  chartAxis,
+  chartGrid,
+  chartLegend,
+  chartTooltip,
+  formatAxisNumber,
+} from "@/components/charts/chart-theme";
 
 import { ChartCard } from "@/components/chart-card";
+import { BarList } from "@/components/charts/bar-list";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -50,18 +57,6 @@ export const Route = createFileRoute("/receitas")({
   }),
   component: ReceitasPage,
 });
-
-const colors = [
-  "oklch(0.28 0.08 255)",
-  "oklch(0.5 0.13 230)",
-  "oklch(0.62 0.14 200)",
-  "oklch(0.72 0.13 230)",
-  "oklch(0.78 0.12 160)",
-  "oklch(0.55 0.18 30)",
-  "oklch(0.65 0.15 145)",
-  "oklch(0.7 0.18 300)",
-  "oklch(0.6 0.04 240)",
-];
 const transferOrigins: ReceitaOrigem[] = ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"];
 
 function aggregateReceitas(items: ReceitaMunicipal[]) {
@@ -187,7 +182,7 @@ function ReceitasPage() {
         </Card>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
           label="Receita total"
           value={formatBRL(totalReceita)}
@@ -219,36 +214,11 @@ function ReceitasPage() {
           title="Composição das receitas"
           description="Distribuição por origem no exercício de 2025"
         >
-          <div className="h-80 w-full">
-            <ResponsiveContainer>
-              <BarChart data={receitas} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis
-                  dataKey="origem"
-                  stroke="oklch(0.52 0.02 250)"
-                  fontSize={11}
-                  interval={0}
-                  angle={-15}
-                  textAnchor="end"
-                  height={60}
-                />
-                <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip
-                  formatter={(value) => formatBRL(Number(value))}
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="valor" radius={[4, 4, 0, 0]}>
-                  {receitas.map((_, index) => (
-                    <Cell key={index} fill={colors[index % colors.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <BarList
+            ariaLabel="Receitas por origem"
+            items={receitas.map((d) => ({ label: d.origem, value: d.valor }))}
+            format={formatBRL}
+          />
         </ChartCard>
 
         <ChartCard
@@ -257,24 +227,17 @@ function ReceitasPage() {
         >
           <div className="h-80 w-full">
             <ResponsiveContainer>
-              <LineChart data={historico} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                <XAxis dataKey="exercicio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                <Tooltip
-                  formatter={(value) => formatBRL(Number(value))}
-                  contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid oklch(0.91 0.01 240)",
-                    fontSize: 12,
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+              <LineChart data={historico} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid {...chartGrid} />
+                <XAxis {...chartAxis} dataKey="exercicio" />
+                <YAxis {...chartAxis} width={64} tickFormatter={formatAxisNumber} />
+                <Tooltip formatter={(value) => formatBRL(Number(value))} {...chartTooltip} />
+                <Legend {...chartLegend} />
                 <Line
                   type="monotone"
                   dataKey="receita"
                   name="Receita total"
-                  stroke="oklch(0.5 0.13 230)"
+                  stroke="var(--chart-1)"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
                 />
@@ -282,7 +245,7 @@ function ReceitasPage() {
                   type="monotone"
                   dataKey="fpm"
                   name="FPM"
-                  stroke="oklch(0.78 0.12 160)"
+                  stroke="var(--chart-3)"
                   strokeWidth={2}
                   strokeDasharray="5 5"
                   dot={{ r: 2 }}
@@ -291,7 +254,7 @@ function ReceitasPage() {
                   type="monotone"
                   dataKey="receitaPropria"
                   name="Receita própria"
-                  stroke="oklch(0.28 0.08 255)"
+                  stroke="var(--chart-2)"
                   strokeWidth={2}
                   dot={{ r: 2 }}
                 />
@@ -347,19 +310,19 @@ function ReceitasPage() {
             <Landmark className="h-3.5 w-3.5" />
             Transferências
           </div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+          <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">
             {formatBRL(transferencias)}
           </div>
         </div>
         <div className="rounded-md bg-muted/40 p-3">
           <div className="text-xs text-muted-foreground">Receita própria</div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+          <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">
             {formatBRL(receitaPropria)}
           </div>
         </div>
         <div className="rounded-md bg-muted/40 p-3">
           <div className="text-xs text-muted-foreground">Dependência fiscal</div>
-          <div className="mt-1 font-display text-xl font-semibold tabular-nums">{dependencia}%</div>
+          <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">{dependencia}%</div>
         </div>
       </Card>
     </div>

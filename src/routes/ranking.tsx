@@ -183,7 +183,7 @@ function RankingPage() {
                       </div>
                       <div className="text-xs text-muted-foreground">{row.analytics.regiao}</div>
                     </div>
-                    <div className="ml-auto font-display text-2xl font-semibold tabular-nums text-primary">
+                    <div className="ml-auto font-numeric text-2xl font-semibold tabular-nums text-primary">
                       {formatRankingMetricValue(row.value, activeMetric)}
                     </div>
                   </div>
@@ -209,7 +209,7 @@ function RankingPage() {
                 <TableBody>
                   {filtered.map((row, i) => (
                     <TableRow key={row.municipio.id}>
-                      <TableCell className="font-display font-semibold text-primary tabular-nums">
+                      <TableCell className="font-numeric font-semibold text-primary tabular-nums">
                         #{i + 1}
                       </TableCell>
                       <TableCell className="font-medium">

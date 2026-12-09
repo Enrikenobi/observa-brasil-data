@@ -97,7 +97,7 @@ function RelatoriosPage() {
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                       {metric.label}
                     </div>
-                    <div className="mt-1 font-display text-lg font-semibold tabular-nums">
+                    <div className="mt-1 font-numeric text-lg font-semibold tabular-nums">
                       {metric.value}
                     </div>
                   </div>

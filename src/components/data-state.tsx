@@ -158,8 +158,8 @@ function DataFreshness({
           className={cn(
             "inline-flex items-center gap-1 rounded-md border px-2 py-1",
             source.coverage === "Completa"
-              ? "border-[color:oklch(0.84_0.08_155)] text-[color:oklch(0.36_0.12_155)]"
-              : "border-[color:oklch(0.86_0.1_70)] text-[color:oklch(0.44_0.12_55)]",
+              ? "border-success/30 bg-success/5 text-success"
+              : "border-warning/40 bg-warning/10 text-warning-ink",
           )}
         >
           Cobertura {source.coverage}

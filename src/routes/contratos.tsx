@@ -11,6 +11,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  chartAxis,
+  chartGrid,
+  chartTooltip,
+  formatAxisNumber,
+  chartGridVertical,
+} from "@/components/charts/chart-theme";
 
 import { ChartCard } from "@/components/chart-card";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
@@ -210,7 +217,7 @@ function ContratosPage() {
 
       {!isLoading && !error && filtered.length > 0 && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <KpiCard
               label="Total contratado"
               value={formatBRL(totalContratado)}
@@ -247,34 +254,29 @@ function ContratosPage() {
             >
               <div className="h-80 w-full">
                 <ResponsiveContainer>
-                  <BarChart data={paretoData} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                    <XAxis
+                  <BarChart
+                    data={paretoData}
+                    layout="vertical"
+                    margin={{ top: 0, right: 8, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid {...chartGridVertical} />
+                    <XAxis {...chartAxis} type="number" tickFormatter={formatAxisNumber} />
+                    <YAxis
+                      {...chartAxis}
+                      type="category"
                       dataKey="fornecedor"
-                      stroke="oklch(0.52 0.02 250)"
-                      fontSize={11}
+                      width={148}
                       interval={0}
-                      angle={-18}
-                      textAnchor="end"
-                      height={70}
                     />
-                    <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
                     <Tooltip
                       formatter={(value, name) =>
                         name === "acumulado" ? `${value}%` : formatBRL(Number(value))
                       }
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
+                      {...chartTooltip}
                     />
-                    <Bar dataKey="valor" name="Valor contratado" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="valor" name="Valor contratado" radius={[0, 4, 4, 0]} barSize={16}>
                       {paretoData.map((_, index) => (
-                        <Cell
-                          key={index}
-                          fill={index === 0 ? "oklch(0.28 0.08 255)" : "oklch(0.62 0.14 200)"}
-                        />
+                        <Cell key={index} fill={index === 0 ? "var(--chart-1)" : "var(--seq-3)"} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -288,7 +290,7 @@ function ContratosPage() {
                 Participação do maior fornecedor na base filtrada.
               </p>
               <div className="mt-5">
-                <div className="font-display text-3xl font-semibold tabular-nums text-primary">
+                <div className="font-numeric text-3xl font-semibold tabular-nums text-primary">
                   {topFornecedor ? `${Math.round(topFornecedor.participacao * 100)}%` : "0%"}
                 </div>
                 <div className="mt-1 text-sm text-muted-foreground">

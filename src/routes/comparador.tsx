@@ -16,6 +16,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  SERIES_COLORS,
+  chartAxis,
+  chartGrid,
+  chartLegend,
+  chartTooltip,
+  formatAxisNumber,
+} from "@/components/charts/chart-theme";
 
 import { ChartCard } from "@/components/chart-card";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
@@ -65,7 +73,7 @@ export const Route = createFileRoute("/comparador")({
   component: ComparadorPage,
 });
 
-const colors = ["oklch(0.28 0.08 255)", "oklch(0.62 0.14 200)", "oklch(0.78 0.12 160)"];
+const colors = SERIES_COLORS;
 
 function MunicipioSelect({
   municipios,
@@ -345,47 +353,44 @@ function ComparadorPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="font-display text-base">Radar analítico</CardTitle>
+                <CardTitle className="font-display text-lg">Perfil comparado</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="h-80 w-full">
                   <ResponsiveContainer>
                     <RadarChart data={radarData}>
-                      <PolarGrid stroke="oklch(0.91 0.01 240)" />
+                      <PolarGrid stroke="var(--chart-grid)" />
                       <PolarAngleAxis
                         dataKey="axis"
-                        tick={{ fontSize: 11, fill: "oklch(0.52 0.02 250)" }}
+                        tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
                       />
-                      <PolarRadiusAxis tick={{ fontSize: 10 }} angle={90} domain={[0, 100]} />
+                      <PolarRadiusAxis tick={false} axisLine={false} angle={90} domain={[0, 100]} />
                       <Radar
                         name={selected[0]?.municipio.nome ?? "A"}
                         dataKey="A"
                         stroke={colors[0]}
                         fill={colors[0]}
-                        fillOpacity={0.25}
+                        fillOpacity={0.08}
+                        strokeWidth={2}
                       />
                       <Radar
                         name={selected[1]?.municipio.nome ?? "B"}
                         dataKey="B"
                         stroke={colors[1]}
                         fill={colors[1]}
-                        fillOpacity={0.2}
+                        fillOpacity={0.08}
+                        strokeWidth={2}
                       />
                       <Radar
                         name={selected[2]?.municipio.nome ?? "C"}
                         dataKey="C"
                         stroke={colors[2]}
                         fill={colors[2]}
-                        fillOpacity={0.2}
+                        fillOpacity={0.08}
+                        strokeWidth={2}
                       />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Tooltip
-                        contentStyle={{
-                          borderRadius: 8,
-                          border: "1px solid oklch(0.91 0.01 240)",
-                          fontSize: 12,
-                        }}
-                      />
+                      <Legend {...chartLegend} />
+                      <Tooltip {...chartTooltip} />
                     </RadarChart>
                   </ResponsiveContainer>
                 </div>
@@ -399,32 +404,30 @@ function ComparadorPage() {
           >
             <div className="h-80 w-full">
               <ResponsiveContainer>
-                <BarChart data={barData} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                  <XAxis dataKey="municipio" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                  <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                  <Tooltip
-                    formatter={(value) => formatBRL(Number(value))}
-                    contentStyle={{
-                      borderRadius: 8,
-                      border: "1px solid oklch(0.91 0.01 240)",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                <BarChart
+                  data={barData}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                  barGap={2}
+                  barCategoryGap="24%"
+                >
+                  <CartesianGrid {...chartGrid} />
+                  <XAxis {...chartAxis} dataKey="municipio" />
+                  <YAxis {...chartAxis} width={64} tickFormatter={formatAxisNumber} />
+                  <Tooltip formatter={(value) => formatBRL(Number(value))} {...chartTooltip} />
+                  <Legend {...chartLegend} />
                   <Bar
                     dataKey="receita"
                     name="Receita"
-                    fill="oklch(0.5 0.13 230)"
+                    fill="var(--chart-1)"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="despesa"
                     name="Despesa"
-                    fill="oklch(0.28 0.08 255)"
+                    fill="var(--chart-2)"
                     radius={[4, 4, 0, 0]}
                   />
-                  <Bar dataKey="fpm" name="FPM" fill="oklch(0.78 0.12 160)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="fpm" name="FPM" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -456,7 +459,7 @@ function ComparadorPage() {
                     ))}
                     {col.analytics.alerts.length === 0 && (
                       <div className="flex items-center gap-2 rounded-md border border-border p-3 text-sm text-muted-foreground">
-                        <ShieldCheck className="h-4 w-4 text-[color:oklch(0.42_0.15_155)]" />
+                        <ShieldCheck className="h-4 w-4 text-success" />
                         Nenhum alerta ativo.
                       </div>
                     )}

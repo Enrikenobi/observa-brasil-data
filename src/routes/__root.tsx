@@ -118,7 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap",
       },
       { rel: "stylesheet", href: appCss },
     ],
@@ -136,6 +136,12 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <a
+          href="#conteudo"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
+        >
+          Pular para o conteúdo
+        </a>
         {children}
         <Scripts />
       </body>
@@ -152,7 +158,10 @@ function RootComponent() {
         <SidebarInset className="min-w-0">
           <TopBar />
           <DataSourceBanner />
-          <main className="flex-1 p-4 md:p-6 lg:p-8">
+          <main
+            id="conteudo"
+            className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-6 md:py-8 lg:px-10"
+          >
             <Outlet />
           </main>
         </SidebarInset>

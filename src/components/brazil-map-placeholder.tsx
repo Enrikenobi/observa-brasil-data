@@ -1,3 +1,5 @@
+import { SEQUENTIAL } from "@/components/charts/chart-theme";
+
 // Placeholder estilizado do mapa do Brasil — sem libs externas.
 // Mantém a tela útil até a futura integração com Leaflet/GeoJSON municipal.
 
@@ -9,9 +11,14 @@ const regioes = [
   { id: "S", nome: "Sul", x: 200, y: 310, w: 120, h: 80 },
 ];
 
+// Intensidade 0–1 → degrau da escala sequencial (passos discretos leem melhor que gradiente).
 function color(i: number) {
-  const l = 0.86 - i * 0.48;
-  return `oklch(${l} 0.13 230)`;
+  const steps = SEQUENTIAL.slice(1); // o degrau mais claro some no fundo
+  return steps[Math.min(steps.length - 1, Math.floor(i * steps.length))];
+}
+
+function textOn(i: number) {
+  return i >= 0.5 ? "#ffffff" : "var(--foreground)";
 }
 
 export function BrazilMapPlaceholder({
@@ -34,12 +41,7 @@ export function BrazilMapPlaceholder({
       <svg viewBox="0 0 500 420" className="h-full w-full">
         <defs>
           <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path
-              d="M 20 0 L 0 0 0 20"
-              fill="none"
-              stroke="oklch(0.92 0.01 240)"
-              strokeWidth="0.5"
-            />
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="var(--chart-grid)" strokeWidth="0.5" />
           </pattern>
         </defs>
         <rect width="500" height="420" fill="url(#grid)" />
@@ -58,15 +60,15 @@ export function BrazilMapPlaceholder({
                     height={r.h}
                     rx={8}
                     fill={color(intensity)}
-                    stroke="oklch(0.28 0.08 255)"
-                    strokeWidth="1.5"
-                    opacity={0.9}
+                    stroke="var(--card)"
+                    strokeWidth="2"
                   />
                   <text
                     x={r.x + r.w / 2}
                     y={r.y + r.h / 2 + 4}
                     textAnchor="middle"
-                    className="fill-white font-display text-[13px] font-semibold"
+                    fill={textOn(intensity)}
+                    className="text-[13px] font-semibold"
                   >
                     {r.nome}
                   </text>
@@ -74,9 +76,11 @@ export function BrazilMapPlaceholder({
                     x={r.x + r.w / 2}
                     y={r.y + r.h / 2 + 22}
                     textAnchor="middle"
-                    className="fill-white/80 text-[10px]"
+                    fill={textOn(intensity)}
+                    className="text-[11px] tabular-nums"
+                    opacity={0.85}
                   >
-                    {value}
+                    {value.toLocaleString("pt-BR")}
                     {valueSuffix}
                   </text>
                 </>
@@ -90,14 +94,13 @@ export function BrazilMapPlaceholder({
         </text>
       </svg>
 
-      <div className="absolute bottom-3 right-3 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs shadow-sm">
+      <div className="absolute bottom-3 right-3 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs">
         <span className="text-muted-foreground">Baixo</span>
-        <div
-          className="h-2 w-32 rounded-full"
-          style={{
-            background: "linear-gradient(to right, oklch(0.85 0.13 230), oklch(0.35 0.13 230))",
-          }}
-        />
+        <div className="flex h-2 w-32 overflow-hidden rounded-sm">
+          {SEQUENTIAL.slice(1).map((c) => (
+            <span key={c} className="flex-1" style={{ background: c }} />
+          ))}
+        </div>
         <span className="text-muted-foreground">Alto</span>
       </div>
     </div>

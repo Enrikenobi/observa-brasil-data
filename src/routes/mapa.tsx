@@ -117,7 +117,7 @@ function MapaPage() {
                 </Select>
                 <div className="rounded-md bg-muted/40 p-3 text-sm">
                   <div className="text-xs text-muted-foreground">Média nacional regional</div>
-                  <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-primary">
+                  <div className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-primary">
                     {nationalAverage}
                     {selectedMetric.suffix}
                   </div>

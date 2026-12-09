@@ -26,7 +26,7 @@ import { useMunicipiosIndexData } from "@/hooks/use-observa-data";
 import { getMunicipioAnalytics } from "@/lib/analytics";
 import { formatNum, formatBRL } from "@/lib/observa-data";
 
-export const Route = createFileRoute("/municipios")({
+export const Route = createFileRoute("/municipios/")({
   head: () => ({
     meta: [
       { title: "Municípios — Observa Brasil" },

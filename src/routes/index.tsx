@@ -1,13 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Building2, Wallet, Receipt, AlertTriangle, Download, Filter } from "lucide-react";
 import {
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -15,6 +12,17 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+import {
+  chartAxis,
+  chartGrid,
+  chartGridVertical,
+  chartLegend,
+  chartLine,
+  chartLineCursor,
+  chartTooltip,
+  formatAxisNumber,
+} from "@/components/charts/chart-theme";
+import { BarList } from "@/components/charts/bar-list";
 
 import { PageHeader } from "@/components/page-header";
 import { KpiCard } from "@/components/kpi-card";
@@ -45,15 +53,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Dashboard,
 });
-
-const PIE_COLORS = [
-  "oklch(0.28 0.08 255)",
-  "oklch(0.5 0.13 230)",
-  "oklch(0.72 0.13 230)",
-  "oklch(0.62 0.14 200)",
-  "oklch(0.78 0.12 160)",
-  "oklch(0.7 0.04 240)",
-];
 
 function Dashboard() {
   const { data, error, isLoading, retry, source } = useDashboardData();
@@ -107,7 +106,7 @@ function Dashboard() {
 
       {!isLoading && !error && municipios.length > 0 && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <KpiCard
               label="Municípios monitorados"
               value="5.570"
@@ -144,83 +143,38 @@ function Dashboard() {
               description="Série mensal consolidada (R$ milhões)"
               className="lg:col-span-2"
             >
-              <div className="h-72 w-full">
+              <div className="h-64 w-full md:h-72">
                 <ResponsiveContainer>
-                  <AreaChart
+                  <LineChart
                     data={serieReceitaDespesa}
-                    margin={{ top: 5, right: 12, left: -10, bottom: 0 }}
+                    margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                    accessibilityLayer
                   >
-                    <defs>
-                      <linearGradient id="rec" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="oklch(0.72 0.13 230)" stopOpacity={0.5} />
-                        <stop offset="100%" stopColor="oklch(0.72 0.13 230)" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="des" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="oklch(0.28 0.08 255)" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="oklch(0.28 0.08 255)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.01 240)" />
-                    <XAxis dataKey="mes" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                    <YAxis stroke="oklch(0.52 0.02 250)" fontSize={11} />
+                    <CartesianGrid {...chartGrid} />
+                    <XAxis {...chartAxis} dataKey="mes" interval="preserveStartEnd" />
+                    <YAxis {...chartAxis} width={44} tickFormatter={formatAxisNumber} />
                     <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
+                      {...chartTooltip}
+                      cursor={chartLineCursor}
+                      formatter={(value) => formatBRL(Number(value))}
                     />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Area
-                      type="monotone"
-                      dataKey="receita"
-                      stroke="oklch(0.5 0.13 230)"
-                      strokeWidth={2}
-                      fill="url(#rec)"
-                      name="Receita"
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="despesa"
-                      stroke="oklch(0.28 0.08 255)"
-                      strokeWidth={2}
-                      fill="url(#des)"
-                      name="Despesa"
-                    />
-                  </AreaChart>
+                    <Legend {...chartLegend} />
+                    <Line {...chartLine} dataKey="receita" stroke="var(--chart-1)" name="Receita" />
+                    <Line {...chartLine} dataKey="despesa" stroke="var(--chart-2)" name="Despesa" />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </ChartCard>
 
-            <ChartCard title="Composição de despesas" description="Por categoria (%)">
-              <div className="h-72 w-full">
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie
-                      data={composicaoDespesas}
-                      dataKey="valor"
-                      nameKey="categoria"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={55}
-                      outerRadius={90}
-                      paddingAngle={2}
-                    >
-                      {composicaoDespesas.map((_, i) => (
-                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+            <ChartCard
+              title="Para onde vai o dinheiro"
+              description="Composição da despesa por categoria, em % do total"
+            >
+              <BarList
+                ariaLabel="Composição da despesa por categoria"
+                items={composicaoDespesas.map((c) => ({ label: c.categoria, value: c.valor }))}
+                format={(v) => `${v.toLocaleString("pt-BR")}%`}
+              />
             </ChartCard>
           </div>
 
@@ -234,32 +188,22 @@ function Dashboard() {
                   <BarChart
                     data={topReceitaPerCapita}
                     layout="vertical"
-                    margin={{ top: 5, right: 12, left: 60, bottom: 0 }}
+                    margin={{ top: 0, right: 8, left: 0, bottom: 0 }}
+                    accessibilityLayer
                   >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="oklch(0.92 0.01 240)"
-                      horizontal={false}
-                    />
-                    <XAxis type="number" stroke="oklch(0.52 0.02 250)" fontSize={11} />
-                    <YAxis
-                      type="category"
-                      dataKey="nome"
-                      stroke="oklch(0.52 0.02 250)"
-                      fontSize={11}
-                      width={120}
-                    />
+                    <CartesianGrid {...chartGridVertical} />
+                    <XAxis {...chartAxis} type="number" tickFormatter={formatAxisNumber} />
+                    <YAxis {...chartAxis} type="category" dataKey="nome" width={112} />
                     <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid oklch(0.91 0.01 240)",
-                        fontSize: 12,
-                      }}
+                      {...chartTooltip}
+                      formatter={(value) => [formatBRL(Number(value)), "Receita per capita"]}
                     />
                     <Bar
                       dataKey="receitaPerCapita"
-                      fill="oklch(0.5 0.13 230)"
+                      name="Receita per capita"
+                      fill="var(--chart-1)"
                       radius={[0, 4, 4, 0]}
+                      barSize={14}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -270,8 +214,8 @@ function Dashboard() {
               title="Últimos alertas"
               description="Eventos detectados pelo sistema de monitoramento"
               action={
-                <Button variant="ghost" size="sm" className="text-xs">
-                  Ver todos
+                <Button asChild variant="ghost" size="sm" className="text-xs">
+                  <Link to="/alertas">Ver todos</Link>
                 </Button>
               }
             >
@@ -279,7 +223,7 @@ function Dashboard() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="text-xs">Município</TableHead>
-                    <TableHead className="text-xs">Título</TableHead>
+                    <TableHead className="hidden text-xs sm:table-cell">Título</TableHead>
                     <TableHead className="text-xs">Severidade</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -289,8 +233,11 @@ function Dashboard() {
                       <TableCell className="text-sm font-medium">
                         {a.municipio}
                         <span className="ml-1 text-xs text-muted-foreground">/{a.uf}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground sm:hidden">
+                          {a.title}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground line-clamp-1 max-w-[280px]">
+                      <TableCell className="hidden max-w-[280px] truncate text-sm text-muted-foreground sm:table-cell">
                         {a.title}
                       </TableCell>
                       <TableCell>

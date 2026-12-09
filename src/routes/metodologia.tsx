@@ -149,7 +149,7 @@ function MetodologiaPage() {
               {scoreWeights.map((item) => (
                 <div key={item.label} className="rounded-md border border-border p-3">
                   <div className="text-xs text-muted-foreground">{item.label}</div>
-                  <div className="mt-1 font-display text-xl font-semibold tabular-nums">
+                  <div className="mt-1 font-numeric text-xl font-semibold tabular-nums">
                     {item.value}%
                   </div>
                   <Progress value={item.value} className="mt-3" />

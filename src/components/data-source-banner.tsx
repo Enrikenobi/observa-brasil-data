@@ -15,9 +15,9 @@ export function DataSourceBanner() {
     return (
       <div
         role="status"
-        className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground md:px-6 lg:px-8"
+        className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs text-warning-ink md:px-6 lg:px-8"
       >
-        <AlertTriangle className="h-4 w-4 shrink-0" />
+        <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
         <span className="flex-1">
           Receitas, despesas e contratos vêm da API. PIB, indicadores sociais, score e alertas
           derivados ainda são simulados e não devem ser usados em análises.
@@ -33,11 +33,11 @@ export function DataSourceBanner() {
       role="status"
       className={
         isFallback
-          ? "flex flex-wrap items-center gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive md:px-6 lg:px-8"
-          : "flex flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground md:px-6 lg:px-8"
+          ? "flex flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/8 px-4 py-2 text-sm text-destructive md:px-6 lg:px-8"
+          : "flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs text-warning-ink md:px-6 lg:px-8"
       }
     >
-      <AlertTriangle className="h-4 w-4 shrink-0" />
+      <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
       <span className="flex-1">
         {isFallback
           ? `${source.label}. Os números exibidos são fictícios e não devem ser usados em análises.`
