@@ -174,7 +174,10 @@ def arredondar(value):
 
 
 def _dca_completa(dados: dict) -> bool:
-    """Cache de versões antigas do ETL (sem "fontes" ou "legislativa") é rebuscado."""
+    """Cache de versões antigas do ETL (sem "fontes" ou "legislativa") é rebuscado.
+
+    Mesmo assim ele continua no cache: se a nova busca falhar, o histórico publicado não se perde.
+    """
     return "fontes" in dados.get("receitas", {}) and "legislativa" in dados.get("despesas", {})
 
 
@@ -187,7 +190,7 @@ def load_cached(data_dir: Path | None, codigo: str) -> tuple[dict[int, dict], di
         return {}, None
     try:
         detalhe = read_json(path)
-        dca = {int(ano): dados for ano, dados in detalhe.get("dca", {}).items() if _dca_completa(dados)}
+        dca = {int(ano): dados for ano, dados in detalhe.get("dca", {}).items()}
         return dca, detalhe.get("rgf")
     except (ValueError, json.JSONDecodeError):
         return {}, None
@@ -226,7 +229,7 @@ def collect_municipio(codigo: str, anos: list[int], ano_base: int, cache: dict[i
     buscados = 0
     falhas = 0
     for ano in anos:
-        if ano < ano_base and ano in cache:
+        if ano < ano_base and ano in cache and _dca_completa(cache[ano]):
             dca[ano] = cache[ano]
             continue
         try:
@@ -330,10 +333,10 @@ def build_estados(base: dict, *, data_dir: Path | None) -> dict:
     for estado in base["estados"]:
         uf, codigo = estado["uf"], estado["codigo"]
         anterior = anteriores.get(uf) or {}
-        cache = {int(a): d for a, d in (anterior.get("dca") or {}).items() if _dca_completa(d)}
+        cache = {int(a): d for a, d in (anterior.get("dca") or {}).items()}
         dca: dict[int, dict] = {}
         for ano in anos:
-            if ano < ano_base and ano in cache:
+            if ano < ano_base and ano in cache and _dca_completa(cache[ano]):
                 dca[ano] = cache[ano]
                 continue
             try:

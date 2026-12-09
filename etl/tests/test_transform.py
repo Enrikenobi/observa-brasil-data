@@ -292,6 +292,22 @@ class FontesRgfTest(unittest.TestCase):
         self.assertEqual(siconfi.rgf_periodicidade([]), "Q")
 
 
+class CacheLegadoTest(unittest.TestCase):
+    def test_dca_antiga_rebuscada_mas_mantida_se_a_busca_falhar(self):
+        legado = {"receitas": {"total": 5e6, "origens": {}}, "despesas": {"total": 4e6, "funcoes": {}}}
+
+        def falha(codigo, ano):
+            raise RuntimeError("HTTP 429")
+
+        with mock.patch.object(build, "fetch_dca_ano", falha), \
+                mock.patch.object(build.siconfi, "fetch_extrato", lambda codigo, ano: []), \
+                mock.patch.object(build.siconfi, "fetch_rgf", lambda *a, **k: []), \
+                self.assertLogs("observa_etl", level="WARNING"):
+            out = build.collect_municipio("1100015", [2024], 2025, {2024: legado})
+        self.assertEqual(out["dca"], {"2024": legado})
+        self.assertEqual(out["falhas"], 1)
+
+
 class DcaConsistenteTest(unittest.TestCase):
     def test_descarta_balanco_pela_metade(self):
         from observa_etl.build import dca_consistente
