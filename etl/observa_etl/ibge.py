@@ -68,6 +68,43 @@ def fetch_populacao(codes: list[str]) -> dict[str, tuple[int, float]]:
     return _agregado(6579, 9324, codes)
 
 
+def parse_series(payload: list[dict]) -> dict[str, dict[int, float]]:
+    out: dict[str, dict[int, float]] = {}
+    for variavel in payload:
+        for resultado in variavel["resultados"]:
+            for serie in resultado["series"]:
+                points = out.setdefault(serie["localidade"]["id"], {})
+                for ano, valor in serie["serie"].items():
+                    if valor not in (None, "", "-", "...", "X"):
+                        points[int(ano)] = float(valor)
+    return out
+
+
+def closest_year(points: dict[int, float], ano: int) -> tuple[int, float] | None:
+    if not points:
+        return None
+    best = min(points, key=lambda year: (abs(year - ano), year))
+    return best, points[best]
+
+
+def fetch_populacao_ano(codes: list[str], ano: int) -> dict[str, tuple[int, float]]:
+    """População do ano pedido (denominador do PIB per capita).
+
+    O IBGE não publica estimativa em todo ano (ex.: ano do Censo); usa então o
+    Censo 2022 (tabela 4709) e, se ainda faltar, a estimativa de ano mais próximo.
+    """
+    series: dict[str, dict[int, float]] = {}
+    for start in range(0, len(codes), 50):
+        chunk = _localidades(codes[start : start + 50])
+        for tabela, variavel in ((6579, 9324), (4709, 93)):
+            url = f"{BASE}/v3/agregados/{tabela}/periodos/-10/variaveis/{variavel}?localidades={chunk}"
+            for code, points in parse_series(fetch_json(url)).items():
+                merged = series.setdefault(code, {})
+                for year, value in points.items():
+                    merged.setdefault(year, value)
+    return {code: found for code in codes if (found := closest_year(series.get(code, {}), ano))}
+
+
 def fetch_pib(codes: list[str]) -> dict[str, tuple[int, float]]:
     """PIB a preços correntes (mil R$), último ano publicado."""
     return _agregado(5938, 37, codes)

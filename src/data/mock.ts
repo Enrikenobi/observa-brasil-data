@@ -21,6 +21,9 @@ export type Municipio = {
   pib?: number; // R$ milhões
   pibPerCapita?: number; // R$
   pibAno?: number | null;
+  populacaoPibAno?: number;
+  receitaPropria?: number; // R$ milhões, declarada na DCA
+  transferencias?: number; // R$ milhões: FPM, ICMS, Fundeb, SUS, convênios, royalties
 };
 
 const UFs = [

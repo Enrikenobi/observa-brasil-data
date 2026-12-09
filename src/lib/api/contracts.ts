@@ -22,6 +22,9 @@ export const municipioSchema = z.object({
   pib: z.number().nonnegative().optional(),
   pibPerCapita: z.number().nonnegative().optional(),
   pibAno: z.number().int().nullable().optional(),
+  populacaoPibAno: z.number().int().optional(),
+  receitaPropria: z.number().nonnegative().optional(),
+  transferencias: z.number().nonnegative().optional(),
 });
 
 export const alertaSchema = z.object({

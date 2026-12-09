@@ -229,11 +229,17 @@ export function getMunicipioAnalytics(
 ): MunicipioAnalytics {
   const fiscalPressure = municipio.despesa / Math.max(municipio.receita, 1);
   const receitas = getReceitasForMunicipio(municipio, options);
-  const transferencias = receitas
-    .filter((receita) => ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"].includes(receita.origem))
-    .reduce((sum, receita) => sum + receita.valor, 0);
+  // Snapshot real traz os valores declarados na DCA; o mock usa a estimativa residual.
+  const transferencias =
+    municipio.transferencias ??
+    receitas
+      .filter((receita) =>
+        ["FPM", "Fundeb", "SUS", "Convênios", "Emendas"].includes(receita.origem),
+      )
+      .reduce((sum, receita) => sum + receita.valor, 0);
   const fpm = receitas.find((receita) => receita.origem === "FPM")?.valor ?? 0;
-  const receitaPropria = Math.max(0, municipio.receita - transferencias);
+  const receitaPropria =
+    municipio.receitaPropria ?? Math.max(0, municipio.receita - transferencias);
   const transferRatio = clamp(transferencias / Math.max(municipio.receita, 1), 0, 0.9);
   const receitaPropriaRatio = clamp(receitaPropria / Math.max(municipio.receita, 1), 0.08, 0.92);
   // PIB real (IBGE) quando o snapshot traz; senão, estimativa sintética do mock.

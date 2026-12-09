@@ -6,6 +6,9 @@ on:
   schedule:
     # Dia 10 de cada mês, 09:00 UTC: o Tesouro publica o CSV de transferências por volta do dia 8.
     - cron: "0 9 10 * *"
+  push:
+    branches: ["claude/project-thread-gg9the"]
+    paths: ["etl/**"]
   workflow_dispatch:
     inputs:
       ano_base:

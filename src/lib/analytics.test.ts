@@ -47,6 +47,18 @@ describe("analytics com snapshot de dados públicos", () => {
     expect(analytics.dependenciaFiscal).toBeCloseTo(2_000 / 16_000);
   });
 
+  it("usa receita própria e transferências declaradas quando o snapshot traz", () => {
+    const analytics = getMunicipioAnalytics({
+      ...real,
+      receitaPropria: 6_000,
+      transferencias: 7_000,
+    });
+
+    expect(analytics.receitaPropria).toBe(6_000);
+    expect(analytics.transferencias).toBe(7_000);
+    expect(analytics.dependenciaFiscal).toBeCloseTo(7_000 / 16_000);
+  });
+
   it("deixa eficiência regional nula quando nenhum município tem o dado", () => {
     const [nordeste] = getRegionalAnalytics([real]);
 

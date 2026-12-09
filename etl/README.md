@@ -8,7 +8,7 @@ A chave de todos os registros é o **código IBGE de 7 dígitos** do município.
 | --- | --- | --- |
 | IBGE Localidades | nome, UF, região, código | `servicodados.ibge.gov.br/api/v1/localidades` |
 | IBGE Agregados 6579 | população estimada (último ano) | `/api/v3/agregados/6579/.../variaveis/9324` |
-| IBGE Agregados 5938 | PIB a preços correntes (último ano) | `/api/v3/agregados/5938/.../variaveis/37` |
+| IBGE Agregados 5938 | PIB a preços correntes (último ano); o per capita usa a população do mesmo ano (estimativa ou Censo 2022) | `/api/v3/agregados/5938/.../variaveis/37` |
 | SICONFI DCA Anexo I-C | receita líquida por origem (FPM, ICMS, IPTU, ISS, Fundeb, SUS…) | `apidatalake.tesouro.gov.br/ords/siconfi/tt/dca` |
 | SICONFI DCA Anexo I-E | despesa empenhada por função | idem |
 | SICONFI extrato de entregas | pontualidade de RREO, RGF, DCA e MSC (campo `transparencia`) | `.../tt/extrato_entregas` |

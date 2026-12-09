@@ -79,6 +79,11 @@ def build_snapshot(pairs: list[tuple[str, str]], *, ano_base: int, anos_historic
     codes = [m["codigo"] for m in municipios_ibge]
     populacao = ibge.fetch_populacao(codes)
     pib = ibge.fetch_pib(codes)
+    # PIB per capita usa a população do mesmo ano do PIB, não a estimativa mais recente.
+    pop_pib: dict[str, tuple[int, float]] = {}
+    for ano_pib in sorted({ano for ano, _ in pib.values()}):
+        codes_ano = [c for c, (ano, _) in pib.items() if ano == ano_pib]
+        pop_pib.update(ibge.fetch_populacao_ano(codes_ano, ano_pib))
 
     municipios, receitas_mun, despesas_mun, series, indicadores = [], [], [], [], []
     exercicios_usados: set[int] = set()
@@ -122,10 +127,15 @@ def build_snapshot(pairs: list[tuple[str, str]], *, ano_base: int, anos_historic
             "transparencia": transparencia,
             "eficiencia": None,
             "exercicio": exercicio,
+            # Valores declarados na DCA, usados direto pelo frontend.
+            "receitaPropria": mi(max(atual["receitas"]["receitaPropria"], 0)),
+            "transferencias": mi(sum(max(atual["receitas"]["origens"][k], 0) for k in TRANSFERENCIAS)),
         }
         if pib_mil is not None:
             municipio["pib"] = round(pib_mil / 1000, 2)  # mil R$ -> R$ milhões
-            municipio["pibPerCapita"] = round(pib_mil * 1000 / pop) if pop else 0
+            pop_ref = pop_pib.get(codigo, (None, 0))[1]
+            municipio["pibPerCapita"] = round(pib_mil * 1000 / pop_ref) if pop_ref else 0
+            municipio["populacaoPibAno"] = int(pop_ref)
             municipio["pibAno"] = pib_ano
         municipios.append(municipio)
 
@@ -200,7 +210,7 @@ def build_snapshot(pairs: list[tuple[str, str]], *, ano_base: int, anos_historic
     pop_total = sum(m["populacao"] for m in municipios)
     receita_total_all = sum(m["receita"] for m in municipios)
     com_pib = [m for m in municipios if "pib" in m]
-    pib_pc = sum(m["pib"] for m in com_pib) * 1_000_000 / max(1, sum(m["populacao"] for m in com_pib))
+    pib_pc = sum(m["pib"] for m in com_pib) * 1_000_000 / max(1, sum(m["populacaoPibAno"] for m in com_pib))
     transf_total = sum(r["valor"] for r in receitas_mun if r["origem"] in TRANSFERENCIAS)
     saude_total = sum(r["valor"] for r in despesas_mun if r["funcao"] == "Saúde")
     educ_total = sum(r["valor"] for r in despesas_mun if r["funcao"] == "Educação")

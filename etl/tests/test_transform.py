@@ -80,6 +80,13 @@ class IbgeTest(unittest.TestCase):
         self.assertEqual(ibge.parse_agregado(payload), {"3550308": (2026, 11911337.0)})
 
 
+class PopulacaoAnoTest(unittest.TestCase):
+    def test_ano_mais_proximo_prefere_anterior_no_empate(self):
+        self.assertEqual(ibge.closest_year({2022: 1.0, 2024: 2.0, 2025: 3.0}, 2023), (2022, 1.0))
+        self.assertEqual(ibge.closest_year({2021: 1.0, 2024: 2.0}, 2023), (2024, 2.0))
+        self.assertIsNone(ibge.closest_year({}, 2023))
+
+
 class TesouroTest(unittest.TestCase):
     def test_parse_fpm_csv(self):
         csv_text = (
