@@ -41,7 +41,7 @@ GET /snapshot
 Para testar o caminho `api` sem depender da API real, suba o fixture HTTP:
 
 ```powershell
-npm run mock:api
+bun run mock:api
 ```
 
 Em outro terminal, rode a aplicação apontando para o mock:
@@ -49,7 +49,7 @@ Em outro terminal, rode a aplicação apontando para o mock:
 ```powershell
 $env:VITE_OBSERVA_DATA_SOURCE="api"
 $env:VITE_OBSERVA_API_URL="http://127.0.0.1:4174"
-npm run dev
+bun run dev
 ```
 
 O servidor fake expõe:

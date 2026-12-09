@@ -52,17 +52,16 @@ describe("observa data repository", () => {
     vi.stubEnv("VITE_OBSERVA_DATA_SOURCE", "api");
     vi.stubEnv("VITE_OBSERVA_API_URL", "https://api.example.test");
     vi.spyOn(observaApi, "getSnapshot").mockResolvedValue({
-      ...makeSnapshotFixture({
-        fontesDados: [
-          {
-            id: "siconfi",
-            nome: "SICONFI",
-            orgao: "Tesouro Nacional",
-            periodicidade: "Bimestral",
-            ultimaAtualizacao: "2026-06-04",
-          },
-        ],
-      }),
+      ...makeSnapshotFixture(),
+      fontesDados: [
+        {
+          id: "siconfi",
+          nome: "SICONFI",
+          orgao: "Tesouro Nacional",
+          periodicidade: "Bimestral",
+          ultimaAtualizacao: "2026-06-04",
+        },
+      ],
       contratosMunicipais: [],
       despesasMunicipais: [],
       indicadoresMunicipais: [],
