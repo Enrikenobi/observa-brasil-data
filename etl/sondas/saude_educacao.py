@@ -1,23 +1,15 @@
-"""Sonda temporária: mortalidade infantil (DATASUS/TabNet)."""
-import re, urllib.request
+"""Sonda temporária: TabNet por município."""
+import logging, re, sys
+sys.path.insert(0, "etl")
+logging.basicConfig(level=logging.INFO)
+from observa_etl import datasus
 
-UA = {"User-Agent": "observa-brasil-etl/1.0"}
-
-def tenta(url):
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
-            b = r.read()
-        print(f"OK {len(b)} bytes  {url}")
-        return b
-    except Exception as e:
-        print(f"ERRO {url}: {e}")
-
-for d in ("sim/cnv/inf10br.def", "sinasc/cnv/nvbr.def"):
-    t = (tenta(f"http://tabnet.datasus.gov.br/cgi/deftohtm.exe?{d}") or b"").decode("latin-1")
-    for nome in ("Linha", "Coluna", "Incremento", "Arquivos", "SFaixa_et", "SFx"):
-        i = t.lower().find(f'name="{nome.lower()}')
-        if i < 0:
-            i = t.lower().find(f"name={nome.lower()}")
-        print(f"--- {nome} @ {i}")
-        if i >= 0:
-            print(re.sub(r"\s+", " ", t[i:i + 900]))
+form = datasus._abrir(f"{datasus.TABNET}/deftohtm.exe?sim/cnv/inf10br.def")
+print("anos inf:", datasus.anos_disponiveis(form, "infbr"))
+resp = datasus._abrir(f"{datasus.TABNET}/tabcgi.exe?sim/cnv/inf10br.def",
+                      datasus.corpo(datasus.filtros(form), "Óbitos_p/Residênc", "infbr24.dbf"))
+i = resp.find("<PRE>"); print("PRE @", i); print(resp[i:i+1500] if i >= 0 else resp[:3000])
+for serie in ("obitos_infantis", "nascidos_vivos"):
+    for ano in (2024, 2025):
+        d = datasus.buscar(serie, ano)
+        print(serie, ano, len(d), sum(d.values()), list(d.items())[:3])
