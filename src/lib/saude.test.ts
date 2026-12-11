@@ -15,9 +15,9 @@ describe("saude", () => {
   });
 
   it("compara com a referência", () => {
-    expect(comparar(12, 12.5)).toBe("parecida com");
-    expect(comparar(20, 12)).toBe("acima de");
-    expect(comparar(8, 12)).toBe("abaixo de");
+    expect(comparar(12, 12.5)).toBe("parecida com a média");
+    expect(comparar(20, 12)).toBe("acima da média");
+    expect(comparar(8, 12)).toBe("abaixo da média");
     expect(comparar(8, null)).toBeNull();
   });
 });

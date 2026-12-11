@@ -25,6 +25,6 @@ export const NASCIDOS_POUCOS = 500;
 export function comparar(taxa: number, referencia: number | null) {
   if (referencia == null || referencia === 0) return null;
   const diff = (taxa - referencia) / referencia;
-  if (Math.abs(diff) < 0.1) return "parecida com";
-  return diff > 0 ? "acima de" : "abaixo de";
+  if (Math.abs(diff) < 0.1) return "parecida com a média";
+  return diff > 0 ? "acima da média" : "abaixo da média";
 }

@@ -13,8 +13,8 @@ export function MortalidadeCard({ uf, dados }: { uf: string; dados: MortalidadeI
   const estado = taxaAgregada(municipios.filter((m) => m.uf === uf));
   const { taxa, periodo, nascidos, serie } = dados;
   const frases = [
-    estado != null && taxa != null && `${comparar(taxa, estado)} a média de ${uf} (${fmt(estado)})`,
-    brasil != null && taxa != null && `${comparar(taxa, brasil)} a do Brasil (${fmt(brasil)})`,
+    estado != null && taxa != null && `${comparar(taxa, estado)} de ${uf} (${fmt(estado)})`,
+    brasil != null && taxa != null && `${comparar(taxa, brasil)} do Brasil (${fmt(brasil)})`,
   ].filter(Boolean) as string[];
   const comparacao = frases.join(" e ");
   return (
