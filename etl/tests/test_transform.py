@@ -519,6 +519,15 @@ class ContratosPncpTest(unittest.TestCase):
         nac = contratos.fornecedores_nacionais(ano, {"1100015": 50_000_000.0})
         self.assertEqual([(f["nome"], f["municipios"]) for f in nac], [("CONSTRUTORA A", 1)])
 
+    def test_suspeitos_alem_dos_20_maiores_saem_das_somas(self):
+        from observa_etl import contratos
+        itens = [self.item("55666777000188", "ERRO", 20_000_000.0) for _ in range(25)]
+        itens.append(self.item("11222333000144", "CONSTRUTORA A", 1_000.0))
+        mes = contratos.build_mes(2025, 3, buscar=lambda p: {"totalPaginas": 1, "data": itens})
+        m = contratos.resumo_municipio(contratos.juntar_meses([mes])["1100015"], 2025, receita_anual=15_000_000.0)
+        self.assertEqual((m["valor"], m["quantidade"]), (1_000.0, 1))
+        self.assertEqual([f["nome"] for f in m["fornecedores"]], ["CONSTRUTORA A"])
+
     def test_publicacao_com_contratos(self):
         from observa_etl import contratos
         mes = contratos.build_mes(2025, 1, buscar=lambda p: {"totalPaginas": 1, "data": [self.item("11222333000144", "CONSTRUTORA A", 2_000_000.0)]})

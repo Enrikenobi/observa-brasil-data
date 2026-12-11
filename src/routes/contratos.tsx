@@ -92,7 +92,8 @@ function FornecedoresNacionais({ nacional }: { nacional: ContratosNacional }) {
 }
 
 function ContratosPage() {
-  const { data, error, isLoading, retry, source } = useMunicipalFinanceData();
+  // Os resumos de contratos só saem no índice mais recente: o seletor de ano fiscal não vale aqui.
+  const { data, error, isLoading, retry, source } = useMunicipalFinanceData({ maisRecente: true });
   const { nacional, isLoading: carregandoNacional } = useContratosNacionalData();
   const [lista, setLista] = useState<Lista>("fornecedores");
   const [uf, setUf] = useState("todas");

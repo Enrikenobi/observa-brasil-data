@@ -49,12 +49,14 @@ function useIsHydrated() {
   );
 }
 
-function useObservaDomainQuery() {
+function useObservaDomainQuery({ maisRecente = false }: { maisRecente?: boolean } = {}) {
   const requestedMode = getObservaDataSourceMode();
   const apiBaseUrl = getObservaApiBaseUrl();
   const isHydrated = useIsHydrated();
 
-  const exercicio = useExercicioSelecionado();
+  const selecionado = useExercicioSelecionado();
+  // Contratos e outros dados que só existem no índice mais recente ignoram o seletor de ano.
+  const exercicio = maisRecente ? null : selecionado;
   const query = useQuery({
     queryKey: ["observa-domain-data", requestedMode, apiBaseUrl ?? "", exercicio ?? 0],
     queryFn: () => getObservaDomainData(exercicio),
@@ -480,8 +482,8 @@ export function useContratosData() {
   );
 }
 
-export function useMunicipalFinanceData() {
-  const query = useObservaDomainQuery();
+export function useMunicipalFinanceData(opcoes: { maisRecente?: boolean } = {}) {
+  const query = useObservaDomainQuery(opcoes);
   const retry = useObservaDataRetry(query.refetch);
 
   return useMemo(

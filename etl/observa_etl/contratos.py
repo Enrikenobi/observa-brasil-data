@@ -88,7 +88,18 @@ def acumular(agregado: dict, item: dict) -> None:
     f[3] += 1
     m["maiores"].append(resumo_contrato(item))
     if len(m["maiores"]) > TOP_CONTRATOS_MES * 2:
-        m["maiores"] = sorted(m["maiores"], key=lambda x: -x["valor"])[:TOP_CONTRATOS_MES]
+        m["maiores"] = podar(m["maiores"])
+
+
+# Nenhuma prefeitura arrecada menos que isso por ano (a menor passa de R$ 20 mi). Todo contrato
+# acima fica guardado, mesmo fora dos maiores do mês, para que um contrato maior que a receita
+# (suspeito) sempre possa ser tirado das somas.
+CANDIDATO_SUSPEITO = 10_000_000
+
+
+def podar(maiores: list[dict]) -> list[dict]:
+    ordenados = sorted(maiores, key=lambda x: -x["valor"])
+    return ordenados[:TOP_CONTRATOS_MES] + [c for c in ordenados[TOP_CONTRATOS_MES:] if c["valor"] >= CANDIDATO_SUSPEITO]
 
 
 def build_mes(ano: int, mes: int, *, ate: date | None = None, buscar=_get) -> dict:
@@ -115,7 +126,7 @@ def build_mes(ano: int, mes: int, *, ate: date | None = None, buscar=_get) -> di
             break
         pagina += 1
     for m in agregado.values():
-        m["maiores"] = sorted(m["maiores"], key=lambda x: -x["valor"])[:TOP_CONTRATOS_MES]
+        m["maiores"] = podar(m["maiores"])
     log.info("PNCP contratos %d-%02d: %d lidos, %d municípios", ano, mes, lidos, len(agregado))
     return {"ano": ano, "mes": mes, "lidos": lidos, "municipios": agregado}
 
