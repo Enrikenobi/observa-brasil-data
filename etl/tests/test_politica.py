@@ -1,0 +1,143 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from observa_etl import politica
+
+
+def cand(sq, cargo, nome, sit="ELEITO", ue="01007", partido="AAA", turno="1", tipo="ELEIÇÃO ORDINÁRIA",
+         data="06/10/2024", genero="FEMININO", nasc="01/01/1980"):
+    return {
+        "SQ_CANDIDATO": sq, "DS_CARGO": cargo, "NM_CANDIDATO": nome, "NM_URNA_CANDIDATO": nome.split()[0],
+        "DS_SIT_TOT_TURNO": sit, "SG_UE": ue, "SG_PARTIDO": partido, "NR_TURNO": turno,
+        "NM_TIPO_ELEICAO": tipo, "DT_ELEICAO": data, "DS_GENERO": genero, "DT_NASCIMENTO": nasc,
+        "DS_GRAU_INSTRUCAO": "SUPERIOR COMPLETO", "DS_OCUPACAO": "#NULO", "DS_COR_RACA": "PARDA",
+    }
+
+
+MAPA = {"01007": "1200138"}
+
+
+class EleitosTest(unittest.TestCase):
+    def test_so_eleitos_com_ultimo_turno_e_suplementar(self):
+        linhas = [
+            cand("1", "PREFEITO", "ANA LIMA", sit="2º TURNO"),
+            cand("1", "PREFEITO", "ANA LIMA", turno="2", data="27/10/2024"),
+            cand("2", "VEREADOR", "BRUNO DIAS", sit="ELEITO POR QP", genero="MASCULINO"),
+            cand("3", "VEREADOR", "CARLA REIS", sit="SUPLENTE"),
+            cand("4", "VEREADOR", "DORA MELO", sit="ELEITO POR MÉDIA"),
+            cand("5", "PREFEITO", "EDU NUNES", tipo="ELEIÇÃO SUPLEMENTAR", data="05/10/2025", genero="MASCULINO"),
+            cand("6", "VEREADOR", "SEM MUNICIPIO", ue="99999"),
+        ]
+        out = politica.eleitos_da_eleicao(linhas, MAPA)
+        pessoas = {p["sq"]: p for p in out["1200138"]}
+        self.assertEqual(set(pessoas), {"1", "2", "4", "5"})
+        self.assertEqual(pessoas["1"]["turno"], 2)
+        self.assertEqual(pessoas["1"]["eleicao"], "2024-10-27")
+        self.assertEqual(pessoas["1"]["idade"], 44)
+        self.assertEqual(pessoas["4"]["situacao"], "média")
+        self.assertTrue(pessoas["5"]["suplementar"])
+        self.assertIsNone(pessoas["1"]["ocupacao"])
+        self.assertEqual(pessoas["1"]["instrucao"], "Superior completo")
+
+    def test_votos_somam_zonas(self):
+        linhas = [
+            {"SQ_CANDIDATO": "1", "NR_TURNO": "1", "QT_VOTOS_NOMINAIS_VALIDOS": "10"},
+            {"SQ_CANDIDATO": "1", "NR_TURNO": "1", "QT_VOTOS_NOMINAIS_VALIDOS": "5"},
+            {"SQ_CANDIDATO": "1", "NR_TURNO": "2", "QT_VOTOS_NOMINAIS_VALIDOS": "30"},
+        ]
+        self.assertEqual(politica.somar_votos(linhas), {"1": {1: 15, 2: 30}})
+
+    def test_bens_com_virgula(self):
+        linhas = [{"SQ_CANDIDATO": "1", "VR_BEM_CANDIDATO": "6939,80"}, {"SQ_CANDIDATO": "1", "VR_BEM_CANDIDATO": "100"}]
+        self.assertAlmostEqual(politica.somar_bens(linhas)["1"], 7039.8)
+
+
+def pessoa(nome, cargo="vereador", partido="AAA", eleicao="2024-10-06", genero="Feminino", votos=None, suplementar=False):
+    p = {"sq": nome, "cargo": cargo, "nome": nome, "nomeUrna": nome, "partido": partido, "eleicao": eleicao,
+         "suplementar": suplementar, "genero": genero, "idade": 40, "situacao": "eleito", "turno": 1}
+    if votos is not None:
+        p["votos"] = votos
+    return p
+
+
+class QuemGovernaTest(unittest.TestCase):
+    def test_atual_historico_e_renovacao(self):
+        eleicoes = {
+            2020: {"1": [
+                pessoa("ANA", "prefeito", eleicao="2020-11-15"),
+                pessoa("X", eleicao="2020-11-15"), pessoa("Y", eleicao="2020-11-15"),
+            ]},
+            2024: {"1": [
+                pessoa("ANA", "prefeito"), pessoa("VICE", "vice"),
+                pessoa("BETO", "prefeito", partido="BBB", eleicao="2025-10-05", suplementar=True, genero="Masculino"),
+                pessoa("X", votos=50), pessoa("Z", votos=90, genero="Masculino"),
+            ]},
+        }
+        g = politica.quem_governa("1", eleicoes)
+        self.assertEqual(g["prefeito"]["nomeUrna"], "BETO")
+        self.assertTrue(g["prefeito"]["suplementar"])
+        self.assertFalse(g["prefeito"]["reeleito"])
+        self.assertNotIn("vice", g)  # o vice da ordinária não é o vice da suplementar
+        self.assertEqual([p["mandato"] for p in g["prefeitos"]], ["2025–2028", "2025–2028", "2021–2024"])
+        self.assertEqual(g["camara"]["vagas"], 2)
+        self.assertEqual(g["camara"]["renovacaoPct"], 50.0)
+        self.assertEqual([v["nomeUrna"] for v in g["camara"]["vereadores"]], ["Z", "X"])
+        self.assertTrue(g["camara"]["vereadores"][1]["reeleito"])
+        self.assertEqual(g["camara"]["mulheres"], 1)
+        self.assertEqual(g["legislaturas"][-1]["renovacaoPct"], 50.0)
+        self.assertIsNone(g["legislaturas"][0]["renovacaoPct"])
+
+
+class RgfLegislativoTest(unittest.TestCase):
+    def item(self, inst, coluna, valor, cod="DespesaComPessoalTotal"):
+        return {"anexo": "RGF-Anexo 01", "cod_conta": cod, "instituicao": inst, "coluna": coluna, "valor": valor}
+
+    def test_prefere_a_camara_e_ignora_limite_informado(self):
+        itens = [
+            self.item("Tribunal de Contas do Município", "Valor", 10.0),
+            self.item("Câmara Municipal de São Paulo", "Valor", 20.0),
+            self.item("Câmara Municipal de São Paulo", "% sobre a RCL Ajustada", 0.8),
+            self.item("Câmara Municipal de São Paulo", "% sobre a RCL Ajustada", 54, cod="LimiteMaximoDespesaComPessoalTotal"),
+        ]
+        out = politica.resumo_rgf_legislativo(itens)
+        self.assertEqual(out, {"pessoal": 20.0, "pessoalPct": 0.8, "limitePct": 6.0})
+
+    def test_vazio(self):
+        self.assertIsNone(politica.resumo_rgf_legislativo([]))
+
+
+class PublicarTest(unittest.TestCase):
+    def test_custo_e_pares(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / "municipios").mkdir()
+            colunas = ["codigoIbge", "nome", "uf", "populacao"]
+            indice = {"colunas": {"municipio": colunas}, "metadata": {}, "municipios": [
+                ["1", "A", "AC", 4000], ["2", "B", "AC", 4500], ["3", "C", "AC", 4800],
+            ]}
+            (data / "indice.json").write_text(json.dumps(indice))
+            for codigo, custo in (("1", 400_000), ("2", 900_000), ("3", 1_200_000)):
+                detalhe = {"dca": {"2025": {"despesas": {"legislativa": custo, "total": 10_000_000},
+                                            "receitas": {"receitaPropria": 1_000_000}}}}
+                (data / "municipios" / f"{codigo}.json").write_text(json.dumps(detalhe))
+            tse = {"eleicoes": {"2024": {"2": [pessoa("X"), pessoa("Y")]}}}
+            camaras = [{"rgf": {"3": {"ano": 2025, "pessoal": 1, "pessoalPct": 7.0, "limitePct": 6.0}}}]
+            resumo, arquivos = politica.build_politica(data, tse, camaras)
+
+        b = arquivos["2"]["camara"]
+        self.assertEqual(b["serie"][0]["porHabitante"], 200.0)
+        self.assertEqual(b["serie"][0]["porVereador"], 450_000.0)
+        self.assertEqual(b["serie"][0]["pctReceitaPropria"], 90.0)
+        self.assertEqual(b["pares"]["porHabitante"]["mediana"], 200.0)
+        self.assertEqual(b["pares"]["porHabitante"]["posicao"], 33.3)
+        self.assertIsNone(arquivos["1"]["governo"])
+        self.assertEqual(resumo["brasil"]["camarasCustamMaisQueReceitaPropria"], 1)
+        self.assertEqual(resumo["brasil"]["camarasPessoalAcimaLimite"], 1)
+        self.assertEqual(resumo["ranking"][0]["codigoIbge"], "3")
+        self.assertEqual(resumo["faixas"][0]["porHabitante"]["n"], 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

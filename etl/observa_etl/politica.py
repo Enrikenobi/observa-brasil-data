@@ -1,0 +1,728 @@
+"""Quem governa e quanto custa a câmara: eleitos do TSE (2008–2024) e despesa do Legislativo.
+
+Etapas (python -m observa_etl.politica <etapa>):
+- tse: baixa candidatos, bens e votação do TSE e grava os eleitos por município (código IBGE).
+- camara: RGF do Poder Legislativo (pessoal da câmara contra o limite) dos municípios de uma UF.
+- publicar: junta tudo com a DCA já publicada em public/data/v2 e grava public/data/v2/politica.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import statistics
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Iterable, Iterator
+
+from .http import fetch_bytes
+from .siconfi import fetch_paginated
+from .text import normalize_name
+
+TSE = "https://cdn.tse.jus.br/estatistica/sead/odsele"
+ANOS_ELEICAO = (2008, 2012, 2016, 2020, 2024)
+ELEITO = {"ELEITO", "ELEITO POR QP", "ELEITO POR MÉDIA", "MÉDIA"}
+CARGOS = {"PREFEITO": "prefeito", "VICE-PREFEITO": "vice", "VEREADOR": "vereador"}
+
+# Faixas de população para comparar uma câmara com as de cidades do mesmo tamanho.
+FAIXAS = [
+    (5_000, "Até 5 mil"),
+    (10_000, "5 a 10 mil"),
+    (20_000, "10 a 20 mil"),
+    (50_000, "20 a 50 mil"),
+    (100_000, "50 a 100 mil"),
+    (500_000, "100 a 500 mil"),
+    (float("inf"), "Mais de 500 mil"),
+]
+LIMITE_PESSOAL_CAMARA = 6.0  # LRF, art. 20, III, a: 6% da RCL para o Legislativo municipal.
+
+
+# --------------------------------------------------------------------------- utilidades
+
+def read_json(path: Path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def faixa(populacao: int | None) -> str | None:
+    if not populacao:
+        return None
+    for teto, nome in FAIXAS:
+        if populacao <= teto:
+            return nome
+    return None
+
+
+def numero_br(value: str | None) -> float | None:
+    """"6939,80" -> 6939.8; vazio ou "#NULO" -> None."""
+    if not value or value.startswith("#") or value.startswith("-"):
+        return None
+    try:
+        return float(value.replace(".", "").replace(",", ".")) if "," in value else float(value)
+    except ValueError:
+        return None
+
+
+def data_br(value: str | None) -> date | None:
+    try:
+        return datetime.strptime(value or "", "%d/%m/%Y").date()
+    except ValueError:
+        return None
+
+
+def idade(nascimento: date | None, em: date | None) -> int | None:
+    if not nascimento or not em or nascimento.year < 1900:
+        return None
+    anos = em.year - nascimento.year - ((em.month, em.day) < (nascimento.month, nascimento.day))
+    return anos if 18 <= anos <= 110 else None
+
+
+def limpo(value: str | None) -> str | None:
+    if not value or value.startswith("#"):
+        return None
+    return value.strip()
+
+
+def titulo(value: str | None) -> str | None:
+    """"ENSINO MÉDIO COMPLETO" -> "Ensino médio completo"."""
+    value = limpo(value)
+    return value[:1].upper() + value[1:].lower() if value else None
+
+
+def percentil(valores: list[float], q: float) -> float | None:
+    if not valores:
+        return None
+    ordenados = sorted(valores)
+    pos = (len(ordenados) - 1) * q
+    base = int(pos)
+    frac = pos - base
+    if base + 1 < len(ordenados):
+        return ordenados[base] + (ordenados[base + 1] - ordenados[base]) * frac
+    return ordenados[base]
+
+
+def posicao(valor: float, valores: list[float]) -> float | None:
+    """Percentual das cidades do grupo com valor menor que este (0 = o menor, 100 = o maior)."""
+    if not valores:
+        return None
+    menores = sum(1 for v in valores if v < valor)
+    return round(100 * menores / len(valores), 1)
+
+
+# --------------------------------------------------------------------------- TSE
+
+def csvs_do_zip(conteudo: bytes) -> Iterator[dict]:
+    """Linhas de todos os CSVs por UF de um ZIP do TSE (pula o arquivo _BRASIL, que repete tudo)."""
+    with zipfile.ZipFile(io.BytesIO(conteudo)) as zf:
+        for nome in sorted(zf.namelist()):
+            if not nome.lower().endswith(".csv") or "BRASIL" in nome.upper():
+                continue
+            with zf.open(nome) as handle:
+                leitor = csv.reader(io.TextIOWrapper(handle, encoding="latin-1"), delimiter=";")
+                cabecalho = next(leitor, None)
+                if not cabecalho:
+                    continue
+                for linha in leitor:
+                    yield dict(zip(cabecalho, linha))
+
+
+def baixar_zip(caminho: str) -> bytes:
+    return fetch_bytes(f"{TSE}/{caminho}", timeout=600)
+
+
+def mapa_tse_ibge(linhas: Iterable[dict]) -> dict[str, str]:
+    mapa: dict[str, str] = {}
+    for linha in linhas:
+        tse = (linha.get("CD_MUNICIPIO_TSE") or "").strip().strip('"')
+        ibge = (linha.get("CD_MUNICIPIO_IBGE") or "").strip().strip('"')
+        if tse and ibge:
+            mapa[tse.zfill(5)] = ibge
+    return mapa
+
+
+def carregar_mapa_tse_ibge() -> dict[str, str]:
+    return mapa_tse_ibge(csvs_do_zip(baixar_zip("municipio_tse_ibge/municipio_tse_ibge.zip")))
+
+
+def eleitos_da_eleicao(linhas: Iterable[dict], mapa: dict[str, str]) -> dict[str, list[dict]]:
+    """Eleitos de um arquivo consulta_cand, por código IBGE. Inclui eleições suplementares."""
+    por_municipio: dict[str, dict[str, dict]] = {}
+    for linha in linhas:
+        cargo = CARGOS.get((linha.get("DS_CARGO") or "").upper())
+        if not cargo or (linha.get("DS_SIT_TOT_TURNO") or "").upper() not in ELEITO:
+            continue
+        ibge = mapa.get((linha.get("SG_UE") or "").zfill(5))
+        if not ibge:
+            continue
+        eleicao = data_br(linha.get("DT_ELEICAO"))
+        nascimento = data_br(linha.get("DT_NASCIMENTO"))
+        sq = linha.get("SQ_CANDIDATO") or ""
+        pessoa = {
+            "sq": sq,
+            "cargo": cargo,
+            "nome": (linha.get("NM_CANDIDATO") or "").strip(),
+            "nomeUrna": (linha.get("NM_URNA_CANDIDATO") or "").strip(),
+            "partido": (linha.get("SG_PARTIDO") or "").strip(),
+            "eleicao": eleicao.isoformat() if eleicao else None,
+            "suplementar": "SUPLEMENTAR" in (linha.get("NM_TIPO_ELEICAO") or "").upper(),
+            "genero": titulo(linha.get("DS_GENERO")),
+            "idade": idade(nascimento, eleicao),
+            "instrucao": titulo(linha.get("DS_GRAU_INSTRUCAO")),
+            "ocupacao": titulo(linha.get("DS_OCUPACAO")),
+            "cor": titulo(linha.get("DS_COR_RACA")),
+            "situacao": "média" if "MÉDIA" in (linha.get("DS_SIT_TOT_TURNO") or "").upper() else "eleito",
+            "turno": int(linha.get("NR_TURNO") or 1),
+        }
+        # O mesmo candidato aparece uma vez por turno: fica a linha do último turno.
+        atual = por_municipio.setdefault(ibge, {}).get(sq)
+        if atual is None or pessoa["turno"] >= atual["turno"]:
+            por_municipio[ibge][sq] = pessoa
+    return {ibge: list(pessoas.values()) for ibge, pessoas in por_municipio.items()}
+
+
+def somar_votos(linhas: Iterable[dict]) -> dict[str, dict[int, int]]:
+    """Votos nominais por candidato e turno (o arquivo vem por zona eleitoral)."""
+    votos: dict[str, dict[int, int]] = {}
+    for linha in linhas:
+        sq = linha.get("SQ_CANDIDATO") or ""
+        bruto = linha.get("QT_VOTOS_NOMINAIS_VALIDOS") or linha.get("QT_VOTOS_NOMINAIS") or "0"
+        try:
+            qt = int(bruto)
+        except ValueError:
+            continue
+        turno = int(linha.get("NR_TURNO") or 1)
+        por_turno = votos.setdefault(sq, {})
+        por_turno[turno] = por_turno.get(turno, 0) + qt
+    return votos
+
+
+def total_votos_prefeito(linhas: Iterable[dict], mapa: dict[str, str]) -> dict[tuple[str, int, str], int]:
+    """Votos nominais válidos para prefeito por (município, turno, data da eleição)."""
+    totais: dict[tuple[str, int, str], int] = {}
+    for linha in linhas:
+        if (linha.get("DS_CARGO") or "").upper() != "PREFEITO":
+            continue
+        ibge = mapa.get((linha.get("SG_UE") or "").zfill(5))
+        if not ibge:
+            continue
+        try:
+            qt = int(linha.get("QT_VOTOS_NOMINAIS_VALIDOS") or linha.get("QT_VOTOS_NOMINAIS") or 0)
+        except ValueError:
+            continue
+        eleicao = data_br(linha.get("DT_ELEICAO"))
+        chave = (ibge, int(linha.get("NR_TURNO") or 1), eleicao.isoformat() if eleicao else "")
+        totais[chave] = totais.get(chave, 0) + qt
+    return totais
+
+
+def somar_bens(linhas: Iterable[dict]) -> dict[str, float]:
+    bens: dict[str, float] = {}
+    for linha in linhas:
+        valor = numero_br(linha.get("VR_BEM_CANDIDATO"))
+        if valor is not None:
+            sq = linha.get("SQ_CANDIDATO") or ""
+            bens[sq] = bens.get(sq, 0.0) + valor
+    return bens
+
+
+def build_tse(anos: Iterable[int] = ANOS_ELEICAO) -> dict:
+    mapa = carregar_mapa_tse_ibge()
+    print(f"TSE→IBGE: {len(mapa)} municípios", flush=True)
+    eleicoes: dict[int, dict[str, list[dict]]] = {}
+    for ano in anos:
+        eleicoes[ano] = eleitos_da_eleicao(csvs_do_zip(baixar_zip(f"consulta_cand/consulta_cand_{ano}.zip")), mapa)
+        total = sum(len(v) for v in eleicoes[ano].values())
+        print(f"{ano}: {total} eleitos em {len(eleicoes[ano])} municípios", flush=True)
+
+    ultimo = max(eleicoes)
+    # Das eleições antigas só fica o que entra no histórico e na renovação da câmara.
+    for ano, municipios in eleicoes.items():
+        if ano == ultimo:
+            continue
+        for pessoas in municipios.values():
+            for p in pessoas:
+                for campo in ("instrucao", "ocupacao", "cor", "idade", "situacao"):
+                    p.pop(campo, None)
+    votacao = baixar_zip(f"votacao_candidato_munzona/votacao_candidato_munzona_{ultimo}.zip")
+    votos = somar_votos(csvs_do_zip(votacao))
+    totais = total_votos_prefeito(csvs_do_zip(votacao), mapa)
+    bens = somar_bens(csvs_do_zip(baixar_zip(f"bem_candidato/bem_candidato_{ultimo}.zip")))
+    print(f"votos de {len(votos)} candidatos, bens de {len(bens)}", flush=True)
+
+    for pessoas in eleicoes[ultimo].values():
+        for p in pessoas:
+            turnos = votos.get(p["sq"], {})
+            if turnos:
+                p["votos"] = turnos.get(p["turno"], max(turnos.values()))
+            if p["sq"] in bens:
+                p["bens"] = round(bens[p["sq"]], 2)
+    # Percentual dos votos válidos do prefeito no turno em que se elegeu.
+    for ibge, pessoas in eleicoes[ultimo].items():
+        for p in pessoas:
+            if p["cargo"] == "prefeito" and "votos" in p:
+                total = totais.get((ibge, p["turno"], p["eleicao"] or ""))
+                if total:
+                    p["votosPct"] = round(100 * p["votos"] / total, 1)
+    return {
+        "geradoEm": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "anos": sorted(eleicoes),
+        "eleicoes": {str(ano): dados for ano, dados in eleicoes.items()},
+    }
+
+
+# --------------------------------------------------------------------------- composição da câmara
+
+def chave_pessoa(p: dict) -> str:
+    """Mesma pessoa em eleições diferentes do mesmo município: nome completo normalizado.
+
+    O CPF vem mascarado em 2024, então o nome é o único elo estável. Homônimos no mesmo
+    município são raros o bastante para o indicador agregado.
+    """
+    return normalize_name(p.get("nome") or "")
+
+
+def renovacao(atuais: list[dict], anteriores: list[dict]) -> float | None:
+    """Percentual dos vereadores eleitos que não estavam na legislatura anterior."""
+    if not atuais or not anteriores:
+        return None
+    antes = {chave_pessoa(p) for p in anteriores}
+    novos = sum(1 for p in atuais if chave_pessoa(p) not in antes)
+    return round(100 * novos / len(atuais), 1)
+
+
+def composicao(vereadores: list[dict]) -> dict:
+    partidos: dict[str, int] = {}
+    for v in vereadores:
+        partidos[v["partido"]] = partidos.get(v["partido"], 0) + 1
+    mulheres = sum(1 for v in vereadores if (v.get("genero") or "").lower().startswith("femin"))
+    idades = [v["idade"] for v in vereadores if v.get("idade")]
+    return {
+        "vagas": len(vereadores),
+        "mulheres": mulheres,
+        "mulheresPct": round(100 * mulheres / len(vereadores), 1) if vereadores else None,
+        "idadeMediana": statistics.median(idades) if idades else None,
+        "partidos": [
+            {"sigla": sigla, "vereadores": n}
+            for sigla, n in sorted(partidos.items(), key=lambda kv: (-kv[1], kv[0]))
+        ],
+    }
+
+
+def pessoa_publica(p: dict, *, reeleito: bool | None = None) -> dict:
+    campos = ("nome", "nomeUrna", "partido", "genero", "idade", "instrucao", "ocupacao", "cor", "votos", "votosPct", "bens")
+    out = {k: p[k] for k in campos if p.get(k) is not None}
+    if p["cargo"] == "vereador":
+        out["situacao"] = p["situacao"]
+    if reeleito is not None:
+        out["reeleito"] = reeleito
+    return out
+
+
+def mandato(ano: int) -> str:
+    """Eleição de 2024 -> "2025–2028". Uma suplementar completa o mesmo mandato."""
+    return f"{ano + 1}–{ano + 4}"
+
+
+def quem_governa(ibge: str, eleicoes: dict[int, dict[str, list[dict]]]) -> dict | None:
+    anos = sorted(eleicoes)
+    if not anos:
+        return None
+    historico: list[dict] = []
+    for ano in anos:
+        pessoas = eleicoes[ano].get(ibge, [])
+        prefeitos = sorted((p for p in pessoas if p["cargo"] == "prefeito"), key=lambda p: p["eleicao"] or "")
+        vices = [p for p in pessoas if p["cargo"] == "vice"]
+        for p in prefeitos:
+            vice = next((v for v in vices if v["eleicao"] == p["eleicao"]), None)
+            item = {
+                "mandato": mandato(ano),
+                "eleicao": p["eleicao"],
+                "suplementar": p["suplementar"],
+                "nome": p["nome"],
+                "nomeUrna": p["nomeUrna"],
+                "partido": p["partido"],
+            }
+            if vice:
+                item["vice"] = {"nomeUrna": vice["nomeUrna"], "partido": vice["partido"]}
+            historico.append(item)
+
+    ultimo = anos[-1]
+    pessoas = eleicoes[ultimo].get(ibge, [])
+    if not pessoas and not historico:
+        return None
+    anterior = eleicoes[anos[-2]].get(ibge, []) if len(anos) > 1 else []
+    nomes_prefeitos_antes = {chave_pessoa(p) for p in anterior if p["cargo"] == "prefeito"}
+    vereadores_antes = [p for p in anterior if p["cargo"] == "vereador"]
+    nomes_vereadores_antes = {chave_pessoa(p) for p in vereadores_antes}
+
+    prefeitos = sorted((p for p in pessoas if p["cargo"] == "prefeito"), key=lambda p: p["eleicao"] or "")
+    prefeito = prefeitos[-1] if prefeitos else None
+    vice = next((v for v in pessoas if v["cargo"] == "vice" and prefeito and v["eleicao"] == prefeito["eleicao"]), None)
+    vereadores = [p for p in pessoas if p["cargo"] == "vereador"]
+    vereadores.sort(key=lambda p: (-(p.get("votos") or 0), p["nomeUrna"]))
+
+    legislaturas = []
+    for i, ano in enumerate(anos):
+        atuais = [p for p in eleicoes[ano].get(ibge, []) if p["cargo"] == "vereador"]
+        if not atuais:
+            continue
+        antes = [p for p in eleicoes[anos[i - 1]].get(ibge, []) if p["cargo"] == "vereador"] if i else []
+        comp = composicao(atuais)
+        legislaturas.append({
+            "eleicao": ano,
+            "mandato": mandato(ano),
+            "vagas": comp["vagas"],
+            "mulheres": comp["mulheres"],
+            "renovacaoPct": renovacao(atuais, antes),
+            "partidos": len(comp["partidos"]),
+        })
+
+    out: dict = {"eleicao": ultimo, "mandato": mandato(ultimo)}
+    if prefeito:
+        out["prefeito"] = {
+            **pessoa_publica(prefeito, reeleito=chave_pessoa(prefeito) in nomes_prefeitos_antes if anterior else None),
+            "eleicao": prefeito["eleicao"],
+            "suplementar": prefeito["suplementar"],
+        }
+        if vice:
+            out["vice"] = pessoa_publica(vice)
+    if vereadores:
+        out["camara"] = {
+            **composicao(vereadores),
+            "renovacaoPct": renovacao(vereadores, vereadores_antes),
+            "vereadores": [
+                pessoa_publica(v, reeleito=chave_pessoa(v) in nomes_vereadores_antes if vereadores_antes else None)
+                for v in vereadores
+            ],
+        }
+    out["prefeitos"] = list(reversed(historico))
+    out["legislaturas"] = legislaturas
+    return out
+
+
+# --------------------------------------------------------------------------- RGF do Legislativo
+
+def resumo_rgf_legislativo(itens: list[dict]) -> dict | None:
+    """Pessoal da câmara sobre a RCL. Ignora o limite informado (há câmaras que copiam os 54% do Executivo)."""
+    por_instituicao: dict[str, dict] = {}
+    for item in itens:
+        if item.get("anexo") != "RGF-Anexo 01" or item.get("cod_conta") != "DespesaComPessoalTotal":
+            continue
+        try:
+            valor = float(item.get("valor"))
+        except (TypeError, ValueError):
+            continue
+        inst = item.get("instituicao") or ""
+        chave = "pessoalPct" if (item.get("coluna") or "").startswith("%") else "pessoal"
+        por_instituicao.setdefault(inst, {})[chave] = valor
+    if not por_instituicao:
+        return None
+    # Em São Paulo e no Rio o Legislativo inclui o Tribunal de Contas do Município: fica a câmara.
+    escolhida = next((k for k in por_instituicao if "mara" in k.lower()), next(iter(por_instituicao)))
+    dados = por_instituicao[escolhida]
+    if "pessoal" not in dados:
+        return None
+    return {
+        "pessoal": round(dados["pessoal"], 2),
+        "pessoalPct": round(dados["pessoalPct"], 2) if "pessoalPct" in dados else None,
+        "limitePct": LIMITE_PESSOAL_CAMARA,
+    }
+
+
+def fetch_rgf_legislativo(codigo: str, ano: int, periodicidade: str | None) -> dict | None:
+    ordem = [periodicidade] if periodicidade in ("Q", "S") else []
+    ordem += [p for p in ("Q", "S") if p not in ordem]
+    for per in ordem:
+        params = {
+            "an_exercicio": ano,
+            "in_periodicidade": per,
+            "nr_periodo": 3 if per == "Q" else 2,
+            "co_tipo_demonstrativo": "RGF" if per == "Q" else "RGF Simplificado",
+            "no_anexo": "RGF-Anexo 01",
+            "co_esfera": "M",
+            "co_poder": "L",
+            "id_ente": codigo,
+        }
+        try:
+            resumo = resumo_rgf_legislativo(fetch_paginated("rgf", params))
+        except RuntimeError as erro:
+            print(f"  {codigo} {ano} {per}: {erro}", flush=True)
+            continue
+        if resumo:
+            return {"ano": ano, "periodicidade": per, **resumo}
+    return None
+
+
+def build_camara_uf(data_dir: Path, uf: str, *, workers: int = 3) -> dict:
+    indice = read_json(data_dir / "indice.json")
+    colunas = indice["colunas"]["municipio"]
+    i_cod, i_uf = colunas.index("codigoIbge"), colunas.index("uf")
+    codigos = [row[i_cod] for row in indice["municipios"] if row[i_uf] == uf]
+
+    def um(codigo: str):
+        detalhe_path = data_dir / "municipios" / f"{codigo}.json"
+        rgf_exec = {}
+        if detalhe_path.exists():
+            rgf_exec = (read_json(detalhe_path).get("contas") or {}).get("rgf") or {}
+        ano = rgf_exec.get("ano") or indice["metadata"].get("exercicioFiscal") or date.today().year - 1
+        resultado = fetch_rgf_legislativo(codigo, ano, rgf_exec.get("periodicidade"))
+        if resultado is None:
+            resultado = fetch_rgf_legislativo(codigo, ano - 1, rgf_exec.get("periodicidade"))
+        return codigo, resultado
+
+    out: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for n, (codigo, resultado) in enumerate(pool.map(um, codigos), 1):
+            if resultado:
+                out[codigo] = resultado
+            if n % 100 == 0:
+                print(f"{uf}: {n}/{len(codigos)}", flush=True)
+    print(f"{uf}: RGF do Legislativo de {len(out)}/{len(codigos)} municípios", flush=True)
+    return {"uf": uf, "rgf": out}
+
+
+# --------------------------------------------------------------------------- publicação
+
+def custo_camara(detalhe: dict, populacao: int | None, vagas: int | None) -> list[dict]:
+    serie = []
+    for ano, dados in sorted((detalhe.get("dca") or {}).items()):
+        despesa = (dados.get("despesas") or {}).get("legislativa")
+        if not despesa or despesa <= 0:
+            continue
+        propria = (dados.get("receitas") or {}).get("receitaPropria")
+        total = (dados.get("despesas") or {}).get("total")
+        serie.append({
+            "exercicio": int(ano),
+            "despesa": round(despesa, 2),
+            "porHabitante": round(despesa / populacao, 2) if populacao else None,
+            "porVereador": round(despesa / vagas, 2) if vagas else None,
+            "pctReceitaPropria": round(100 * despesa / propria, 1) if propria and propria > 0 else None,
+            "pctDespesaTotal": round(100 * despesa / total, 2) if total and total > 0 else None,
+        })
+    return serie
+
+
+def estatisticas(valores: list[float]) -> dict | None:
+    if not valores:
+        return None
+    return {
+        "n": len(valores),
+        "p25": round(percentil(valores, 0.25), 2),
+        "mediana": round(percentil(valores, 0.5), 2),
+        "p75": round(percentil(valores, 0.75), 2),
+    }
+
+
+def build_politica(data_dir: Path, tse: dict | None, camaras: list[dict], *, anterior_dir: Path | None = None) -> tuple[dict, dict[str, dict]]:
+    indice = read_json(data_dir / "indice.json")
+    colunas = indice["colunas"]["municipio"]
+    idx = {c: i for i, c in enumerate(colunas)}
+    rgf_leg: dict[str, dict] = {}
+    for parte in camaras:
+        rgf_leg.update(parte.get("rgf") or {})
+    eleicoes = {int(ano): dados for ano, dados in (tse or {}).get("eleicoes", {}).items()}
+    hoje = date.today().isoformat()
+
+    arquivos: dict[str, dict] = {}
+    linhas_pares: list[dict] = []
+    for row in indice["municipios"]:
+        codigo = row[idx["codigoIbge"]]
+        populacao = row[idx["populacao"]]
+        anterior = None
+        if anterior_dir and (anterior_dir / f"{codigo}.json").exists():
+            anterior = read_json(anterior_dir / f"{codigo}.json")
+        governo = quem_governa(codigo, eleicoes) if eleicoes else (anterior or {}).get("governo")
+        vagas = ((governo or {}).get("camara") or {}).get("vagas")
+        detalhe_path = data_dir / "municipios" / f"{codigo}.json"
+        detalhe = read_json(detalhe_path) if detalhe_path.exists() else {}
+        serie = custo_camara(detalhe, populacao, vagas)
+        rgf = rgf_leg.get(codigo) or ((anterior or {}).get("camara") or {}).get("rgf")
+        arquivo = {
+            "versao": 1,
+            "codigoIbge": codigo,
+            "nome": row[idx["nome"]],
+            "uf": row[idx["uf"]],
+            "populacao": populacao,
+            "faixa": faixa(populacao),
+            "atualizadoEm": hoje,
+            "governo": governo,
+            "camara": {"serie": serie, "rgf": rgf},
+        }
+        arquivos[codigo] = arquivo
+        if serie:
+            ultimo = serie[-1]
+            linhas_pares.append({
+                "codigo": codigo,
+                "faixa": arquivo["faixa"],
+                "exercicio": ultimo["exercicio"],
+                "porHabitante": ultimo["porHabitante"],
+                "porVereador": ultimo["porVereador"],
+                "pctReceitaPropria": ultimo["pctReceitaPropria"],
+                "pessoalPct": (rgf or {}).get("pessoalPct"),
+            })
+
+    # Comparação com cidades do mesmo tamanho, no último exercício de cada uma.
+    metricas = ("porHabitante", "porVereador", "pctReceitaPropria", "pessoalPct")
+    grupos: dict[str, dict[str, list[float]]] = {}
+    for linha in linhas_pares:
+        for m in metricas:
+            if linha[m] is not None:
+                grupos.setdefault(linha["faixa"], {}).setdefault(m, []).append(linha[m])
+    for linha in linhas_pares:
+        grupo = grupos.get(linha["faixa"], {})
+        pares = {"faixa": linha["faixa"], "exercicio": linha["exercicio"]}
+        for m in metricas:
+            valores = grupo.get(m, [])
+            if linha[m] is not None and valores:
+                pares[m] = {
+                    "valor": linha[m],
+                    "mediana": round(percentil(valores, 0.5), 2),
+                    "posicao": posicao(linha[m], valores),
+                    "n": len(valores),
+                }
+        arquivos[linha["codigo"]]["camara"]["pares"] = pares
+
+    resumo = build_resumo(arquivos, grupos, linhas_pares, eleicoes, hoje)
+    return resumo, arquivos
+
+
+def build_resumo(arquivos: dict[str, dict], grupos: dict, linhas_pares: list[dict], eleicoes: dict, hoje: str) -> dict:
+    faixas = []
+    for _, nome in FAIXAS:
+        grupo = grupos.get(nome, {})
+        vagas = [
+            a["governo"]["camara"]["vagas"]
+            for a in arquivos.values()
+            if a["faixa"] == nome and ((a.get("governo") or {}).get("camara") or {}).get("vagas")
+        ]
+        faixas.append({
+            "faixa": nome,
+            "municipios": sum(1 for a in arquivos.values() if a["faixa"] == nome),
+            "vereadoresMediana": statistics.median(vagas) if vagas else None,
+            **{m: estatisticas(grupo.get(m, [])) for m in ("porHabitante", "porVereador", "pctReceitaPropria", "pessoalPct")},
+        })
+
+    governos = [a["governo"] for a in arquivos.values() if a.get("governo")]
+    camaras = [g["camara"] for g in governos if g.get("camara")]
+    vereadores = sum(c["vagas"] for c in camaras)
+    mulheres = sum(c["mulheres"] for c in camaras)
+    reeleitos = [v.get("reeleito") for c in camaras for v in c["vereadores"] if v.get("reeleito") is not None]
+    prefeitos = [g["prefeito"] for g in governos if g.get("prefeito")]
+    partidos_prefeito: dict[str, int] = {}
+    for p in prefeitos:
+        partidos_prefeito[p["partido"]] = partidos_prefeito.get(p["partido"], 0) + 1
+
+    custo_total = 0.0
+    exercicio_total = None
+    for a in arquivos.values():
+        serie = a["camara"]["serie"]
+        if serie:
+            custo_total += serie[-1]["despesa"]
+            exercicio_total = max(exercicio_total or 0, serie[-1]["exercicio"])
+    acima_receita = sum(1 for l in linhas_pares if (l["pctReceitaPropria"] or 0) >= 100)
+    pessoal = [l["pessoalPct"] for l in linhas_pares if l["pessoalPct"] is not None]
+
+    return {
+        "versao": 1,
+        "atualizadoEm": hoje,
+        "eleicao": max(eleicoes) if eleicoes else None,
+        "brasil": {
+            "municipiosComEleitos": len(governos),
+            "vereadores": vereadores,
+            "vereadorasPct": round(100 * mulheres / vereadores, 1) if vereadores else None,
+            "vereadoresReeleitosPct": round(100 * sum(reeleitos) / len(reeleitos), 1) if reeleitos else None,
+            "prefeitosReeleitosPct": round(
+                100 * sum(1 for p in prefeitos if p.get("reeleito")) / len([p for p in prefeitos if p.get("reeleito") is not None]), 1
+            ) if any(p.get("reeleito") is not None for p in prefeitos) else None,
+            "prefeitasPct": round(
+                100 * sum(1 for p in prefeitos if (p.get("genero") or "").lower().startswith("femin")) / len(prefeitos), 1
+            ) if prefeitos else None,
+            "custoCamaras": round(custo_total, 2),
+            "custoCamarasExercicio": exercicio_total,
+            "camarasComDado": len(linhas_pares),
+            "camarasCustamMaisQueReceitaPropria": acima_receita,
+            "camarasPessoalAcimaLimite": sum(1 for v in pessoal if v > LIMITE_PESSOAL_CAMARA),
+            "camarasComRgf": len(pessoal),
+        },
+        "prefeitosPorPartido": [
+            {"sigla": s, "prefeitos": n} for s, n in sorted(partidos_prefeito.items(), key=lambda kv: (-kv[1], kv[0]))
+        ],
+        "faixas": faixas,
+        "ranking": sorted(
+            (
+                {
+                    "codigoIbge": l["codigo"],
+                    "nome": arquivos[l["codigo"]]["nome"],
+                    "uf": arquivos[l["codigo"]]["uf"],
+                    "faixa": l["faixa"],
+                    "exercicio": l["exercicio"],
+                    "porHabitante": l["porHabitante"],
+                    "porVereador": l["porVereador"],
+                    "pctReceitaPropria": l["pctReceitaPropria"],
+                    "pessoalPct": l["pessoalPct"],
+                    "vagas": ((arquivos[l["codigo"]].get("governo") or {}).get("camara") or {}).get("vagas"),
+                }
+                for l in linhas_pares
+                if l["porHabitante"] is not None
+            ),
+            key=lambda r: -r["porHabitante"],
+        ),
+    }
+
+
+def publicar(resumo: dict, arquivos: dict[str, dict], out_dir: Path) -> None:
+    for codigo, arquivo in arquivos.items():
+        write_json(out_dir / "municipios" / f"{codigo}.json", arquivo)
+    write_json(out_dir / "resumo.json", resumo)
+    print(json.dumps(resumo["brasil"], ensure_ascii=False, indent=1), flush=True)
+
+
+# --------------------------------------------------------------------------- CLI
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="observa_etl.politica")
+    sub = parser.add_subparsers(dest="etapa", required=True)
+    p_tse = sub.add_parser("tse", help="Eleitos do TSE por município")
+    p_tse.add_argument("--out", required=True)
+    p_cam = sub.add_parser("camara", help="RGF do Legislativo de uma UF")
+    p_cam.add_argument("--data-dir", required=True)
+    p_cam.add_argument("--uf", required=True)
+    p_cam.add_argument("--workers", type=int, default=3)
+    p_cam.add_argument("--out", required=True)
+    p_pub = sub.add_parser("publicar", help="Grava public/data/v2/politica")
+    p_pub.add_argument("--data-dir", required=True)
+    p_pub.add_argument("--tse", default="")
+    p_pub.add_argument("--camaras", nargs="*", default=[])
+    p_pub.add_argument("--out-dir", required=True)
+    p_pub.add_argument("--minimo", type=int, default=1)
+    args = parser.parse_args(argv)
+
+    if args.etapa == "tse":
+        write_json(Path(args.out), build_tse())
+        return 0
+    if args.etapa == "camara":
+        write_json(Path(args.out), build_camara_uf(Path(args.data_dir), args.uf, workers=args.workers))
+        return 0
+    if args.etapa == "publicar":
+        tse = read_json(Path(args.tse)) if args.tse and Path(args.tse).exists() else None
+        camaras = [read_json(Path(p)) for p in args.camaras if Path(p).exists()]
+        out_dir = Path(args.out_dir)
+        resumo, arquivos = build_politica(Path(args.data_dir), tse, camaras, anterior_dir=out_dir / "municipios")
+        com_governo = sum(1 for a in arquivos.values() if a.get("governo"))
+        if com_governo < args.minimo:
+            raise SystemExit(f"Só {com_governo} municípios com eleitos (mínimo {args.minimo}); nada publicado.")
+        publicar(resumo, arquivos, out_dir)
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
