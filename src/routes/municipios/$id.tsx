@@ -41,6 +41,7 @@ import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
 import { ShowsCard } from "@/components/contas/shows-card";
 import { MortalidadeCard } from "@/components/saude/mortalidade-card";
 import { ContratosCard } from "@/components/contratos/contratos-card";
+import { ContratosVinculados } from "@/components/contratos/contratos-vinculados";
 import { PoliticaSection } from "@/components/politica/politica-section";
 import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -340,6 +341,12 @@ function MunicipioProfilePage() {
         />
       )}
 
+      {!contas && contratosPncp && (
+        <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+          <ContratosCard dados={contratosPncp} />
+        </div>
+      )}
+
       {saude && (
         <section className="flex flex-col gap-4" aria-labelledby="saude-titulo">
           <SectionHeading
@@ -580,104 +587,109 @@ function MunicipioProfilePage() {
         </div>
       </ChartCard>
 
-      <ChartCard
-        title="Contratos vinculados"
-        description="Principais contratos do município e risco preliminar de concentração"
-      >
-        <ul className="flex flex-col divide-y divide-border md:hidden">
-          {contratos.map((contrato) => (
-            <li key={contrato.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
-              <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0 text-sm font-medium">{contrato.fornecedor}</span>
-                <span className="shrink-0 font-numeric text-sm font-semibold tabular-nums">
-                  {formatBRL(contrato.valor)}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">{contrato.objeto}</p>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="secondary" className="text-xs">
-                  {contrato.categoria}
-                </Badge>
-                <span className="tabular-nums">
-                  {formatDateBR(contrato.inicio)} → {formatDateBR(contrato.fim)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                Risco de concentração
-                <SeverityBadge
-                  level={
-                    contrato.riscoConcentracao === "Alto"
-                      ? "Crítico"
-                      : contrato.riscoConcentracao === "Médio"
-                        ? "Atenção"
-                        : "Saudável"
-                  }
-                />
-              </div>
-            </li>
-          ))}
-          {contratos.length === 0 && (
-            <li className="py-6 text-center text-sm text-muted-foreground">
-              Nenhum contrato vinculado a este município.
-            </li>
-          )}
-        </ul>
-        <div className="hidden overflow-x-auto md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-xs">Fornecedor / Objeto</TableHead>
-                <TableHead className="text-xs">Categoria</TableHead>
-                <TableHead className="text-xs text-right">Valor</TableHead>
-                <TableHead className="text-xs">Vigência</TableHead>
-                <TableHead className="text-xs">Risco</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {contratos.map((contrato) => (
-                <TableRow key={contrato.id}>
-                  <TableCell>
-                    <div className="font-medium">{contrato.fornecedor}</div>
-                    <div className="text-xs text-muted-foreground">{contrato.objeto}</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary" className="text-xs">
-                      {contrato.categoria}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums font-medium">
+      {/* Cidade real (código IBGE): contratos do PNCP. Os dados fictícios só existem no modo mock. */}
+      {municipio.codigoIbge ? (
+        <ContratosVinculados dados={contratosPncp} />
+      ) : (
+        <ChartCard
+          title="Contratos vinculados"
+          description="Principais contratos do município e risco preliminar de concentração"
+        >
+          <ul className="flex flex-col divide-y divide-border md:hidden">
+            {contratos.map((contrato) => (
+              <li key={contrato.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 text-sm font-medium">{contrato.fornecedor}</span>
+                  <span className="shrink-0 font-numeric text-sm font-semibold tabular-nums">
                     {formatBRL(contrato.valor)}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">{contrato.objeto}</p>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant="secondary" className="text-xs">
+                    {contrato.categoria}
+                  </Badge>
+                  <span className="tabular-nums">
                     {formatDateBR(contrato.inicio)} → {formatDateBR(contrato.fim)}
-                  </TableCell>
-                  <TableCell>
-                    <SeverityBadge
-                      level={
-                        contrato.riscoConcentracao === "Alto"
-                          ? "Crítico"
-                          : contrato.riscoConcentracao === "Médio"
-                            ? "Atenção"
-                            : "Saudável"
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-              {contratos.length === 0 && (
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  Risco de concentração
+                  <SeverityBadge
+                    level={
+                      contrato.riscoConcentracao === "Alto"
+                        ? "Crítico"
+                        : contrato.riscoConcentracao === "Médio"
+                          ? "Atenção"
+                          : "Saudável"
+                    }
+                  />
+                </div>
+              </li>
+            ))}
+            {contratos.length === 0 && (
+              <li className="py-6 text-center text-sm text-muted-foreground">
+                Nenhum contrato vinculado a este município.
+              </li>
+            )}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="py-10 text-center text-sm text-muted-foreground"
-                  >
-                    Nenhum contrato vinculado a este município.
-                  </TableCell>
+                  <TableHead className="text-xs">Fornecedor / Objeto</TableHead>
+                  <TableHead className="text-xs">Categoria</TableHead>
+                  <TableHead className="text-xs text-right">Valor</TableHead>
+                  <TableHead className="text-xs">Vigência</TableHead>
+                  <TableHead className="text-xs">Risco</TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </ChartCard>
+              </TableHeader>
+              <TableBody>
+                {contratos.map((contrato) => (
+                  <TableRow key={contrato.id}>
+                    <TableCell>
+                      <div className="font-medium">{contrato.fornecedor}</div>
+                      <div className="text-xs text-muted-foreground">{contrato.objeto}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className="text-xs">
+                        {contrato.categoria}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums font-medium">
+                      {formatBRL(contrato.valor)}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {formatDateBR(contrato.inicio)} → {formatDateBR(contrato.fim)}
+                    </TableCell>
+                    <TableCell>
+                      <SeverityBadge
+                        level={
+                          contrato.riscoConcentracao === "Alto"
+                            ? "Crítico"
+                            : contrato.riscoConcentracao === "Médio"
+                              ? "Atenção"
+                              : "Saudável"
+                        }
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {contratos.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={5}
+                      className="py-10 text-center text-sm text-muted-foreground"
+                    >
+                      Nenhum contrato vinculado a este município.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </ChartCard>
+      )}
     </div>
   );
 }
