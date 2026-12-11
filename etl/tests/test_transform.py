@@ -580,3 +580,13 @@ class HttpRetryTest(unittest.TestCase):
         with mock.patch.object(cliente.urllib.request, "urlopen", lambda *a, **k: next(respostas)), \
                 mock.patch.object(cliente.time, "sleep", lambda s: None):
             self.assertEqual(cliente.fetch_bytes("https://exemplo", use_cache=False), b"ok")
+
+
+class SuspeitoTest(unittest.TestCase):
+    def test_regra(self):
+        from observa_etl.contratos import e_suspeito
+        self.assertTrue(e_suspeito(1.5e9, "Locação do imóvel comercial", 6.2e9))  # 24% da receita
+        self.assertFalse(e_suspeito(1.8e9, "Concessão administrativa para iluminação", 3.4e9))
+        self.assertTrue(e_suspeito(4e9, "Concessão", 3.4e9))  # maior que a receita
+        self.assertFalse(e_suspeito(1e6, "Merenda", 50e6))
+        self.assertFalse(e_suspeito(1e9, "Obra", None))

@@ -8,7 +8,7 @@ export const POR_PAGINA = 30;
 
 /**
  * Busca nos contratos completos das prefeituras (banco Neon, carregado pelo ETL).
- * Contrato marcado como suspeito (maior que a receita do ano da cidade) aparece na lista
+ * Contrato marcado como suspeito (desproporcional à receita do ano da cidade, ver contratos.e_suspeito no ETL) aparece na lista
  * mas fica fora do total, como nos arquivos estáticos.
  */
 export async function buscarContratos(

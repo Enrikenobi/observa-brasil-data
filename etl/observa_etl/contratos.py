@@ -124,6 +124,21 @@ def acumular(agregado: dict, item: dict) -> None:
 CANDIDATO_SUSPEITO = 10_000_000
 
 
+# Contrato acima desta fração da receita anual inteira da prefeitura fica "a conferir" e fora das
+# somas: no PNCP isso quase sempre é erro de digitação (ex.: aluguel de R$ 1,5 mi lançado como
+# R$ 1,5 bi). Concessões e PPPs, que somam décadas de pagamentos, só saem quando passam da receita.
+FRACAO_SUSPEITA = 0.2
+_CONCESSAO = re.compile(r"concess|parceria p[uú]blico|\bppp\b", re.IGNORECASE)
+
+
+def e_suspeito(valor_contrato: float, objeto: str | None, receita_anual: float | None) -> bool:
+    if not receita_anual or receita_anual <= 0:
+        return False
+    if valor_contrato > receita_anual:
+        return True
+    return valor_contrato > FRACAO_SUSPEITA * receita_anual and not _CONCESSAO.search(objeto or "")
+
+
 def podar(maiores: list[dict]) -> list[dict]:
     ordenados = sorted(maiores, key=lambda x: -x["valor"])
     return ordenados[:TOP_CONTRATOS_MES] + [c for c in ordenados[TOP_CONTRATOS_MES:] if c["valor"] >= CANDIDATO_SUSPEITO]
@@ -187,8 +202,7 @@ def resumo_municipio(m: dict, ano: int, receita_anual: float | None) -> dict:
     Contrato com valor acima da receita anual inteira da prefeitura quase sempre é erro de
     digitação no PNCP (como nos shows): fica listado, marcado, e fora das somas.
     """
-    limite = receita_anual if receita_anual and receita_anual > 0 else None
-    suspeitos = [c for c in m["maiores"] if limite and c["valor"] > limite]
+    suspeitos = [c for c in m["maiores"] if e_suspeito(c["valor"], c.get("objeto"), receita_anual)]
     total = round(m["valor"] - sum(c["valor"] for c in suspeitos), 2)
     fornecedores = []
     for chave, (nome, tipo, v, q) in m["fornecedores"].items():
@@ -205,7 +219,7 @@ def resumo_municipio(m: dict, ano: int, receita_anual: float | None) -> dict:
     maiores = []
     for c in sorted(m["maiores"], key=lambda c: -c["valor"])[:TOP_CONTRATOS]:
         c = {k: v for k, v in c.items() if k != "k"}
-        if limite and c["valor"] > limite:
+        if e_suspeito(c["valor"], c.get("objeto"), receita_anual):
             c["suspeito"] = True
         maiores.append(c)
     top1 = fornecedores[0]["valor"] / total if fornecedores and total > 0 else None
@@ -233,7 +247,7 @@ def fornecedores_nacionais(por_municipio: dict[str, dict], receitas: dict[str, f
         teto = receitas.get(codigo)
         fora: dict[str, float] = {}
         for c in m["maiores"]:
-            if teto and c["valor"] > teto:
+            if e_suspeito(c["valor"], c.get("objeto"), teto):
                 fora[c.get("k", "")] = fora.get(c.get("k", ""), 0.0) + c["valor"]
         for chave, (nome, tipo, v, q) in m["fornecedores"].items():
             if tipo == "PF" or len(chave) != 14:

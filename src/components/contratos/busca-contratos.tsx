@@ -54,9 +54,8 @@ function ContratoItem({
         </div>
         {c.suspeito && (
           <p className="flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-400">
-            <AlertTriangle aria-hidden className="h-4 w-4" />
-            Valor maior que a receita do ano inteiro da prefeitura: provável erro de digitação, fora
-            do total.
+            <AlertTriangle aria-hidden className="h-4 w-4" />A conferir: valor desproporcional à
+            receita da prefeitura, provável erro de digitação. Fica fora do total.
           </p>
         )}
         <p className="text-sm leading-relaxed">{c.objeto || "Sem descrição do objeto."}</p>
@@ -198,7 +197,7 @@ export function BuscaContratos({
               </>
             )}
             {r.suspeitos > 0 &&
-              ` ${formatNum(r.suspeitos)} com valor maior que a receita da cidade ficaram fora da soma.`}
+              ` ${formatNum(r.suspeitos)} com valor desproporcional à receita da cidade ficaram fora da soma (a conferir).`}
           </p>
           <ol className="flex flex-col gap-3">
             {r.itens.map((c) => (

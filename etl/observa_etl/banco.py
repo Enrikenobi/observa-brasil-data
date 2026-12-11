@@ -12,6 +12,8 @@ import json
 import logging
 from pathlib import Path
 
+from .contratos import FRACAO_SUSPEITA
+
 log = logging.getLogger("observa_etl")
 
 COLUNAS = ("id", "ibge", "ano", "data_assinatura", "fornecedor_ni", "fornecedor_nome", "tipo_pessoa", "valor", "categoria", "objeto", "compra")
@@ -71,10 +73,16 @@ def carregar(url: str, arquivos: list[Path], municipios: list[tuple] | None) -> 
                 cur.execute("drop table c_tmp")
                 conn.commit()
                 log.info("Banco: %s com %d contratos", arquivo.name, n)
-            # Contrato maior que a receita do ano inteiro da prefeitura: quase sempre erro de digitação.
+            # Mesma regra de contratos.e_suspeito: maior que a receita do ano, ou mais de 20% dela
+            # sem ser concessão/PPP. Quase sempre é erro de digitação no PNCP.
+            regra = (
+                "(m.receita is not null and (c.valor > m.receita or (c.valor > %(fracao)s * m.receita "
+                "and coalesce(c.objeto, '') !~* 'concess|parceria p[uú]blico|\\mppp\\M')))"
+            )
             cur.execute(
-                "update contratos c set suspeito = (m.receita is not null and c.valor > m.receita) "
-                "from municipios m where m.ibge = c.ibge and c.suspeito is distinct from (m.receita is not null and c.valor > m.receita)"
+                f"update contratos c set suspeito = {regra} from municipios m "
+                f"where m.ibge = c.ibge and c.suspeito is distinct from {regra}",
+                {"fracao": FRACAO_SUSPEITA},
             )
             log.info("Banco: %d contratos com marca de suspeito atualizada", cur.rowcount)
             cur.execute("select count(*), pg_size_pretty(pg_database_size(current_database())) from contratos")

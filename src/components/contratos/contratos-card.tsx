@@ -54,7 +54,8 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
                       {formatReais(c.valor)}
                       {c.suspeito && (
                         <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
-                          maior que a receita do ano, provável erro de digitação; fora da soma
+                          a conferir: desproporcional à receita, provável erro de digitação; fora da
+                          soma
                         </span>
                       )}
                     </span>
