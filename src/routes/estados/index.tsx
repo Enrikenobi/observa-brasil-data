@@ -84,7 +84,60 @@ function EstadosPage() {
 
       {!isLoading && !error && linhas.length > 0 && (
         <Card className="overflow-hidden p-0">
-          <div className="overflow-x-auto">
+          <ul className="divide-y divide-border md:hidden">
+            {linhas.map(({ e, ultimo, resultado, resultadoPct, dependencia, capag }) => (
+              <li key={e.uf} className="flex flex-col gap-2 px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <Link
+                    to="/estados/$uf"
+                    params={{ uf: e.uf.toLowerCase() }}
+                    className="text-[0.9375rem] font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {e.nome}
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">{e.uf}</span>
+                  </Link>
+                  {resultado !== null && (
+                    <span
+                      className={`text-right text-sm tabular-nums ${resultado < 0 ? "font-semibold text-destructive" : ""}`}
+                    >
+                      {formatReais(resultado * 1e6)}
+                      <span className="block text-[0.7rem] font-normal text-muted-foreground">
+                        {pct(resultadoPct)} em {ultimo?.exercicio}
+                      </span>
+                    </span>
+                  )}
+                </div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Anos no vermelho</dt>
+                    <dd className="tabular-nums">
+                      {e.deficitAnos} de {e.serieHistorica.length}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Nota do Tesouro</dt>
+                    <dd className="flex items-center gap-1.5">
+                      <span className="font-numeric font-bold">{capag.valor}</span>
+                      {capag.nivel !== "Info" && <SeverityBadge level={capag.nivel} />}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">União e Fundeb</dt>
+                    <dd className="tabular-nums">{pct(dependencia)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Cidades no vermelho</dt>
+                    <dd className="tabular-nums">
+                      {e.municipios
+                        ? `${formatNum(e.municipios.deficitUltimoAno)} de ${formatNum(e.municipios.comDados)}`
+                        : "—"}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <Table>
               <TableHeader>
                 <TableRow>

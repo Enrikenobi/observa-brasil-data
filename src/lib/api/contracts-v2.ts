@@ -119,6 +119,25 @@ export type EmendaAno = z.infer<typeof emendaAnoSchema>;
 export type Capag = z.infer<typeof capagSchema>;
 export type Rgf = z.infer<typeof rgfSchema>;
 
+// Contratações de shows publicadas no PNCP (valores em reais).
+export const showContratoSchema = z.object({
+  data: z.string(),
+  valor: z.number(),
+  objeto: z.string(),
+  orgao: z.string().nullable().optional(),
+  pncp: z.string().nullable().optional(),
+  /** Valor acima de R$ 5 mi num só contrato: provável erro de digitação, fora das somas. */
+  suspeito: z.boolean().optional(),
+});
+export const showsMunicipioSchema = z.object({
+  totais: z.array(
+    z.object({ ano: z.number().int(), valor: z.number(), quantidade: z.number().int() }),
+  ),
+  contratos: z.array(showContratoSchema),
+});
+export type ShowContrato = z.infer<typeof showContratoSchema>;
+export type ShowsMunicipio = z.infer<typeof showsMunicipioSchema>;
+
 export const municipioDetalheSchema = z.object({
   versao: z.literal(2),
   codigoIbge: z.string().length(7),
@@ -130,6 +149,7 @@ export const municipioDetalheSchema = z.object({
   contas: contasMunicipioSchema.nullable().optional(),
   fontes: z.record(z.string(), fontesAnoSchema).optional(),
   emendas: z.array(emendaAnoSchema).optional(),
+  shows: showsMunicipioSchema.optional(),
 });
 
 export const estadoSchema = z.object({

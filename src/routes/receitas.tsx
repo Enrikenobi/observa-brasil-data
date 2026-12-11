@@ -226,43 +226,47 @@ function ReceitasPage() {
       </div>
 
       <Card className="overflow-hidden p-0">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
-                Origem
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
-                Participação
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
-                Valor
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
-                Tipo
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {receitas.map((receita) => {
-              const isTransfer = transferOrigins.includes(receita.origem);
-              return (
-                <tr key={receita.origem} className="border-t border-border">
-                  <td className="px-4 py-3 font-medium">{receita.origem}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {totalReceita ? Math.round((receita.valor / totalReceita) * 100) : 0}%
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatBRL(receita.valor)}</td>
-                  <td className="px-4 py-3">
-                    <Badge variant="secondary" className="text-xs">
-                      {isTransfer ? "Transferência" : "Receita própria"}
-                    </Badge>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-sm">
+            <thead className="bg-muted/40">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Origem
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                  Participação
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                  Valor
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Tipo
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {receitas.map((receita) => {
+                const isTransfer = transferOrigins.includes(receita.origem);
+                return (
+                  <tr key={receita.origem} className="border-t border-border">
+                    <td className="px-4 py-3 font-medium">{receita.origem}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {totalReceita ? Math.round((receita.valor / totalReceita) * 100) : 0}%
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatBRL(receita.valor)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="secondary" className="text-xs">
+                        {isTransfer ? "Transferência" : "Receita própria"}
+                      </Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <Card className="grid gap-3 p-4 md:grid-cols-3">
