@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
@@ -53,6 +53,7 @@ function MunicipiosPage() {
   const { data, error, isLoading, retry, source } = useMunicipiosIndexData({ query: q, uf, porte });
   const { filtered, municipios, ufs } = data;
   const receitasByMunicipio = useReceitasByMunicipio();
+  const listaRef = useRef<HTMLDivElement>(null);
   const {
     atual: paginaAtual,
     total: totalPaginas,
@@ -73,8 +74,8 @@ function MunicipiosPage() {
       <DataFreshness source={source} onRetry={retry} />
 
       <Card className="p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative flex-1">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:flex md:items-center">
+          <div className="relative col-span-2 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
@@ -83,7 +84,10 @@ function MunicipiosPage() {
                 setPagina(1);
               }}
               placeholder="Buscar município..."
-              className="pl-8 h-9"
+              type="search"
+              enterKeyHint="search"
+              aria-label="Buscar município"
+              className="h-10 pl-8 md:h-9"
             />
           </div>
           <Select
@@ -93,7 +97,7 @@ function MunicipiosPage() {
               setPagina(1);
             }}
           >
-            <SelectTrigger className="h-9 w-full md:w-40">
+            <SelectTrigger aria-label="UF" className="h-10 w-full md:h-9 md:w-40">
               <SelectValue placeholder="UF" />
             </SelectTrigger>
             <SelectContent>
@@ -112,7 +116,7 @@ function MunicipiosPage() {
               setPagina(1);
             }}
           >
-            <SelectTrigger className="h-9 w-full md:w-44">
+            <SelectTrigger aria-label="Porte" className="h-10 w-full md:h-9 md:w-44">
               <SelectValue placeholder="Porte" />
             </SelectTrigger>
             <SelectContent>
@@ -143,40 +147,61 @@ function MunicipiosPage() {
       )}
 
       {!isLoading && !error && filtered.length > 0 && (
-        <Card className="overflow-hidden p-0">
+        <Card ref={listaRef} className="scroll-mt-20 overflow-hidden p-0">
           {/* IDH e score ainda não têm fonte oficial nos dados reais: a coluna só aparece com dado. */}
           <ul className="divide-y divide-border md:hidden">
             {visiveis.map((m) => {
               const analytics = getMunicipioAnalytics(m, { receitasByMunicipio });
               return (
-                <li key={m.id} className="flex flex-col gap-1.5 px-4 py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <Link
-                      to="/municipios/$id"
-                      params={{ id: municipioPathParam(m) }}
-                      className="text-[0.9375rem] font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      {m.nome}
-                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                        {m.uf}
+                <li key={m.id}>
+                  {/* O cartão inteiro é o link: alvo de toque maior no celular. */}
+                  <Link
+                    to="/municipios/$id"
+                    params={{ id: municipioPathParam(m) }}
+                    className="flex flex-col gap-2 px-4 py-3 active:bg-muted/60"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-[0.9375rem] font-semibold text-primary">
+                        {m.nome}
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          {m.uf}
+                        </span>
                       </span>
-                    </Link>
-                    <SeverityBadge
-                      level={
-                        m.status === "Saudável"
-                          ? "Saudável"
-                          : m.status === "Atenção"
-                            ? "Atenção"
-                            : "Crítico"
-                      }
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
-                    <span>{formatNum(m.populacao)} hab.</span>
-                    <span>Receita {formatMilhoes(m.receita)}</span>
-                    <span>Despesa {formatMilhoes(m.despesa)}</span>
-                    {analytics.score !== null && <span>Score {analytics.score}</span>}
-                  </div>
+                      <SeverityBadge
+                        level={
+                          m.status === "Saudável"
+                            ? "Saudável"
+                            : m.status === "Atenção"
+                              ? "Atenção"
+                              : "Crítico"
+                        }
+                      />
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">População</dt>
+                        <dd className="tabular-nums">{formatNum(m.populacao)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Porte</dt>
+                        <dd className="tabular-nums">{m.porte}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Receita</dt>
+                        <dd className="tabular-nums">{formatMilhoes(m.receita)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Despesa</dt>
+                        <dd className="tabular-nums">{formatMilhoes(m.despesa)}</dd>
+                      </div>
+                      {analytics.score !== null && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-muted-foreground">Score</dt>
+                          <dd className="tabular-nums font-medium">{analytics.score}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </Link>
                 </li>
               );
             })}
@@ -253,7 +278,11 @@ function MunicipiosPage() {
             total={totalPaginas}
             quantidade={filtered.length}
             rotulo={`de ${formatNum(municipios.length)} municípios`}
-            onChange={setPagina}
+            onChange={(pagina) => {
+              setPagina(pagina);
+              // Quem troca de página lá embaixo volta para o começo da lista.
+              listaRef.current?.scrollIntoView({ block: "start" });
+            }}
           />
         </Card>
       )}

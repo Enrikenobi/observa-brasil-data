@@ -10,7 +10,8 @@ export function TopBar() {
       <div className="mx-auto flex h-full w-full max-w-[1400px] items-center gap-2 px-3 sm:gap-3 sm:px-4 md:px-6 lg:px-10">
         <SidebarTrigger className="-ml-2 h-9 w-9" aria-label="Abrir ou fechar o menu" />
 
-        <span className="whitespace-nowrap text-base font-bold md:hidden">
+        {/* Abaixo de 360 px (iPhone SE antigo) o nome sai para caber o seletor, o tema e a busca. */}
+        <span className="hidden whitespace-nowrap text-base font-bold min-[360px]:inline md:hidden">
           Observa <span className="text-primary">Brasil</span>
         </span>
 

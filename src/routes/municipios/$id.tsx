@@ -133,7 +133,7 @@ function ContasSection({
         description={`Balanço de ${contas.exercicio}, relatório de gestão fiscal e nota do Tesouro.`}
       />
       <SemaforoFiscal luzes={semaforo(contas)} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {ultimo && (
           <Card className="flex flex-col gap-3 p-5">
             <h3 className="text-base font-semibold">De onde vem cada R$ 100 ({ultimo[0]})</h3>
@@ -458,7 +458,23 @@ function MunicipioProfilePage() {
         title="Alertas analíticos"
         description="Eventos gerados por regras iniciais do motor analítico"
       >
-        <Table>
+        {/* No celular, cada alerta vira um bloco empilhado em vez de linha de tabela. */}
+        <ul className="flex flex-col divide-y divide-border md:hidden">
+          {analytics.alerts.map((alert) => (
+            <li key={alert.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+              <SeverityBadge level={alert.level} />
+              <div className="text-sm font-medium">{alert.title}</div>
+              <p className="text-xs text-muted-foreground">{alert.description}</p>
+              <p className="text-xs text-muted-foreground">Fonte: {alert.source}</p>
+            </li>
+          ))}
+          {analytics.alerts.length === 0 && (
+            <li className="py-6 text-center text-sm text-muted-foreground">
+              Nenhum alerta analítico gerado para este município.
+            </li>
+          )}
+        </ul>
+        <Table className="hidden md:table">
           <TableHeader>
             <TableRow>
               <TableHead className="text-xs">Severidade</TableHead>
@@ -518,7 +534,7 @@ function MunicipioProfilePage() {
         title="Histórico fiscal municipal"
         description="Série sintética por exercício para preparar o contrato da API"
       >
-        <div className="h-80 w-full">
+        <div className="h-64 w-full sm:h-80">
           <ResponsiveContainer>
             <RechartsLineChart
               data={serieHistorica}
@@ -526,7 +542,7 @@ function MunicipioProfilePage() {
             >
               <CartesianGrid {...chartGrid} />
               <XAxis {...chartAxis} dataKey="exercicio" />
-              <YAxis {...chartAxis} width={64} tickFormatter={formatAxisNumber} />
+              <YAxis {...chartAxis} width={52} tickFormatter={formatAxisNumber} />
               <Tooltip
                 formatter={(value, name) =>
                   name === "score" ? Number(value).toFixed(0) : formatBRL(Number(value))
@@ -568,7 +584,45 @@ function MunicipioProfilePage() {
         title="Contratos vinculados"
         description="Principais contratos do município e risco preliminar de concentração"
       >
-        <div className="overflow-x-auto">
+        <ul className="flex flex-col divide-y divide-border md:hidden">
+          {contratos.map((contrato) => (
+            <li key={contrato.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 text-sm font-medium">{contrato.fornecedor}</span>
+                <span className="shrink-0 font-numeric text-sm font-semibold tabular-nums">
+                  {formatBRL(contrato.valor)}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">{contrato.objeto}</p>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <Badge variant="secondary" className="text-xs">
+                  {contrato.categoria}
+                </Badge>
+                <span className="tabular-nums">
+                  {formatDateBR(contrato.inicio)} → {formatDateBR(contrato.fim)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                Risco de concentração
+                <SeverityBadge
+                  level={
+                    contrato.riscoConcentracao === "Alto"
+                      ? "Crítico"
+                      : contrato.riscoConcentracao === "Médio"
+                        ? "Atenção"
+                        : "Saudável"
+                  }
+                />
+              </div>
+            </li>
+          ))}
+          {contratos.length === 0 && (
+            <li className="py-6 text-center text-sm text-muted-foreground">
+              Nenhum contrato vinculado a este município.
+            </li>
+          )}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <Table>
             <TableHeader>
               <TableRow>

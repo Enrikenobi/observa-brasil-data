@@ -14,7 +14,10 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-end justify-between gap-3", className)}>
+    // No celular a ação desce para baixo do título, em vez de espremer o texto ao lado.
+    <div
+      className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}
+    >
       <div className="flex gap-3">
         <span aria-hidden className="mt-0.5 w-1 shrink-0 self-stretch rounded-full bg-primary" />
         <div>
@@ -22,7 +25,7 @@ export function SectionHeading({
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
       </div>
-      {action}
+      {action && <div className="shrink-0 pl-4 sm:pl-0">{action}</div>}
     </div>
   );
 }
