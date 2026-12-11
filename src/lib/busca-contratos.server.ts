@@ -27,17 +27,21 @@ export async function buscarContratos(
     return `$${params.length}`;
   };
   if (filtro.q) {
-    // Mesma expressão do índice GIN (contratos_busca), para o Postgres usar o índice.
+    // Objeto e fornecedor ficam em tabelas próprias, cada uma com seu índice GIN (texto_busca).
+    const q = p(filtro.q);
     where.push(
-      `public.contratos_texto(c.objeto, c.fornecedor_nome) @@ websearch_to_tsquery('portuguese', public.f_unaccent(${p(filtro.q)}))`,
+      `(c.objeto_id = any(array(select o.id from objetos o where public.texto_busca(o.texto) @@ websearch_to_tsquery('portuguese', public.f_unaccent(${q}))))
+        or c.fornecedor_id = any(array(select f.id from fornecedores f where public.texto_busca(f.nome) @@ websearch_to_tsquery('portuguese', public.f_unaccent(${q})))))`,
     );
   }
-  if (filtro.ni) where.push(`c.fornecedor_ni = ${p(filtro.ni)}`);
+  if (filtro.ni) {
+    where.push(`c.fornecedor_id = any(array(select f.id from fornecedores f where f.ni = ${p(filtro.ni)}))`);
+  }
   if (filtro.ibge) where.push(`c.ibge = ${p(Number(filtro.ibge))}`);
   if (filtro.uf) where.push(`m.uf = ${p(filtro.uf)}`);
   if (filtro.ano) where.push(`c.ano = ${p(filtro.ano)}`);
   const condicao = where.length ? `where ${where.join(" and ")}` : "";
-  const de = "from contratos c join municipios m on m.ibge = c.ibge";
+  const de = "from contratos_pncp c join municipios m on m.ibge = c.ibge";
   const filtroParams = [...params];
   const offset = p(Math.max(0, (filtro.pagina ?? 1) - 1) * POR_PAGINA);
 
@@ -51,9 +55,19 @@ export async function buscarContratos(
       filtroParams,
     ),
     sql.query(
-      `select c.id, c.ibge, m.nome as municipio, m.uf, c.data_assinatura, c.fornecedor_ni,
-              c.fornecedor_nome, c.tipo_pessoa, c.valor, c.categoria, c.objeto, c.compra, c.suspeito
-       ${de} ${condicao}
+      // Remonta os números de controle no formato do PNCP ({órgão}-2-{seq}/{ano}).
+      `select lpad(c.orgao::text, 14, '0') || '-2-' || lpad(c.seq::text, 6, '0') || '/' || c.ano_pncp as id,
+              c.ibge, m.nome as municipio, m.uf, c.data_assinatura, f.ni as fornecedor_ni,
+              f.nome as fornecedor_nome, f.tipo as tipo_pessoa, c.valor, k.nome as categoria,
+              o.texto as objeto, c.suspeito,
+              case when c.compra_seq is not null then
+                lpad(coalesce(c.compra_orgao, c.orgao)::text, 14, '0') || '-1-' || lpad(c.compra_seq::text, 6, '0') || '/' || c.compra_ano
+              end as compra
+       ${de}
+       join fornecedores f on f.id = c.fornecedor_id
+       join objetos o on o.id = c.objeto_id
+       left join categorias k on k.id = c.categoria_id
+       ${condicao}
        order by c.valor desc
        limit ${POR_PAGINA} offset ${offset}`,
       params,
