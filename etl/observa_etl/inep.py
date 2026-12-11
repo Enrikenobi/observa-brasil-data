@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import logging
 import ssl
+import time
 import urllib.request
 import zipfile
 
@@ -37,7 +38,16 @@ def baixar_planilha(etapa: str, ano: int, ctx: ssl.SSLContext | None = None) -> 
     ctx = ctx or _contexto()
     url = f"{BASE}/divulgacao_{etapa}_municipios_{ano}.zip"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=300, context=ctx) as r:
-        z = zipfile.ZipFile(io.BytesIO(r.read()))
+    for tentativa in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=300, context=ctx) as r:
+                z = zipfile.ZipFile(io.BytesIO(r.read()))
+            break
+        except (ConnectionError, OSError) as erro:
+            # O servidor do INEP às vezes derruba a conexão no handshake; tenta de novo.
+            if isinstance(erro, ssl.SSLCertVerificationError) or tentativa == 5:
+                raise
+            log.warning("INEP %s %s: %s; nova tentativa", etapa, ano, erro)
+            time.sleep(10 * (tentativa + 1))
     nome = next(n for n in z.namelist() if n.endswith(".xlsx"))
     return z.read(nome)
