@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import time
@@ -50,7 +51,8 @@ def fetch_bytes(url: str, *, retries: int = 6, timeout: int = 120, use_cache: bo
             # Outros 4xx não melhoram com nova tentativa.
             if 400 <= error.code < 500:
                 break
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        # IncompleteRead/RemoteDisconnected: o servidor (ex.: PNCP) corta a resposta no meio.
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as error:
             last_error = error
         time.sleep(2 ** attempt)
     raise RuntimeError(f"Falha ao baixar {url}: {last_error}")

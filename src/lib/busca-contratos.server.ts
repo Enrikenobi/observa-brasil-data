@@ -1,0 +1,87 @@
+import process from "node:process";
+
+import { neon } from "@neondatabase/serverless";
+
+import type { BuscaContratosFiltro, BuscaContratosResultado } from "./busca-contratos";
+
+export const POR_PAGINA = 30;
+
+/**
+ * Busca nos contratos completos das prefeituras (banco Neon, carregado pelo ETL).
+ * Contrato marcado como suspeito (desproporcional à receita do ano da cidade, ver contratos.e_suspeito no ETL) aparece na lista
+ * mas fica fora do total, como nos arquivos estáticos.
+ */
+export async function buscarContratos(
+  filtro: BuscaContratosFiltro,
+): Promise<BuscaContratosResultado> {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    return { disponivel: false, total: 0, valor: 0, municipios: 0, suspeitos: 0, itens: [] };
+  }
+  const sql = neon(url);
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const p = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  if (filtro.q) {
+    // Mesma expressão do índice GIN (contratos_busca), para o Postgres usar o índice.
+    where.push(
+      `public.contratos_texto(c.objeto, c.fornecedor_nome) @@ websearch_to_tsquery('portuguese', public.f_unaccent(${p(filtro.q)}))`,
+    );
+  }
+  if (filtro.ni) where.push(`c.fornecedor_ni = ${p(filtro.ni)}`);
+  if (filtro.ibge) where.push(`c.ibge = ${p(Number(filtro.ibge))}`);
+  if (filtro.uf) where.push(`m.uf = ${p(filtro.uf)}`);
+  if (filtro.ano) where.push(`c.ano = ${p(filtro.ano)}`);
+  const condicao = where.length ? `where ${where.join(" and ")}` : "";
+  const de = "from contratos c join municipios m on m.ibge = c.ibge";
+  const filtroParams = [...params];
+  const offset = p(Math.max(0, (filtro.pagina ?? 1) - 1) * POR_PAGINA);
+
+  const [totais, itens] = await Promise.all([
+    sql.query(
+      `select count(*) filter (where not c.suspeito) as total,
+              coalesce(sum(c.valor) filter (where not c.suspeito), 0) as valor,
+              count(distinct c.ibge) as municipios,
+              count(*) filter (where c.suspeito) as suspeitos
+       ${de} ${condicao}`,
+      filtroParams,
+    ),
+    sql.query(
+      `select c.id, c.ibge, m.nome as municipio, m.uf, c.data_assinatura, c.fornecedor_ni,
+              c.fornecedor_nome, c.tipo_pessoa, c.valor, c.categoria, c.objeto, c.compra, c.suspeito
+       ${de} ${condicao}
+       order by c.valor desc
+       limit ${POR_PAGINA} offset ${offset}`,
+      params,
+    ),
+  ]);
+  const t = (totais[0] ?? {}) as Record<string, unknown>;
+  return {
+    disponivel: true,
+    total: Number(t.total ?? 0),
+    valor: Number(t.valor ?? 0),
+    municipios: Number(t.municipios ?? 0),
+    suspeitos: Number(t.suspeitos ?? 0),
+    itens: (itens as Record<string, unknown>[]).map((r) => ({
+      id: String(r.id),
+      ibge: String(r.ibge),
+      municipio: String(r.municipio),
+      uf: String(r.uf),
+      data: r.data_assinatura
+        ? new Date(r.data_assinatura as string).toISOString().slice(0, 10)
+        : null,
+      fornecedorNi: String(r.fornecedor_ni),
+      fornecedor: String(r.fornecedor_nome),
+      tipoPessoa: (r.tipo_pessoa as string | null) ?? null,
+      valor: Number(r.valor),
+      categoria: (r.categoria as string | null) ?? null,
+      objeto: (r.objeto as string | null) ?? "",
+      compra: (r.compra as string | null) ?? null,
+      suspeito: Boolean(r.suspeito),
+    })),
+  };
+}

@@ -490,3 +490,103 @@ class DatasusTest(unittest.TestCase):
         self.assertNotIn("Mortalidade infantil", indice["metadata"]["camposSimulados"])
         nomes = [i["nome"] for i in detalhes["1100015"]["indicadores"]]
         self.assertIn("Mortalidade infantil (2024)", nomes)
+class ContratosPncpTest(unittest.TestCase):
+    def item(self, ni, nome, valor, codigo="1100015", esfera="M", tipo="PJ", cat="Obras", data="2025-03-10"):
+        return {"orgaoEntidade": {"esferaId": esfera}, "unidadeOrgao": {"codigoIbge": codigo}, "valorGlobal": valor,
+                "niFornecedor": ni, "nomeRazaoSocialFornecedor": nome, "tipoPessoa": tipo, "categoriaProcesso": {"nome": cat},
+                "objetoContrato": "Objeto", "dataAssinatura": data, "numeroControlePncpCompra": "x"}
+
+    def test_mes_soma_ano_e_resumo(self):
+        from observa_etl import contratos
+        paginas = {1: {"totalPaginas": 2, "data": [
+            self.item("11222333000144", "CONSTRUTORA A", 900_000.0),
+            self.item("12345678901", "FULANO", 10_000.0, tipo="PF", cat="Serviços"),
+            self.item("99", "FEDERAL", 5.0, esfera="F"),
+        ]}, 2: {"totalPaginas": 2, "data": [
+            self.item("11222333000144", "CONSTRUTORA A", 100_000.0),
+            self.item("55666777000188", "ERRO DE DIGITAÇÃO", 900_000_000.0),
+        ]}}
+        mes = contratos.build_mes(2025, 3, buscar=lambda p: paginas[p["pagina"]])
+        ano = contratos.juntar_meses([mes])
+        m = contratos.resumo_municipio(ano["1100015"], 2025, receita_anual=50_000_000.0)
+        self.assertEqual((m["valor"], m["quantidade"]), (1_010_000.0, 3))
+        self.assertEqual(m["fornecedores"][0], {"nome": "CONSTRUTORA A", "ni": "11222333000144", "tipo": "PJ", "valor": 1_000_000.0, "quantidade": 2})
+        self.assertEqual(m["fornecedores"][1]["ni"], "***.456.789-**")
+        self.assertTrue(m["maiores"][0]["suspeito"])
+        self.assertNotIn("k", m["maiores"][0])
+        self.assertEqual(m["concentracaoTop1"], 99.0)
+        self.assertEqual([c["nome"] for c in m["categorias"]], ["Obras", "Serviços"])
+        nac = contratos.fornecedores_nacionais(ano, {"1100015": 50_000_000.0})
+        self.assertEqual([(f["nome"], f["municipios"]) for f in nac], [("CONSTRUTORA A", 1)])
+
+    def test_suspeitos_alem_dos_20_maiores_saem_das_somas(self):
+        from observa_etl import contratos
+        itens = [self.item("55666777000188", "ERRO", 20_000_000.0) for _ in range(25)]
+        itens.append(self.item("11222333000144", "CONSTRUTORA A", 1_000.0))
+        mes = contratos.build_mes(2025, 3, buscar=lambda p: {"totalPaginas": 1, "data": itens})
+        m = contratos.resumo_municipio(contratos.juntar_meses([mes])["1100015"], 2025, receita_anual=15_000_000.0)
+        self.assertEqual((m["valor"], m["quantidade"]), (1_000.0, 1))
+        self.assertEqual([f["nome"] for f in m["fornecedores"]], ["CONSTRUTORA A"])
+
+    def test_linhas_do_banco(self):
+        import tempfile
+        from observa_etl import banco, contratos
+        itens = [self.item("12345678901", "FULANO", 10_000.0, tipo="PF"), self.item("99", "FEDERAL", 5.0, esfera="F")]
+        for i, item in enumerate(itens):
+            item["numeroControlePNCP"] = f"c-{i}"
+        linhas: list = []
+        contratos.build_mes(2025, 3, buscar=lambda p: {"totalPaginas": 1, "data": itens}, linhas=linhas)
+        self.assertEqual(len(linhas), 1)
+        self.assertEqual(dict(zip(banco.COLUNAS, linhas[0]))["fornecedor_ni"], "***.456.789-**")
+        with tempfile.TemporaryDirectory() as d:
+            caminho = Path(d) / "l.jsonl.gz"
+            banco.gravar_linhas(caminho, linhas)
+            self.assertEqual(list(banco.ler_linhas(caminho)), linhas)
+
+    def test_publicacao_com_contratos(self):
+        from observa_etl import contratos
+        mes = contratos.build_mes(2025, 1, buscar=lambda p: {"totalPaginas": 1, "data": [self.item("11222333000144", "CONSTRUTORA A", 2_000_000.0)]})
+        base = PublicacaoTest().base()
+        partes = [{"uf": "RO", "municipios": {"1100015": {"dca": {"2025": PublicacaoTest().dca(100e6, 90e6)}, "transparencia": None}}}]
+        dados = {"ano": 2025, "meses": [1], "municipios": contratos.juntar_meses([mes])}
+        indice, detalhes, _, _ = build.build_publicacao(base, partes, contratos=dados)
+        linha = dict(zip(indice["colunas"]["municipio"], indice["municipios"][0]))
+        self.assertEqual((linha["contratosValor"], linha["contratosTop1"]), (2.0, 100.0))
+        self.assertEqual(detalhes["1100015"]["contratosPncp"]["fornecedores"][0]["nome"], "CONSTRUTORA A")
+        self.assertEqual(indice["metadata"]["contratosAno"], 2025)
+        self.assertNotIn("Contratos", indice["metadata"]["camposSimulados"])
+        nacional = build.build_contratos_nacional(dados, base, partes)
+        self.assertEqual(nacional["fornecedores"][0]["principais"][0][0], "1100015")
+
+
+class HttpRetryTest(unittest.TestCase):
+    def test_resposta_cortada_tenta_de_novo(self):
+        import http.client
+        from observa_etl import http as cliente
+
+        class Resp:
+            def __init__(self, corpo):
+                self.corpo = corpo
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def read(self):
+                if self.corpo is None:
+                    raise http.client.IncompleteRead(b"x")
+                return self.corpo
+
+        respostas = iter([Resp(None), Resp(b"ok")])
+        with mock.patch.object(cliente.urllib.request, "urlopen", lambda *a, **k: next(respostas)), \
+                mock.patch.object(cliente.time, "sleep", lambda s: None):
+            self.assertEqual(cliente.fetch_bytes("https://exemplo", use_cache=False), b"ok")
+
+
+class SuspeitoTest(unittest.TestCase):
+    def test_regra(self):
+        from observa_etl.contratos import e_suspeito
+        self.assertTrue(e_suspeito(1.5e9, "Locação do imóvel comercial", 6.2e9))  # 24% da receita
+        self.assertFalse(e_suspeito(1.8e9, "Concessão administrativa para iluminação", 3.4e9))
+        self.assertTrue(e_suspeito(4e9, "Concessão", 3.4e9))  # maior que a receita
+        self.assertFalse(e_suspeito(1e6, "Merenda", 50e6))
+        self.assertFalse(e_suspeito(1e9, "Obra", None))

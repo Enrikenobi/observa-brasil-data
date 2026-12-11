@@ -4,7 +4,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { indiceV2Schema, municipioDetalheSchema } from "@/lib/api/contracts-v2";
+import {
+  contratosNacionalSchema,
+  indiceV2Schema,
+  municipioDetalheSchema,
+} from "@/lib/api/contracts-v2";
 
 const pasta = "public/data/v2";
 const ler = (f: string) => JSON.parse(readFileSync(`${pasta}/${f}`, "utf8"));
@@ -24,5 +28,12 @@ describe.runIf(existsSync(`${pasta}/indice.json`))("dados publicados", () => {
       const r = municipioDetalheSchema.safeParse(ler(`municipios/${f}`));
       expect(r.success ? [] : [f, r.error.issues.slice(0, 3)]).toEqual([]);
     }
+  });
+});
+
+describe.runIf(existsSync(`${pasta}/contratos.json`))("contratos publicados", () => {
+  it("contratos.json segue o schema", () => {
+    const r = contratosNacionalSchema.safeParse(ler("contratos.json"));
+    expect(r.success ? [] : r.error.issues.slice(0, 3)).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import {
   adaptMunicipioDetalhe,
 } from "@/lib/api/adapters";
 import { politicaMunicipioSchema, politicaResumoSchema } from "@/lib/api/contracts-politica";
+import { contratosNacionalSchema } from "@/lib/api/contracts-v2";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
@@ -66,6 +67,9 @@ export const observaApi = {
   },
   async getEstados(options?: FetchOptions) {
     return adaptEstados(await fetchJson("/estados.json", options));
+  },
+  async getContratosNacional(options?: FetchOptions) {
+    return contratosNacionalSchema.parse(await fetchJson("/contratos.json", options));
   },
   async getPoliticaMunicipio(codigoIbge: string, options?: FetchOptions) {
     if (!/^\d{7}$/.test(codigoIbge)) {

@@ -33,6 +33,7 @@ export const indiceV2Schema = z.object({
     municipiosPorExercicio: z.record(z.string(), z.number()).optional(),
     capagPosicao: z.record(z.string(), z.string()).optional(),
     emendasAno: z.number().int().optional(),
+    contratosAno: z.number().int().optional(),
   }),
   colunas: z.object({
     municipio: z.array(z.string()),
@@ -154,6 +155,57 @@ export const mortalidadeInfantilSchema = z.object({
   ),
 });
 export type MortalidadeInfantil = z.infer<typeof mortalidadeInfantilSchema>;
+// Contratos da prefeitura publicados no PNCP em um ano (valores em reais).
+export const contratoPncpSchema = z.object({
+  data: z.string(),
+  valor: z.number(),
+  objeto: z.string(),
+  fornecedor: z.string(),
+  ni: z.string().nullable().optional(),
+  categoria: z.string().nullable().optional(),
+  pncp: z.string().nullable().optional(),
+  suspeito: z.boolean().optional(),
+});
+export const contratosPncpSchema = z.object({
+  ano: z.number().int(),
+  valor: z.number(),
+  quantidade: z.number().int(),
+  fornecedoresQtd: z.number().int(),
+  concentracaoTop1: z.number().nullable(),
+  concentracaoTop5: z.number().nullable(),
+  categorias: z.array(z.object({ nome: z.string(), valor: z.number(), quantidade: z.number() })),
+  fornecedores: z.array(
+    z.object({
+      nome: z.string(),
+      ni: z.string().nullable(),
+      tipo: z.string().nullable(),
+      valor: z.number(),
+      quantidade: z.number(),
+    }),
+  ),
+  maiores: z.array(contratoPncpSchema),
+});
+export type ContratosPncp = z.infer<typeof contratosPncpSchema>;
+
+// contratos.json: quem mais recebe das prefeituras no país.
+export const contratosNacionalSchema = z.object({
+  versao: z.literal(1),
+  ano: z.number().int(),
+  atualizadoEm: z.string(),
+  municipios: z.number().int(),
+  meses: z.array(z.number().int()).optional(),
+  fornecedores: z.array(
+    z.object({
+      nome: z.string(),
+      ni: z.string(),
+      valor: z.number(),
+      quantidade: z.number().int(),
+      municipios: z.number().int(),
+      principais: z.array(z.tuple([z.string(), z.string(), z.string()])),
+    }),
+  ),
+});
+export type ContratosNacional = z.infer<typeof contratosNacionalSchema>;
 
 export const municipioDetalheSchema = z.object({
   versao: z.literal(2),
@@ -168,6 +220,7 @@ export const municipioDetalheSchema = z.object({
   emendas: z.array(emendaAnoSchema).optional(),
   shows: showsMunicipioSchema.optional(),
   saude: z.object({ mortalidadeInfantil: mortalidadeInfantilSchema }).optional(),
+  contratosPncp: contratosPncpSchema.optional(),
 });
 
 export const estadoSchema = z.object({

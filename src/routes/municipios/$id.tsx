@@ -40,6 +40,7 @@ import { EmendasLista } from "@/components/contas/emendas-lista";
 import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
 import { ShowsCard } from "@/components/contas/shows-card";
 import { MortalidadeCard } from "@/components/saude/mortalidade-card";
+import { ContratosCard } from "@/components/contratos/contratos-card";
 import { PoliticaSection } from "@/components/politica/politica-section";
 import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -108,6 +109,7 @@ function ContasSection({
   fontes,
   emendas,
   shows,
+  contratosPncp,
   despesasAno,
 }: {
   nome: string;
@@ -117,6 +119,7 @@ function ContasSection({
   fontes: ReturnType<typeof useMunicipioProfileData>["data"]["fontes"];
   emendas: ReturnType<typeof useMunicipioProfileData>["data"]["emendas"];
   shows: ReturnType<typeof useMunicipioProfileData>["data"]["shows"];
+  contratosPncp: ReturnType<typeof useMunicipioProfileData>["data"]["contratosPncp"];
   despesasAno: Record<string, number>;
 }) {
   const ultimo = ultimoAnoFontes(fontes);
@@ -147,6 +150,7 @@ function ContasSection({
         {shows && (
           <ShowsCard shows={shows} exercicio={contas.exercicio} despesasAno={despesasAno} />
         )}
+        {contratosPncp && <ContratosCard dados={contratosPncp} />}
       </div>
       <Compartilhar
         titulo={nome}
@@ -175,6 +179,7 @@ function MunicipioProfilePage() {
     saude,
     serieHistorica,
     shows,
+    contratosPncp,
   } = data;
 
   if (isLoading) {
@@ -318,6 +323,7 @@ function MunicipioProfilePage() {
           fontes={fontes}
           emendas={emendas}
           shows={shows}
+          contratosPncp={contratosPncp}
           despesasAno={Object.fromEntries(despesas.map((d) => [d.funcao, d.valor]))}
         />
       )}
