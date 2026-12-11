@@ -1,1 +1,1 @@
-{"versao":1,"codigo":"6013","nome":"Comissao de Ciencia, Tecnologia, Inovacao, Comunic","tipo":"comissao","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2020,"total":2226.63,"pix":0.0,"municipios":[["2100204",1818.31,0.0],["2109452",408.32,0.0]]}]}
+{"versao":1,"codigo":"6013","nome":"Comissao de Ciencia, Tecnologia, Inovacao, Comunic","tipo":"comissao","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2020,"total":2227,"pix":0,"municipios":[["2100204",1818,0],["2109452",408,0]]}]}

@@ -1,1 +1,1 @@
-{"versao":1,"codigo":"2668","nome":"Berinho Bantim","tipo":"parlamentar","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2017,"total":2912387.0,"pix":0.0,"municipios":[["1400233",2912387.0,0.0]]},{"ano":2016,"total":1000000.0,"pix":0.0,"municipios":[["1400233",1000000.0,0.0]]}]}
+{"versao":1,"codigo":"2668","nome":"Berinho Bantim","tipo":"parlamentar","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2017,"total":2912387,"pix":0,"municipios":[["1400233",2912387,0]]},{"ano":2016,"total":1000000,"pix":0,"municipios":[["1400233",1000000,0]]}]}

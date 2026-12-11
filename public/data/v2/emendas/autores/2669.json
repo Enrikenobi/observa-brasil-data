@@ -1,1 +1,1 @@
-{"versao":1,"codigo":"2669","nome":"Chico das Verduras","tipo":"parlamentar","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2019,"total":1712387.0,"pix":0.0,"municipios":[["1400506",1712387.0,0.0]]},{"ano":2017,"total":1750000.0,"pix":0.0,"municipios":[["1400506",1750000.0,0.0]]}]}
+{"versao":1,"codigo":"2669","nome":"Chico das Verduras","tipo":"parlamentar","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2019,"total":1712387,"pix":0,"municipios":[["1400506",1712387,0]]},{"ano":2017,"total":1750000,"pix":0,"municipios":[["1400506",1750000,0]]}]}

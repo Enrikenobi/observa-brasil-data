@@ -1,1 +1,1 @@
-{"versao":1,"codigo":"5001","nome":"Comissao de Seguranca Publica e Combate Ao Crime o","tipo":"comissao","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2020,"total":1845.93,"pix":0.0,"municipios":[["4205407",1842.76,0.0],["5008305",3.17,0.0]]}]}
+{"versao":1,"codigo":"5001","nome":"Comissao de Seguranca Publica e Combate Ao Crime o","tipo":"comissao","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2020,"total":1846,"pix":0,"municipios":[["4205407",1843,0],["5008305",3,0]]}]}

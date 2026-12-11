@@ -1,1 +1,1 @@
-{"versao":1,"codigo":"2671","nome":"Paulo Cesar Quartiero","tipo":"parlamentar","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2017,"total":300000.0,"pix":0.0,"municipios":[["1400472",300000.0,0.0]]},{"ano":2016,"total":300000.0,"pix":0.0,"municipios":[["1400233",300000.0,0.0]]}]}
+{"versao":1,"codigo":"2671","nome":"Paulo Cesar Quartiero","tipo":"parlamentar","colunas":["codigoIbge","valor","pix"],"anos":[{"ano":2017,"total":300000,"pix":0,"municipios":[["1400472",300000,0]]},{"ano":2016,"total":300000,"pix":0,"municipios":[["1400233",300000,0]]}]}
