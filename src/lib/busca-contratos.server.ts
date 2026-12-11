@@ -27,17 +27,37 @@ export async function buscarContratos(
     return `$${params.length}`;
   };
   if (filtro.q) {
-    // Mesma expressão do índice GIN (contratos_busca), para o Postgres usar o índice.
+    // Objeto e fornecedor ficam em tabelas próprias, cada uma com seu índice GIN (texto_busca).
+    // Candidatos: a busca inteira bate num dos dois campos, ou (com 2+ palavras) cada campo tem
+    // alguma das palavras. Depois confere a busca no texto junto (objeto + fornecedor), como antes:
+    // "asfalto silva" acha asfalto no objeto e Silva no fornecedor, e "asfalto -silva" exclui Silva.
+    const q = p(filtro.q);
+    const consulta = `websearch_to_tsquery('portuguese', public.f_unaccent(${q}))`;
+    const palavras = `tsvector_to_array(public.texto_busca(${q}))`;
+    const qualquer = `(select string_agg(quote_literal(l), ' | ')::tsquery from unnest(${palavras}) l)`;
     where.push(
-      `public.contratos_texto(c.objeto, c.fornecedor_nome) @@ websearch_to_tsquery('portuguese', public.f_unaccent(${p(filtro.q)}))`,
+      `(c.objeto_id = any(array(select o.id from objetos o where public.texto_busca(o.texto) @@ ${consulta}))
+        or c.fornecedor_id = any(array(select f.id from fornecedores f where public.texto_busca(f.nome) @@ ${consulta}))
+        or (c.objeto_id = any(array(select o.id from objetos o
+              where cardinality(${palavras}) > 1 and public.texto_busca(o.texto) @@ ${qualquer}))
+          and c.fornecedor_id = any(array(select f.id from fornecedores f
+              where cardinality(${palavras}) > 1 and public.texto_busca(f.nome) @@ ${qualquer}))))
+       and public.contratos_texto(o.texto, f.nome) @@ ${consulta}`,
     );
   }
-  if (filtro.ni) where.push(`c.fornecedor_ni = ${p(filtro.ni)}`);
+  if (filtro.ni) {
+    where.push(
+      `c.fornecedor_id = any(array(select f.id from fornecedores f where f.ni = ${p(filtro.ni)}))`,
+    );
+  }
   if (filtro.ibge) where.push(`c.ibge = ${p(Number(filtro.ibge))}`);
   if (filtro.uf) where.push(`m.uf = ${p(filtro.uf)}`);
   if (filtro.ano) where.push(`c.ano = ${p(filtro.ano)}`);
   const condicao = where.length ? `where ${where.join(" and ")}` : "";
-  const de = "from contratos c join municipios m on m.ibge = c.ibge";
+  const de = `from contratos_pncp c
+    join municipios m on m.ibge = c.ibge
+    join fornecedores f on f.id = c.fornecedor_id
+    join objetos o on o.id = c.objeto_id`;
   const filtroParams = [...params];
   const offset = p(Math.max(0, (filtro.pagina ?? 1) - 1) * POR_PAGINA);
 
@@ -51,9 +71,17 @@ export async function buscarContratos(
       filtroParams,
     ),
     sql.query(
-      `select c.id, c.ibge, m.nome as municipio, m.uf, c.data_assinatura, c.fornecedor_ni,
-              c.fornecedor_nome, c.tipo_pessoa, c.valor, c.categoria, c.objeto, c.compra, c.suspeito
-       ${de} ${condicao}
+      // Remonta os números de controle no formato do PNCP ({órgão}-2-{seq}/{ano}).
+      `select lpad(c.orgao::text, 14, '0') || '-2-' || lpad(c.seq::text, 6, '0') || '/' || c.ano_pncp as id,
+              c.ibge, m.nome as municipio, m.uf, c.data_assinatura, f.ni as fornecedor_ni,
+              f.nome as fornecedor_nome, f.tipo as tipo_pessoa, c.valor, k.nome as categoria,
+              o.texto as objeto, c.suspeito,
+              case when c.compra_seq is not null then
+                lpad(coalesce(c.compra_orgao, c.orgao)::text, 14, '0') || '-1-' || lpad(c.compra_seq::text, 6, '0') || '/' || c.compra_ano
+              end as compra
+       ${de}
+       left join categorias k on k.id = c.categoria_id
+       ${condicao}
        order by c.valor desc
        limit ${POR_PAGINA} offset ${offset}`,
       params,

@@ -1,3 +1,5 @@
+-- A tabela `contratos` daqui foi substituída por `contratos_pncp` (002_contratos_compacto.sql);
+-- este arquivo continua valendo para unaccent, f_unaccent, municipios e os papéis.
 -- Contratos das prefeituras publicados no PNCP (busca completa do site).
 -- Aplicar uma vez no banco do Neon; o ETL só faz upsert nas tabelas.
 create extension if not exists unaccent;
