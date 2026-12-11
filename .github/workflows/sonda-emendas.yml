@@ -19,22 +19,31 @@ jobs:
           for f in *; do
             echo "=== $f"; head -c 300 "$f" | file -; iconv -f latin1 -t utf8 "$f" | head -4; wc -l "$f"
           done
+      - uses: actions/checkout@v4
+        with: {path: repo}
       - name: Estatísticas
         run: |
           cd x
           python3 - <<'PY'
-          import csv, glob, collections, io
-          for f in glob.glob('*.csv'):
-              raw=open(f,'rb').read()
-              try: t=raw.decode('utf-8-sig')
-              except UnicodeDecodeError: t=raw.decode('latin-1')
-              r=csv.reader(io.StringIO(t),delimiter=';')
-              h=next(r); print('==',f,h)
-              rows=list(r); print('linhas',len(rows))
-              for col in ('Ano da Emenda','Tipo de Emenda','Localidade de aplicação do recurso','Tipo Favorecido','Nome do Autor da Emenda','Ano/Mês','Esfera Favorecido'):
-                  if col in h:
-                      i=h.index(col); c=collections.Counter(x[i] for x in rows if len(x)>i)
-                      print(col, len(c), c.most_common(25))
-              # samples
-              for x in rows[:3]: print(x)
+          import csv, collections, io, json, sys, unicodedata, re
+          def norm(v):
+              v=unicodedata.normalize('NFKD',v); v=''.join(c for c in v if not unicodedata.combining(c))
+              return re.sub(r'\s+',' ',re.sub(r'[^a-z0-9 ]',' ',v.lower())).strip()
+          d=json.load(open('../repo/public/data/v2/indice.json')); c=d['colunas']['municipio']
+          mapa={(m[c.index('uf')],norm(m[c.index('nome')])):m[0] for m in d['municipios']}
+          t=open('EmendasParlamentares_PorFavorecido.csv','rb').read().decode('latin-1')
+          r=csv.DictReader(io.StringIO(t),delimiter=';')
+          nat=collections.Counter(); tipo=collections.Counter(); ano=collections.Counter(); miss=collections.Counter(); anoMun=collections.Counter(); tipoE=collections.Counter()
+          val=lambda x: float(x.replace('.','').replace(',','.') or 0)
+          for row in r:
+              v=val(row['Valor Recebido']); a=row['Ano/Mês'][:4]
+              nat[row['Natureza Jurídica']]+=v; tipo[row['Tipo Favorecido']]+=v; ano[a]+=v
+              mun='municipal' in row['Natureza Jurídica'].lower() or row['Natureza Jurídica'].startswith('Munic')
+              if mun:
+                  anoMun[a]+=v; tipoE[row['Tipo de Emenda']]+=v
+                  k=(row['UF Favorecido'],norm(row['Município Favorecido']))
+                  if k not in mapa: miss[k]+=v
+          f=lambda c:[(k,round(v/1e9,3)) for k,v in c.most_common(40)]
+          print('NATUREZA bi',f(nat)); print('TIPO',f(tipo)); print('ANO',sorted(f(ano))); print('ANO MUNICIPAL',sorted(f(anoMun))); print('TIPO EMENDA MUN',f(tipoE))
+          print('SEM CASAR',len(miss),sum(miss.values())/1e9,miss.most_common(30))
           PY
