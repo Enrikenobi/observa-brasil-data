@@ -1,0 +1,28 @@
+name: Bug no site
+description: Algo não funciona, trava ou aparece errado na tela
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: pagina
+    attributes:
+      label: Página
+      placeholder: https://observa-brasil-data.vercel.app/contas
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu
+      description: Passo a passo para reproduzir e, se puder, um print
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+  - type: input
+    id: ambiente
+    attributes:
+      label: Navegador e aparelho
+      placeholder: Chrome no Android, Safari no iPhone, Firefox no Windows…
