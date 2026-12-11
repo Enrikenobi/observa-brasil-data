@@ -491,7 +491,16 @@ def build_camara_uf(data_dir: Path, uf: str, *, workers: int = 3) -> dict:
 
 # --------------------------------------------------------------------------- publicação
 
-def custo_camara(detalhe: dict, populacao: int | None, vagas: int | None) -> list[dict]:
+def vagas_por_exercicio(governo: dict | None) -> dict[int, int]:
+    """Cadeiras da câmara em cada ano: a legislatura eleita em E cobre E+1 a E+4."""
+    out: dict[int, int] = {}
+    for leg in (governo or {}).get("legislaturas") or []:
+        for ano in range(leg["eleicao"] + 1, leg["eleicao"] + 5):
+            out[ano] = leg["vagas"]
+    return out
+
+
+def custo_camara(detalhe: dict, populacao: int | None, vagas: dict[int, int]) -> list[dict]:
     serie = []
     for ano, dados in sorted((detalhe.get("dca") or {}).items()):
         despesa = (dados.get("despesas") or {}).get("legislativa")
@@ -499,11 +508,12 @@ def custo_camara(detalhe: dict, populacao: int | None, vagas: int | None) -> lis
             continue
         propria = (dados.get("receitas") or {}).get("receitaPropria")
         total = (dados.get("despesas") or {}).get("total")
+        cadeiras = vagas.get(int(ano))
         serie.append({
             "exercicio": int(ano),
             "despesa": round(despesa, 2),
             "porHabitante": round(despesa / populacao, 2) if populacao else None,
-            "porVereador": round(despesa / vagas, 2) if vagas else None,
+            "porVereador": round(despesa / cadeiras, 2) if cadeiras else None,
             "pctReceitaPropria": round(100 * despesa / propria, 1) if propria and propria > 0 else None,
             "pctDespesaTotal": round(100 * despesa / total, 2) if total and total > 0 else None,
         })
@@ -572,10 +582,9 @@ def build_politica(data_dir: Path, tse: dict | None, camaras: list[dict], *, ant
         if anterior_dir and (anterior_dir / f"{codigo}.json").exists():
             anterior = read_json(anterior_dir / f"{codigo}.json")
         governo = quem_governa(codigo, eleicoes) if eleicoes else (anterior or {}).get("governo")
-        vagas = ((governo or {}).get("camara") or {}).get("vagas")
         detalhe_path = data_dir / "municipios" / f"{codigo}.json"
         detalhe = read_json(detalhe_path) if detalhe_path.exists() else {}
-        serie = custo_camara(detalhe, populacao, vagas)
+        serie = custo_camara(detalhe, populacao, vagas_por_exercicio(governo))
         rgf = rgf_leg.get(codigo) or ((anterior or {}).get("camara") or {}).get("rgf")
         if rgf:
             dca_ano = (detalhe.get("dca") or {}).get(str(rgf.get("ano"))) or {}
@@ -657,13 +666,15 @@ def build_resumo(arquivos: dict[str, dict], grupos: dict, linhas_pares: list[dic
     for p in prefeitos:
         partidos_prefeito[p["partido"]] = partidos_prefeito.get(p["partido"], 0) + 1
 
+    # Total nacional de um só exercício (o mais recente com balanço), com quantas câmaras entram nele.
+    exercicio_total = max((l["exercicio"] for l in linhas_pares), default=None)
     custo_total = 0.0
-    exercicio_total = None
+    camaras_no_total = 0
     for a in arquivos.values():
-        serie = a["camara"]["serie"]
-        if serie:
-            custo_total += serie[-1]["despesa"]
-            exercicio_total = max(exercicio_total or 0, serie[-1]["exercicio"])
+        for item in a["camara"]["serie"]:
+            if item["exercicio"] == exercicio_total:
+                custo_total += item["despesa"]
+                camaras_no_total += 1
     acima_receita = sum(1 for l in linhas_pares if (l["pctReceitaPropria"] or 0) >= 100)
     pessoal = [l["pessoalPct"] for l in linhas_pares if l["pessoalPct"] is not None]
 
@@ -684,6 +695,7 @@ def build_resumo(arquivos: dict[str, dict], grupos: dict, linhas_pares: list[dic
             ) if prefeitos else None,
             "custoCamaras": round(custo_total, 2),
             "custoCamarasExercicio": exercicio_total,
+            "camarasNoCustoTotal": camaras_no_total,
             "camarasComDado": len(linhas_pares),
             "camarasCustamMaisQueReceitaPropria": acima_receita,
             "camarasPessoalAcimaLimite": sum(1 for v in pessoal if v > LIMITE_PESSOAL_CAMARA),

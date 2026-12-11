@@ -127,6 +127,7 @@ export const politicaResumoSchema = z.object({
     prefeitasPct: z.number().nullable(),
     custoCamaras: z.number(),
     custoCamarasExercicio: z.number().int().nullable(),
+    camarasNoCustoTotal: z.number().int().optional(),
     camarasComDado: z.number().int(),
     camarasCustamMaisQueReceitaPropria: z.number().int(),
     camarasPessoalAcimaLimite: z.number().int(),

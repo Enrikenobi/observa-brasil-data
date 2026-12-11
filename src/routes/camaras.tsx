@@ -86,7 +86,7 @@ function CamarasPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
-              label={`Custo das ${formatNum(b.camarasComDado)} câmaras (${b.custoCamarasExercicio ?? "—"})`}
+              label={`Custo das ${formatNum(b.camarasNoCustoTotal ?? b.camarasComDado)} câmaras com balanço de ${b.custoCamarasExercicio ?? "—"}`}
               value={formatReais(b.custoCamaras)}
               icon={Landmark}
             />

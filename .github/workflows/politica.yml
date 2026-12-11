@@ -10,10 +10,6 @@ on:
     # Dia 12 de cada mês, depois do ETL principal (dia 10).
     - cron: "0 9 12 * *"
   workflow_dispatch:
-  push:
-    # Só para testar na branch desta funcionalidade; sai antes do merge.
-    branches: [claude/project-thread-foo2l6]
-    paths: [".github/workflows/politica.yml", "etl/observa_etl/politica.py"]
 
 permissions:
   contents: write
