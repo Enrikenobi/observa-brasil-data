@@ -36,6 +36,9 @@ export type Municipio = {
   emendasAno?: number | null;
   shows?: number | null; // R$ milhões em contratações de shows no PNCP, no ano do exercício
   showsQtd?: number | null;
+  /** Óbitos infantis por mil nascidos vivos nos últimos 3 anos consolidados (DATASUS). */
+  mortInfantil?: number | null;
+  mortInfantilNascidos?: number | null;
 };
 
 const UFs = [

@@ -441,3 +441,52 @@ class PncpShowsTest(unittest.TestCase):
             parte = pncp.build_shows_uf("RO", [2023, 2024, 2025], cache, ate=date(2025, 3, 1))
         self.assertEqual(sorted(set(chamados)), [2024, 2025])
         self.assertEqual(parte["municipios"]["1"][0]["valor"], 1.0)
+
+
+class DatasusTest(unittest.TestCase):
+    def test_ler_prn(self):
+        from observa_etl import datasus
+        resp = '<PRE>\n"Munic&iacute;pio";"&Oacute;bitos p/Resid&ecirc;nc"\n"110001 ALTA FLORESTA D\'OESTE";3\n"110002 ARIQUEMES";1.019\n"Total";30.014\n</PRE>'
+        self.assertEqual(datasus.ler_prn(resp), {"110001": 3, "110002": 1019})
+
+    def test_taxa_somando_anos_e_zero_obito(self):
+        from observa_etl import datasus
+        dados = {("obitos_infantis", 2023): {"110001": 2}, ("obitos_infantis", 2024): {},
+                 ("nascidos_vivos", 2023): {"110001": 100}, ("nascidos_vivos", 2024): {"110001": 300},
+                 ("obitos_infantis", 2025): {"110001": 9}, ("nascidos_vivos", 2025): {"110001": 100}}
+        saude = datasus.build_saude([2023, 2024], [2025], lambda serie, ano: dados[(serie, ano)])
+        r = datasus.resumo_municipio(saude, "1100015")
+        self.assertEqual((r["taxa"], r["periodo"], r["nascidos"]), (5.0, "2023–2024", 400))
+        self.assertEqual(r["serie"][-1], {"ano": 2025, "obitos": 9, "nascidos": 100, "taxa": 90.0, "preliminar": True})
+        self.assertIsNone(datasus.resumo_municipio(saude, "9999999"))
+
+    def test_resposta_sem_municipios_falha(self):
+        from observa_etl import datasus
+        with mock.patch.object(datasus, "_abrir", lambda url, corpo=None: "<html>erro</html>"), \
+                mock.patch.object(datasus, "filtros", lambda form: []), \
+                mock.patch.object(datasus, "corpo", lambda *a: b""):
+            with self.assertRaises(RuntimeError):
+                datasus.buscar("obitos_infantis", 2024)
+
+    def test_preliminar_indisponivel_e_ignorado(self):
+        from observa_etl import datasus
+        def buscar(serie, ano):
+            if ano == 2025:
+                raise RuntimeError("sem dados")
+            return {"110001": 1 if serie == "obitos_infantis" else 100}
+        saude = datasus.build_saude([2024], [2025], buscar)
+        self.assertEqual(saude["preliminares"], [])
+        self.assertEqual(saude["municipios"]["110001"], {"2024": [1, 100]})
+        with self.assertRaises(RuntimeError):
+            datasus.build_saude([2025], [], buscar)
+
+    def test_publicacao_com_saude(self):
+        saude = {"anos": [2024], "preliminares": [], "municipios": {"110001": {"2024": [3, 250]}}}
+        base = PublicacaoTest().base()
+        partes = [{"uf": "RO", "municipios": {"1100015": {"dca": {"2025": PublicacaoTest().dca(100e6, 90e6)}, "transparencia": None}}}]
+        indice, detalhes, _, _ = build.build_publicacao(base, partes, saude=saude)
+        linha = dict(zip(indice["colunas"]["municipio"], indice["municipios"][0]))
+        self.assertEqual((linha["mortInfantil"], linha["mortInfantilNascidos"]), (12.0, 250))
+        self.assertNotIn("Mortalidade infantil", indice["metadata"]["camposSimulados"])
+        nomes = [i["nome"] for i in detalhes["1100015"]["indicadores"]]
+        self.assertIn("Mortalidade infantil (2024)", nomes)
