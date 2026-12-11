@@ -110,7 +110,7 @@ export function Compartilhar(info: CardInfo & { arquivo: string }) {
   }
 
   return (
-    <Card className="flex flex-col gap-3 p-5">
+    <Card className="flex flex-col gap-3 p-4 sm:p-5">
       <h3 className="text-base font-semibold">Compartilhe este resumo</h3>
       <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-foreground">
         {info.frases.map((f) => (

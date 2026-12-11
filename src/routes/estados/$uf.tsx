@@ -93,34 +93,34 @@ function EstadoPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {ultimo && (
-          <Card className="flex flex-col gap-3 p-5">
+          <Card className="flex flex-col gap-3 p-4 sm:p-5">
             <h3 className="text-base font-semibold">De onde vem cada R$ 100 ({ultimo[0]})</h3>
             <CadaCem fontes={ultimo[1]} ano={ultimo[0]} ente="pelo próprio estado" />
           </Card>
         )}
-        <Card className="flex flex-col gap-3 p-5">
+        <Card className="flex flex-col gap-3 p-4 sm:p-5">
           <h3 className="text-base font-semibold">Receita e despesa por ano</h3>
-          <Table>
+          <Table className="text-[0.8125rem] sm:table-fixed sm:text-sm [&_td]:px-1.5 [&_td]:whitespace-nowrap sm:[&_td]:px-4 [&_th]:px-1.5 sm:[&_th]:px-4">
             <TableHeader>
               <TableRow>
-                <TableHead className="text-xs">Ano</TableHead>
-                <TableHead className="text-right text-xs">Arrecadou</TableHead>
-                <TableHead className="text-right text-xs">Gastou</TableHead>
-                <TableHead className="text-right text-xs">Resultado</TableHead>
+                <TableHead className="text-center text-xs">Ano</TableHead>
+                <TableHead className="text-center text-xs">Arrecadou</TableHead>
+                <TableHead className="text-center text-xs">Gastou</TableHead>
+                <TableHead className="text-center text-xs">Resultado</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {[...estado.serieHistorica].reverse().map((s) => (
                 <TableRow key={s.exercicio}>
-                  <TableCell className="tabular-nums">{s.exercicio}</TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="text-center tabular-nums">{s.exercicio}</TableCell>
+                  <TableCell className="text-center tabular-nums">
                     {formatReais(s.receita * 1e6)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="text-center tabular-nums">
                     {formatReais(s.despesa * 1e6)}
                   </TableCell>
                   <TableCell
-                    className={`text-right tabular-nums ${s.receita < s.despesa ? "font-semibold text-destructive" : ""}`}
+                    className={`text-center tabular-nums ${s.receita < s.despesa ? "font-semibold text-destructive" : ""}`}
                   >
                     {formatReais((s.receita - s.despesa) * 1e6)}
                   </TableCell>
@@ -170,7 +170,7 @@ function EstadoPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="flex flex-col gap-3 p-5">
+        <Card className="flex flex-col gap-3 p-4 sm:p-5">
           <h3 className="text-base font-semibold">Emendas pagas ao governo estadual</h3>
           <EmendasLista
             emendas={estado.emendas}
