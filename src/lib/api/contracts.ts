@@ -162,6 +162,8 @@ export const snapshotMetadataSchema = z.object({
   cobertura: z.enum(["Completa", "Parcial", "Desatualizada", "Fontes Insuficientes"]),
   geradoEm: z.string().optional(),
   exercicioFiscal: z.number().int().optional(),
+  // Exercícios com índice publicado, do mais recente ao mais antigo (filtro do topo).
+  exercicios: z.array(z.number().int()).optional(),
   fontes: z.array(z.string()).optional(),
   // Indicadores exibidos que ainda não vêm de fonte oficial.
   camposSimulados: z.array(z.string()).optional(),

@@ -180,6 +180,28 @@ class PublicacaoTest(unittest.TestCase):
         self.assertEqual([s["exercicio"] for s in detalhes["1100015"]["serieHistorica"]], [2024, 2025])
         self.assertIn("/municipios/1100015-alta-floresta-d-oeste", sitemap)
 
+    def test_indice_por_exercicio(self):
+        partes = [
+            {"uf": "RO", "municipios": {
+                "1100015": {"dca": {"2024": self.dca(90e6, 80e6), "2025": self.dca(100e6, 110e6)}, "transparencia": 80.0},
+            }},
+            {"uf": "AC", "municipios": {"1200013": {"dca": {"2024": self.dca(40e6, 30e6), "2025": self.dca(50e6, 40e6)}, "transparencia": None}}},
+        ]
+        indice = build.build_publicacao(self.base(), partes)[0]
+        anteriores = build.indices_por_exercicio(self.base(), partes, indice, anterior=None)
+        self.assertEqual(list(anteriores), [2024])
+        idx = anteriores[2024]
+        linha = dict(zip(idx["colunas"]["municipio"], idx["municipios"][0]))
+        self.assertEqual((linha["exercicio"], linha["receita"], linha["status"]), (2024, 90.0, "Saudável"))
+        self.assertIsNone(linha["pessoalPct"])
+        self.assertEqual(idx["metadata"]["exercicioFiscal"], 2024)
+        self.assertEqual(indice["metadata"]["exercicios"], [2025, 2024])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            build.write_json(out / "indice-2019.json", {})
+            build.publicar(indice, {}, "", out, None, None, anteriores)
+            self.assertEqual(sorted(p.name for p in out.glob("indice*.json")), ["indice-2024.json", "indice.json"])
+
     def test_uf_sem_job_usa_publicacao_anterior(self):
         with tempfile.TemporaryDirectory() as tmp:
             anterior = Path(tmp)
@@ -312,13 +334,20 @@ class DcaConsistenteTest(unittest.TestCase):
     def test_descarta_balanco_pela_metade(self):
         from observa_etl.build import dca_consistente
 
-        def ano(receita):
-            return {"receitas": {"total": receita}}
+        def ano(receita, despesa=None):
+            return {"receitas": {"total": receita}, "despesas": {"total": despesa or receita}}
 
         dca = {2022: ano(67e6), 2023: ano(81e6), 2024: ano(101e6), 2025: ano(132.01)}
         with self.assertLogs("observa_etl", level="WARNING"):
             self.assertEqual(sorted(dca_consistente(dca)), [2022, 2023, 2024])
         self.assertEqual(sorted(dca_consistente({2024: ano(10e6), 2025: ano(9e6)})), [2024, 2025])
+        # Ronda Alta/RS: receita a 31% da mediana e despesa 3 vezes a receita.
+        ronda = {2022: ano(54e6), 2023: ano(66e6), 2024: ano(66e6), 2025: ano(20e6, 62e6)}
+        with self.assertLogs("observa_etl", level="WARNING"):
+            self.assertEqual(sorted(dca_consistente(ronda)), [2022, 2023, 2024])
+        # Queda real de receita com despesa ajustada continua valendo.
+        queda = {2023: ano(70e6), 2024: ano(100e6), 2025: ano(45e6, 50e6)}
+        self.assertEqual(sorted(dca_consistente(queda)), [2023, 2024, 2025])
 
 
 class TesouroDadosTest(unittest.TestCase):
@@ -345,3 +374,70 @@ class TesouroDadosTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PncpShowsTest(unittest.TestCase):
+    def item(self, objeto, amparo=7, esfera="M", valor=10000.0, codigo="3100104", data="2025-10-01T07:00:00"):
+        from observa_etl import pncp  # noqa: F401
+        return {
+            "objetoCompra": objeto, "amparoLegal": {"codigo": amparo}, "orgaoEntidade": {"esferaId": esfera, "razaoSocial": "PREFEITURA"},
+            "valorTotalHomologado": valor, "unidadeOrgao": {"codigoIbge": codigo}, "dataPublicacaoPncp": data,
+            "numeroControlePNCP": "x",
+        }
+
+    def test_filtro_de_show(self):
+        from observa_etl import pncp
+        self.assertTrue(pncp.eh_show(self.item("Contratação de show artístico do cantor EDUARDO COSTA")))
+        self.assertTrue(pncp.eh_show(self.item("APRESENTAÇÃO ARTÍSTICA DA BANDA UH BLOCO")))
+        self.assertTrue(pncp.eh_show(self.item("Show musical na festa", amparo=50)))
+        self.assertFalse(pncp.eh_show(self.item("Show musical", esfera="F")))
+        self.assertFalse(pncp.eh_show(self.item("Palestra com artista sobre gestão")))
+        self.assertFalse(pncp.eh_show(self.item("Aquisição de livros", amparo=6)))
+        self.assertFalse(pncp.eh_show(self.item("Contratação de artista plástico para confecção de busto")))
+        self.assertFalse(pncp.eh_show(self.item("Patrocínio institucional ao Boat Show 2026", amparo=50)))
+
+    def test_valor_fora_do_padrao_fica_fora_da_soma(self):
+        from observa_etl import pncp
+        contratos = pncp.revisar([
+            {"data": "2025-10-14", "valor": 150_000_000.0, "objeto": "Show da atração FLAY"},
+            {"data": "2025-10-15", "valor": 700_000.0, "objeto": "Show da banda Z"},
+            {"data": "2025-10-16", "valor": 50_000.0, "objeto": "Escultura da santa, artista plástico"},
+        ])
+        self.assertEqual(len(contratos), 2)
+        self.assertTrue(contratos[0]["suspeito"])
+        self.assertEqual(pncp.totais_por_ano(contratos), {2025: {"valor": 700_000.0, "quantidade": 1}})
+
+    def test_build_shows_uf_e_publicacao(self):
+        from datetime import date
+        from observa_etl import pncp
+
+        def fetch(uf, inicio, fim):
+            if inicio.month != 10:
+                return []
+            return [self.item("Show da banda X", codigo="1100015", valor=50000.0),
+                    self.item("Show da dupla Y", codigo="1100015", valor=30000.0, data="2025-10-20T00:00:00"),
+                    self.item("Aquisição de software", amparo=6, codigo="1100015")]
+
+        with mock.patch.object(pncp, "fetch_inexigibilidades", fetch):
+            parte = pncp.build_shows_uf("RO", [2025], ate=date(2025, 12, 31))
+        self.assertEqual(len(parte["municipios"]["1100015"]), 2)
+        self.assertEqual(pncp.totais_por_ano(parte["municipios"]["1100015"]), {2025: {"valor": 80000.0, "quantidade": 2}})
+
+        base = PublicacaoTest().base()
+        partes = [{"uf": "RO", "municipios": {"1100015": {"dca": {"2025": PublicacaoTest().dca(100e6, 90e6)}, "transparencia": None}}}]
+        shows, _ = build.juntar_shows([parte], ["RO"], None)
+        indice, detalhes, _, _ = build.build_publicacao(base, partes, shows=shows)
+        linha = dict(zip(indice["colunas"]["municipio"], indice["municipios"][0]))
+        self.assertEqual((linha["shows"], linha["showsQtd"]), (0.08, 2))
+        self.assertEqual(detalhes["1100015"]["shows"]["totais"], [{"ano": 2025, "valor": 80000.0, "quantidade": 2}])
+        self.assertIn("pncp", indice["metadata"]["fontes"])
+
+    def test_anos_fechados_vem_do_cache(self):
+        from datetime import date
+        from observa_etl import pncp
+        cache = {"anos": [2023, 2024], "municipios": {"1": [{"data": "2023-05-01", "valor": 1.0}]}}
+        chamados = []
+        with mock.patch.object(pncp, "fetch_inexigibilidades", lambda uf, i, f: chamados.append(i.year) or []):
+            parte = pncp.build_shows_uf("RO", [2023, 2024, 2025], cache, ate=date(2025, 3, 1))
+        self.assertEqual(sorted(set(chamados)), [2024, 2025])
+        self.assertEqual(parte["municipios"]["1"][0]["valor"], 1.0)

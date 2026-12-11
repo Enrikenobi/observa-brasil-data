@@ -13,6 +13,7 @@ export type ObservaDataSourceInfo = {
   // Preenchidos quando o snapshot vem do ETL de dados públicos.
   simulatedFields?: string[];
   fiscalYear?: number;
+  fiscalYears?: number[];
   // true enquanto a API/snapshot configurado ainda não carregou (SSR e 1º render).
   isPending?: boolean;
 };
@@ -47,6 +48,7 @@ export function getApiDataSource(metadata: SnapshotMetadata): ObservaDataSourceI
     isFallback: false,
     simulatedFields: metadata.camposSimulados,
     fiscalYear: metadata.exercicioFiscal,
+    fiscalYears: metadata.exercicios,
   };
 }
 

@@ -1,0 +1,28 @@
+// Os arquivos de public/data/v2 são gerados pelo ETL em Python. Este teste garante que o que foi
+// publicado continua passando nos schemas do site (um valor fora do enum derruba a página inteira).
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { indiceV2Schema, municipioDetalheSchema } from "@/lib/api/contracts-v2";
+
+const pasta = "public/data/v2";
+const ler = (f: string) => JSON.parse(readFileSync(`${pasta}/${f}`, "utf8"));
+
+describe.runIf(existsSync(`${pasta}/indice.json`))("dados publicados", () => {
+  it.each(readdirSync(pasta).filter((f) => /^indice(-\d{4})?\.json$/.test(f)))(
+    "%s segue o schema",
+    (f) => {
+      const r = indiceV2Schema.safeParse(ler(f));
+      expect(r.success ? [] : r.error.issues.slice(0, 3)).toEqual([]);
+    },
+  );
+
+  it("amostra de municípios segue o schema", () => {
+    const arquivos = readdirSync(`${pasta}/municipios`);
+    for (const f of arquivos.filter((_, i) => i % 250 === 0)) {
+      const r = municipioDetalheSchema.safeParse(ler(`municipios/${f}`));
+      expect(r.success ? [] : [f, r.error.issues.slice(0, 3)]).toEqual([]);
+    }
+  });
+});

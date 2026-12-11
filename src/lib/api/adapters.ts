@@ -184,6 +184,8 @@ export function adaptIndiceV2(payload: unknown): ApiDomainData {
       capag: typeof row.capag === "string" ? row.capag : null,
       emendas: numberOrUndefined(row.emendas) ?? null,
       emendasAno: numberOrUndefined(row.emendasAno) ?? null,
+      shows: numberOrUndefined(row.shows) ?? null,
+      showsQtd: numberOrUndefined(row.showsQtd) ?? null,
     });
     const base = colunas.length;
     origens.forEach((origem, index) => {

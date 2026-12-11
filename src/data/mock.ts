@@ -34,6 +34,8 @@ export type Municipio = {
   capag?: string | null; // nota A+ a D do Tesouro
   emendas?: number | null; // R$ milhões pagos em emendas no ano emendasAno
   emendasAno?: number | null;
+  shows?: number | null; // R$ milhões em contratações de shows no PNCP, no ano do exercício
+  showsQtd?: number | null;
 };
 
 const UFs = [

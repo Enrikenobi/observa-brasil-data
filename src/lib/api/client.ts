@@ -48,11 +48,14 @@ export function isLegacySnapshotUrl(url = getObservaApiBaseUrl()) {
 }
 
 export const observaApi = {
-  async getSnapshot(options?: FetchOptions) {
+  // Sem exercício: índice do ano mais recente. Com exercício: indice-{ano}.json, gerado pelo ETL
+  // para os anos anteriores com boa cobertura.
+  async getSnapshot(options?: FetchOptions, exercicio?: number | null) {
     if (isLegacySnapshotUrl()) {
       return adaptApiSnapshot(await fetchJson("", options));
     }
-    return adaptIndiceV2(await fetchJson("/indice.json", options));
+    const arquivo = exercicio ? `/indice-${exercicio}.json` : "/indice.json";
+    return adaptIndiceV2(await fetchJson(arquivo, options));
   },
 
   async getMunicipioDetalhe(codigoIbge: string, options?: FetchOptions) {

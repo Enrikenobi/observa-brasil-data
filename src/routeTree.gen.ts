@@ -24,6 +24,7 @@ import { Route as QuemFinanciaRouteImport } from './routes/quem-financia'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as ShowsRouteImport } from './routes/shows'
 import { Route as EstadosIndexRouteImport } from './routes/estados/index'
 import { Route as EstadosUfRouteImport } from './routes/estados/$uf'
 import { Route as MunicipiosIndexRouteImport } from './routes/municipios/index'
@@ -104,6 +105,11 @@ const RelatoriosRoute = RelatoriosRouteImport.update({
   path: '/relatorios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowsRoute = ShowsRouteImport.update({
+  id: '/shows',
+  path: '/shows',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EstadosIndexRoute = EstadosIndexRouteImport.update({
   id: '/estados/',
   path: '/estados/',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/shows': typeof ShowsRoute
   '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
   '/estados/': typeof EstadosIndexRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/shows': typeof ShowsRoute
   '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
   '/estados': typeof EstadosIndexRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/shows': typeof ShowsRoute
   '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
   '/estados/': typeof EstadosIndexRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/shows'
     | '/estados/$uf'
     | '/municipios/$id'
     | '/estados/'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/shows'
     | '/estados/$uf'
     | '/municipios/$id'
     | '/estados'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/receitas'
     | '/relatorios'
+    | '/shows'
     | '/estados/$uf'
     | '/municipios/$id'
     | '/estados/'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   RankingRoute: typeof RankingRoute
   ReceitasRoute: typeof ReceitasRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  ShowsRoute: typeof ShowsRoute
   EstadosUfRoute: typeof EstadosUfRoute
   MunicipiosIdRoute: typeof MunicipiosIdRoute
   EstadosIndexRoute: typeof EstadosIndexRoute
@@ -384,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RelatoriosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shows': {
+      id: '/shows'
+      path: '/shows'
+      fullPath: '/shows'
+      preLoaderRoute: typeof ShowsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/estados/': {
       id: '/estados/'
       path: '/estados'
@@ -431,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   RankingRoute: RankingRoute,
   ReceitasRoute: ReceitasRoute,
   RelatoriosRoute: RelatoriosRoute,
+  ShowsRoute: ShowsRoute,
   EstadosUfRoute: EstadosUfRoute,
   MunicipiosIdRoute: MunicipiosIdRoute,
   EstadosIndexRoute: EstadosIndexRoute,
