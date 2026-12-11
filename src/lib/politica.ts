@@ -14,10 +14,10 @@ export const reaisCheio = (v: number) =>
 export function fraseComparacao(
   c: Comparacao | undefined,
   faixa: string | null,
-  unidade: "reais" | "pct",
+  unidade: "reais" | "reaisCurto" | "pct",
 ) {
   if (!c || c.n < 5) return null;
-  const fmt = unidade === "reais" ? reaisCheio : pct1;
+  const fmt = unidade === "reais" ? reaisCheio : unidade === "reaisCurto" ? formatReais : pct1;
   const razao = c.mediana > 0 ? c.valor / c.mediana : null;
   const grupo = faixa ? `cidades de ${faixa.toLowerCase()} habitantes` : "cidades do mesmo porte";
   let leitura: string;

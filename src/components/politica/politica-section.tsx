@@ -220,7 +220,7 @@ function CustoCamara({ dados }: { dados: PoliticaMunicipio }) {
   if (!ultimo) return null;
   const alertas = alertaCamara(dados.camara);
   const fraseHab = fraseComparacao(pares?.porHabitante, dados.faixa, "reais");
-  const fraseVer = fraseComparacao(pares?.porVereador, dados.faixa, "reais");
+  const fraseVer = fraseComparacao(pares?.porVereador, dados.faixa, "reaisCurto");
   const frasePropria = fraseComparacao(pares?.pctReceitaPropria, dados.faixa, "pct");
 
   return (
