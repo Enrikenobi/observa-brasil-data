@@ -102,6 +102,18 @@ const ufRegiao: Record<string, string> = {
   TO: "Norte",
 };
 
+// Agrupa linhas por município numa só passada. Com 5.569 municípios, filtrar a lista
+// inteira para cada município (O(n²)) travava a tela por segundos.
+export function groupByMunicipio<T extends { municipioId: string }>(rows: readonly T[]) {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const current = map.get(row.municipioId);
+    if (current) current.push(row);
+    else map.set(row.municipioId, [row]);
+  }
+  return map;
+}
+
 type AnalyticsOptions = {
   receitas?: ReceitaMunicipal[];
   receitasByMunicipio?: Map<string, ReceitaMunicipal[]>;
