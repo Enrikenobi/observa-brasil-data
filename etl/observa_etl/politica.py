@@ -521,6 +521,38 @@ def estatisticas(valores: list[float]) -> dict | None:
     }
 
 
+def corrigir_pct_pessoal(
+    rgf: dict | None, rgf_executivo: dict, receita: float | None, custo_camara: float | None = None
+) -> dict | None:
+    """Folha da câmara sobre a receita corrente líquida (RCL), conferida contra a receita da DCA.
+
+    Muitas câmaras preenchem o percentual errado (68,96% em vez de 2,9%; às vezes milhões), e a
+    RCL do RGF do Executivo às vezes vem de outro ano ou pela metade. A RCL costuma ficar entre
+    60% e 125% da receita total do balanço: vale a primeira candidata nessa faixa, a do Executivo
+    (mesmo ano) ou a que o percentual informado pela câmara implica. Sem nenhuma, fica sem %.
+    A folha também não pode passar do custo total da câmara no balanço do mesmo ano.
+    """
+    if not rgf:
+        return rgf
+    rgf = dict(rgf)
+    pessoal = rgf.get("pessoal") or 0
+    candidatas = []
+    if rgf_executivo.get("rcl") and rgf_executivo.get("ano") == rgf.get("ano"):
+        candidatas.append(rgf_executivo["rcl"])
+    if rgf.get("pessoalPct"):
+        candidatas.append(100 * pessoal / rgf["pessoalPct"])
+    rgf["pessoalPct"] = None
+    rgf.pop("rcl", None)
+    folha_cabe = not custo_camara or pessoal <= 1.1 * custo_camara
+    if pessoal > 0 and receita and receita > 0 and folha_cabe:
+        for rcl in candidatas:
+            if 0.6 * receita <= rcl <= 1.25 * receita:
+                rgf["pessoalPct"] = round(100 * pessoal / rcl, 2)
+                rgf["rcl"] = round(rcl, 2)
+                break
+    return rgf
+
+
 def build_politica(data_dir: Path, tse: dict | None, camaras: list[dict], *, anterior_dir: Path | None = None) -> tuple[dict, dict[str, dict]]:
     indice = read_json(data_dir / "indice.json")
     colunas = indice["colunas"]["municipio"]
@@ -545,6 +577,11 @@ def build_politica(data_dir: Path, tse: dict | None, camaras: list[dict], *, ant
         detalhe = read_json(detalhe_path) if detalhe_path.exists() else {}
         serie = custo_camara(detalhe, populacao, vagas)
         rgf = rgf_leg.get(codigo) or ((anterior or {}).get("camara") or {}).get("rgf")
+        if rgf:
+            dca_ano = (detalhe.get("dca") or {}).get(str(rgf.get("ano"))) or {}
+            receita = (dca_ano.get("receitas") or {}).get("total")
+            custo = (dca_ano.get("despesas") or {}).get("legislativa")
+            rgf = corrigir_pct_pessoal(rgf, ((detalhe.get("contas") or {}).get("rgf")) or {}, receita, custo)
         arquivo = {
             "versao": 1,
             "codigoIbge": codigo,

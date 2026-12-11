@@ -108,6 +108,29 @@ class RgfLegislativoTest(unittest.TestCase):
         self.assertIsNone(politica.resumo_rgf_legislativo([]))
 
 
+class CorrigirPctTest(unittest.TestCase):
+    def rgf(self, pct):
+        return {"ano": 2025, "pessoal": 9.0, "pessoalPct": pct, "limitePct": 6.0}
+
+    def test_usa_rcl_do_executivo_quando_plausivel(self):
+        out = politica.corrigir_pct_pessoal(self.rgf(68.96), {"ano": 2025, "rcl": 300.0}, 320.0)
+        self.assertEqual(out["pessoalPct"], 3.0)
+
+    def test_rcl_do_executivo_pela_metade_cai_para_a_informada(self):
+        out = politica.corrigir_pct_pessoal(self.rgf(3.0), {"ano": 2025, "rcl": 50.0}, 320.0)
+        self.assertEqual(out["pessoalPct"], 3.0)
+
+    def test_sem_rcl_plausivel_fica_sem_percentual(self):
+        out = politica.corrigir_pct_pessoal(self.rgf(25901.0), {"ano": 2024, "rcl": 300.0}, 320.0)
+        self.assertIsNone(out["pessoalPct"])
+        self.assertEqual(out["pessoal"], 9.0)
+
+
+    def test_folha_maior_que_a_camara_e_erro(self):
+        out = politica.corrigir_pct_pessoal(self.rgf(3.0), {"ano": 2025, "rcl": 300.0}, 320.0, custo_camara=4.0)
+        self.assertIsNone(out["pessoalPct"])
+
+
 class PublicarTest(unittest.TestCase):
     def test_custo_e_pares(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -120,10 +143,10 @@ class PublicarTest(unittest.TestCase):
             (data / "indice.json").write_text(json.dumps(indice))
             for codigo, custo in (("1", 400_000), ("2", 900_000), ("3", 1_200_000)):
                 detalhe = {"dca": {"2025": {"despesas": {"legislativa": custo, "total": 10_000_000},
-                                            "receitas": {"receitaPropria": 1_000_000}}}}
+                                            "receitas": {"receitaPropria": 1_000_000, "total": 10_000_000}}}}
                 (data / "municipios" / f"{codigo}.json").write_text(json.dumps(detalhe))
             tse = {"eleicoes": {"2024": {"2": [pessoa("X"), pessoa("Y")]}}}
-            camaras = [{"rgf": {"3": {"ano": 2025, "pessoal": 1, "pessoalPct": 7.0, "limitePct": 6.0}}}]
+            camaras = [{"rgf": {"3": {"ano": 2025, "pessoal": 700_000, "pessoalPct": 7.0, "limitePct": 6.0}}}]
             resumo, arquivos = politica.build_politica(data, tse, camaras)
 
         b = arquivos["2"]["camara"]

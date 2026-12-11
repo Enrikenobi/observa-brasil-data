@@ -67,6 +67,10 @@ function PrefeitoCard({ governo }: { governo: Governo }) {
         </p>
       )}
       <Detalhes pessoa={p} />
+      <p className="text-xs text-muted-foreground">
+        Se o eleito morrer, renunciar ou for cassado e o vice assumir, o TSE não registra a troca:
+        confira no site da prefeitura.
+      </p>
       {governo.vice && (
         <p className="border-t border-border pt-3 text-sm text-muted-foreground">
           Vice: <span className="font-medium text-foreground">{governo.vice.nomeUrna}</span> (

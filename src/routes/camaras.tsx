@@ -111,9 +111,12 @@ function CamarasPage() {
           </div>
           {b.camarasComRgf > 0 && (
             <p className="text-sm text-muted-foreground">
-              {formatNum(b.camarasPessoalAcimaLimite)} de {formatNum(b.camarasComRgf)} câmaras que
-              entregaram o Relatório de Gestão Fiscal gastaram com pessoal mais do que os 6% da
-              receita corrente líquida permitidos pela Lei de Responsabilidade Fiscal.
+              {b.camarasPessoalAcimaLimite > 0
+                ? `${formatNum(b.camarasPessoalAcimaLimite)} de ${formatNum(b.camarasComRgf)} câmaras`
+                : `Nenhuma das ${formatNum(b.camarasComRgf)} câmaras`}{" "}
+              com Relatório de Gestão Fiscal consistente gastou com pessoal mais do que os 6% da
+              receita corrente líquida permitidos pela Lei de Responsabilidade Fiscal. Relatórios
+              com percentual impossível (erro de preenchimento) ficam de fora.
             </p>
           )}
 
