@@ -50,6 +50,12 @@ APELIDOS = {
     ("TO", "fortaleza do tabocao"): "tabocao",
     ("RR", "sao luiz"): "sao luiz do anaua",
     ("PB", "serido"): "sao vicente do serido",
+    ("CE", "itapage"): "itapaje",
+    ("PE", "iguaraci"): "iguaracy",
+    ("MT", "poxoreo"): "poxoreu",
+    ("RN", "ares"): "arez",
+    ("SP", "florinia"): "florinea",
+    ("MA", "governador edison lobao"): "ribeiraozinho do maranhao",
 }
 
 ESTADOS = {
@@ -202,8 +208,9 @@ def agregar(linhas: Iterable[dict], mapa: MapaMunicipios, *, ano_inicial: int = 
 
 # --------------------------------------------------------------------------- saída
 
-def r(v: float) -> float:
-    return round(v, 2)
+def r(v: float) -> int:
+    """Reais inteiros: os centavos não mudam nenhuma leitura e pesam nos arquivos."""
+    return round(v)
 
 
 def montar(agregado: dict, *, hoje: str | None = None) -> tuple[dict, dict[str, dict], dict[str, dict]]:
