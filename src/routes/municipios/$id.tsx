@@ -38,6 +38,7 @@ import { CadaCem } from "@/components/contas/cada-cem";
 import { Compartilhar } from "@/components/contas/compartilhar";
 import { EmendasLista } from "@/components/contas/emendas-lista";
 import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
+import { PoliticaSection } from "@/components/politica/politica-section";
 import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
@@ -307,6 +308,8 @@ function MunicipioProfilePage() {
           emendas={emendas}
         />
       )}
+
+      {municipio.codigoIbge && <PoliticaSection municipioId={municipio.codigoIbge} />}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <Card className="p-5">

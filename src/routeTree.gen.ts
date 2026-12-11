@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertasRouteImport } from './routes/alertas'
+import { Route as CamarasRouteImport } from './routes/camaras'
 import { Route as ComparadorRouteImport } from './routes/comparador'
 import { Route as ContasRouteImport } from './routes/contas'
 import { Route as ContratosRouteImport } from './routes/contratos'
@@ -36,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 const AlertasRoute = AlertasRouteImport.update({
   id: '/alertas',
   path: '/alertas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CamarasRoute = CamarasRouteImport.update({
+  id: '/camaras',
+  path: '/camaras',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComparadorRoute = ComparadorRouteImport.update({
@@ -122,6 +128,7 @@ const MunicipiosIdRoute = MunicipiosIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alertas': typeof AlertasRoute
+  '/camaras': typeof CamarasRoute
   '/comparador': typeof ComparadorRoute
   '/contas': typeof ContasRoute
   '/contratos': typeof ContratosRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alertas': typeof AlertasRoute
+  '/camaras': typeof CamarasRoute
   '/comparador': typeof ComparadorRoute
   '/contas': typeof ContasRoute
   '/contratos': typeof ContratosRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/alertas': typeof AlertasRoute
+  '/camaras': typeof CamarasRoute
   '/comparador': typeof ComparadorRoute
   '/contas': typeof ContasRoute
   '/contratos': typeof ContratosRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/alertas'
+    | '/camaras'
     | '/comparador'
     | '/contas'
     | '/contratos'
@@ -205,6 +215,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/alertas'
+    | '/camaras'
     | '/comparador'
     | '/contas'
     | '/contratos'
@@ -225,6 +236,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/alertas'
+    | '/camaras'
     | '/comparador'
     | '/contas'
     | '/contratos'
@@ -246,6 +258,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlertasRoute: typeof AlertasRoute
+  CamarasRoute: typeof CamarasRoute
   ComparadorRoute: typeof ComparadorRoute
   ContasRoute: typeof ContasRoute
   ContratosRoute: typeof ContratosRoute
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: '/alertas'
       fullPath: '/alertas'
       preLoaderRoute: typeof AlertasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/camaras': {
+      id: '/camaras'
+      path: '/camaras'
+      fullPath: '/camaras'
+      preLoaderRoute: typeof CamarasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/comparador': {
@@ -398,6 +418,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlertasRoute: AlertasRoute,
+  CamarasRoute: CamarasRoute,
   ComparadorRoute: ComparadorRoute,
   ContasRoute: ContasRoute,
   ContratosRoute: ContratosRoute,

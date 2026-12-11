@@ -333,6 +333,45 @@ export function useEstadosData() {
   };
 }
 
+// Prefeito, vereadores e custo da câmara (ETL politica). Só existe no formato v2.
+export function usePoliticaMunicipio(id: string | null) {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = Boolean(id) && usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-politica", getObservaApiBaseUrl() ?? "", id],
+    queryFn: ({ signal }) => observaApi.getPoliticaMunicipio(id as string, { signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+  return {
+    data: query.data ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: enabled && query.isLoading,
+    retry: () => void query.refetch(),
+  };
+}
+
+export function usePoliticaResumo() {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-politica-resumo", getObservaApiBaseUrl() ?? ""],
+    queryFn: ({ signal }) => observaApi.getPoliticaResumo({ signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+  return {
+    data: query.data ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: domainQuery.isLoading || (enabled && query.isLoading),
+    retry: () => void query.refetch(),
+  };
+}
+
 export function useDashboardData() {
   const query = useObservaDomainQuery();
   const retry = useObservaDataRetry(query.refetch);
