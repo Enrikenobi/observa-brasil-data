@@ -217,7 +217,7 @@ jobs:
   publicar:
     needs: [base, uf, estados, shows, saude, contratos]
     # Publica mesmo se alguma UF falhar: os municípios dela ficam com a publicação anterior.
-    if: ${{ always() && needs.base.result == 'success' }}
+    if: ${{ !cancelled() && needs.base.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
