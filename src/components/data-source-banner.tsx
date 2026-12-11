@@ -11,7 +11,21 @@ export function DataSourceBanner() {
   // Dados reais: o site só mostra números de fontes oficiais. O que ainda não tem fonte
   // (metadata.camposSimulados) aparece como "sem dado" na própria tela e é listado na
   // Metodologia, então não há aviso global.
-  if (source.kind === "api") return null;
+  if (source.kind === "api") {
+    if (!source.hasEstimates) return null;
+    return (
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 py-2 text-xs text-warning-ink px-[max(1rem,calc((100%_-_1400px)/2_+_1rem))] md:px-[max(1.5rem,calc((100%_-_1400px)/2_+_1.5rem))] lg:px-[max(2.5rem,calc((100%_-_1400px)/2_+_2.5rem))]"
+      >
+        <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
+        <span className="flex-1">
+          Esta base não traz o código IBGE dos municípios: score, PIB e indicadores sociais são
+          estimados e não devem ser usados em análises.
+        </span>
+      </div>
+    );
+  }
 
   if (source.isPending) {
     return (

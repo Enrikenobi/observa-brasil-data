@@ -10,6 +10,9 @@ export type ObservaDataSourceInfo = {
   requestedMode: ObservaDataSourceMode;
   apiBaseUrl?: string;
   isFallback: boolean;
+  // true quando algum município não tem código IBGE (snapshot de teste da API): para esses o
+  // analytics ainda estima score e indicadores, então o aviso precisa continuar.
+  hasEstimates?: boolean;
   // Preenchidos quando o snapshot vem do ETL de dados públicos.
   simulatedFields?: string[];
   fiscalYear?: number;
@@ -37,8 +40,12 @@ export function getObservaApiBaseUrl() {
   return import.meta.env.VITE_OBSERVA_API_URL?.replace(/\/$/, "");
 }
 
-export function getApiDataSource(metadata: SnapshotMetadata): ObservaDataSourceInfo {
+export function getApiDataSource(
+  metadata: SnapshotMetadata,
+  hasEstimates = false,
+): ObservaDataSourceInfo {
   return {
+    hasEstimates,
     coverage: metadata.cobertura,
     kind: "api",
     label: metadata.fontes?.length ? "Dados públicos oficiais" : "API Observa Brasil",
