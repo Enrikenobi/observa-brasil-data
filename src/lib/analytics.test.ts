@@ -36,7 +36,7 @@ describe("analytics com snapshot de dados públicos", () => {
   });
 
   it("não inventa score, educação, saúde nem PIB para município real", () => {
-    const analytics = getMunicipioAnalytics({ ...real, pib: null, pibPerCapita: null });
+    const analytics = getMunicipioAnalytics({ ...real, pib: undefined, pibPerCapita: undefined });
 
     expect(analytics.score).toBeNull();
     expect(analytics.scoreBreakdown.educacao).toBeNull();
