@@ -147,6 +147,16 @@ function ContratosPage() {
 
       <DataFreshness source={source} onRetry={retry} />
 
+      <Card className="flex flex-col gap-2 border-warning/40 bg-warning/10 p-4 text-sm text-warning-ink">
+        <p>
+          Os contratos desta página ainda são simulados. A lista completa de licitações e contratos
+          do PNCP precisa de um banco de dados e está prevista para a próxima fase.
+        </p>
+        <Link to="/shows" className="font-medium underline underline-offset-4">
+          Já com dados reais: quanto cada prefeitura gastou com shows
+        </Link>
+      </Card>
+
       {isLoading && <DataSkeleton rows={8} />}
 
       {error && (

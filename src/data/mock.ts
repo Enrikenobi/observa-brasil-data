@@ -24,6 +24,18 @@ export type Municipio = {
   populacaoPibAno?: number;
   receitaPropria?: number; // R$ milhões, declarada na DCA
   transferencias?: number; // R$ milhões: FPM, ICMS, Fundeb, SUS, convênios, royalties
+  // Fase 2 (contas e quem financia), só nos dados públicos.
+  deficitAnos?: number | null; // exercícios com despesa maior que a receita
+  anosDca?: number | null;
+  dependencia?: number | null; // % da receita vinda da União, do estado e do Fundeb
+  coberturaEstrutura?: number | null; // receita própria / (câmara + administração)
+  pessoalPct?: number | null; // despesa com pessoal / RCL ajustada (RGF)
+  caixaLivre?: number | null; // R$ milhões, recursos livres depois dos restos a pagar
+  capag?: string | null; // nota A+ a D do Tesouro
+  emendas?: number | null; // R$ milhões pagos em emendas no ano emendasAno
+  emendasAno?: number | null;
+  shows?: number | null; // R$ milhões em contratações de shows no PNCP, no ano do exercício
+  showsQtd?: number | null;
 };
 
 const UFs = [

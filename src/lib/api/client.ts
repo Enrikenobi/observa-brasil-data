@@ -1,4 +1,9 @@
-import { adaptApiSnapshot, adaptIndiceV2, adaptMunicipioDetalhe } from "@/lib/api/adapters";
+import {
+  adaptApiSnapshot,
+  adaptEstados,
+  adaptIndiceV2,
+  adaptMunicipioDetalhe,
+} from "@/lib/api/adapters";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
@@ -42,11 +47,14 @@ export function isLegacySnapshotUrl(url = getObservaApiBaseUrl()) {
 }
 
 export const observaApi = {
-  async getSnapshot(options?: FetchOptions) {
+  // Sem exercício: índice do ano mais recente. Com exercício: indice-{ano}.json, gerado pelo ETL
+  // para os anos anteriores com boa cobertura.
+  async getSnapshot(options?: FetchOptions, exercicio?: number | null) {
     if (isLegacySnapshotUrl()) {
       return adaptApiSnapshot(await fetchJson("", options));
     }
-    return adaptIndiceV2(await fetchJson("/indice.json", options));
+    const arquivo = exercicio ? `/indice-${exercicio}.json` : "/indice.json";
+    return adaptIndiceV2(await fetchJson(arquivo, options));
   },
 
   async getMunicipioDetalhe(codigoIbge: string, options?: FetchOptions) {
@@ -54,5 +62,8 @@ export const observaApi = {
       throw new ApiError("Código IBGE inválido.", 400, null);
     }
     return adaptMunicipioDetalhe(await fetchJson(`/municipios/${codigoIbge}.json`, options));
+  },
+  async getEstados(options?: FetchOptions) {
+    return adaptEstados(await fetchJson("/estados.json", options));
   },
 };

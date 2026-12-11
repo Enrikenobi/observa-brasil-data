@@ -112,6 +112,54 @@ function MetodologiaPage() {
             </p>
           </Card>
 
+          <Card className="p-6">
+            <div className="flex items-center gap-2">
+              <Scale className="h-5 w-5 text-primary" />
+              <h2 className="font-display text-xl font-semibold">
+                Semáforo fiscal e quem financia
+              </h2>
+            </div>
+            <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+              <li>
+                <strong className="text-foreground">Gasta mais do que arrecada:</strong> despesa
+                empenhada maior que a receita no balanço anual (DCA/SICONFI). Vermelho quando
+                acontece em 3 anos ou mais, ou em todos os anos entregues; amarelo quando acontece
+                em algum ano. Um ano isolado pode ser obra paga com dinheiro guardado.
+              </li>
+              <li>
+                <strong className="text-foreground">Dinheiro para pagar as contas:</strong>{" "}
+                disponibilidade de caixa líquida dos recursos não vinculados, depois dos restos a
+                pagar, no relatório de gestão fiscal (RGF) do 3º quadrimestre ou do 2º semestre.
+              </li>
+              <li>
+                <strong className="text-foreground">Salários:</strong> despesa com pessoal sobre a
+                receita corrente líquida ajustada, no RGF. Limite de 54% para prefeituras e de 49%
+                para o Executivo estadual; amarelo acima de 90% do limite.
+              </li>
+              <li>
+                <strong className="text-foreground">Nota do Tesouro:</strong> Capacidade de
+                Pagamento (CAPAG) publicada pelo Tesouro Nacional. A e B verdes, C amarelo, D
+                vermelho.
+              </li>
+              <li>
+                <strong className="text-foreground">De onde vem cada R$ 100:</strong> receita bruta
+                do balanço dividida em arrecadação própria, transferências da União, do estado,
+                Fundeb, empréstimos e outras. Dependência é União + estado + Fundeb sobre a receita
+                total. Depender de repasses não é o mesmo que ter déficit: o FPM existe para isso.
+              </li>
+              <li>
+                <strong className="text-foreground">Não paga a própria estrutura:</strong>{" "}
+                arrecadação própria menor que a despesa com a câmara (função Legislativa) mais a
+                função Administração.
+              </li>
+              <li>
+                <strong className="text-foreground">Emendas parlamentares:</strong> valores pagos
+                pela União a cada ente, por ano, segundo o Tesouro Transparente, incluindo as
+                transferências especiais ("emenda Pix").
+              </li>
+            </ul>
+          </Card>
+
           <div className="grid gap-4 md:grid-cols-2">
             <FormulaCard
               title="Dependência Fiscal"
