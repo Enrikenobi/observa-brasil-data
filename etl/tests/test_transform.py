@@ -528,6 +528,21 @@ class ContratosPncpTest(unittest.TestCase):
         self.assertEqual((m["valor"], m["quantidade"]), (1_000.0, 1))
         self.assertEqual([f["nome"] for f in m["fornecedores"]], ["CONSTRUTORA A"])
 
+    def test_linhas_do_banco(self):
+        import tempfile
+        from observa_etl import banco, contratos
+        itens = [self.item("12345678901", "FULANO", 10_000.0, tipo="PF"), self.item("99", "FEDERAL", 5.0, esfera="F")]
+        for i, item in enumerate(itens):
+            item["numeroControlePNCP"] = f"c-{i}"
+        linhas: list = []
+        contratos.build_mes(2025, 3, buscar=lambda p: {"totalPaginas": 1, "data": itens}, linhas=linhas)
+        self.assertEqual(len(linhas), 1)
+        self.assertEqual(dict(zip(banco.COLUNAS, linhas[0]))["fornecedor_ni"], "***.456.789-**")
+        with tempfile.TemporaryDirectory() as d:
+            caminho = Path(d) / "l.jsonl.gz"
+            banco.gravar_linhas(caminho, linhas)
+            self.assertEqual(list(banco.ler_linhas(caminho)), linhas)
+
     def test_publicacao_com_contratos(self):
         from observa_etl import contratos
         mes = contratos.build_mes(2025, 1, buscar=lambda p: {"totalPaginas": 1, "data": [self.item("11222333000144", "CONSTRUTORA A", 2_000_000.0)]})

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import os
 import logging
 import sys
 import time
@@ -21,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import contratos as pncp_contratos, datasus, ibge, pncp, siconfi, tesouro
+from . import banco, contratos as pncp_contratos, datasus, ibge, pncp, siconfi, tesouro
 from .text import slugify
 
 log = logging.getLogger("observa_etl")
@@ -839,14 +840,20 @@ def anterior_contratos_ano(anterior: Path) -> int | None:
     return read_json(path).get("ano") if path.exists() else None
 
 
-def build_contratos_nacional(contratos: dict, base: dict, partes: list[dict]) -> dict:
-    """contratos.json: totais do país e quem mais recebe das prefeituras."""
+def receitas_do_ano(partes: list[dict], ano: int | None) -> dict[str, float]:
+    """Receita anual (reais) de cada município no ano, ou no último ano com DCA."""
     receitas = {}
     for parte in partes:
         for codigo, dados in parte["municipios"].items():
             dca = {int(a): d for a, d in (dados.get("dca") or {}).items()}
             if dca:
-                receitas[codigo] = (dca.get(contratos["ano"]) or dca[max(dca)])["receitas"]["total"]
+                receitas[codigo] = (dca.get(ano) or dca[max(dca)])["receitas"]["total"]
+    return receitas
+
+
+def build_contratos_nacional(contratos: dict, base: dict, partes: list[dict]) -> dict:
+    """contratos.json: totais do país e quem mais recebe das prefeituras."""
+    receitas = receitas_do_ano(partes, contratos["ano"])
     nomes = {m["codigo"]: [m["nome"], m["uf"]] for m in base["municipios"]}
     fornecedores = pncp_contratos.fornecedores_nacionais(contratos["municipios"], receitas)
     for f in fornecedores:
@@ -967,6 +974,13 @@ def main(argv: list[str] | None = None) -> int:
     p_con.add_argument("--ano", type=int, required=True)
     p_con.add_argument("--mes", type=int, required=True)
     p_con.add_argument("--out", required=True)
+    p_con.add_argument("--linhas", help="Grava também todos os contratos (JSON Lines gzip) para carregar no banco")
+
+    p_banco = sub.add_parser("banco", help="Carrega contratos e municípios no Postgres (NEON_DATABASE_URL)")
+    p_banco.add_argument("--linhas", nargs="*", default=[], help="Arquivos gerados por contratos --linhas")
+    p_banco.add_argument("--base", help="base.json, para nome, UF e receita dos municípios")
+    p_banco.add_argument("--partes", nargs="*", default=[])
+    p_banco.add_argument("--ano", type=int, help="Ano dos contratos, para a receita que marca suspeitos")
 
     p_shows = sub.add_parser("shows", help="Contratações de shows de uma UF no PNCP")
     p_shows.add_argument("--base", required=True)
@@ -1006,7 +1020,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.etapa == "contratos":
-        write_json(Path(args.out), pncp_contratos.build_mes(args.ano, args.mes, ate=date.today()))
+        linhas: list | None = [] if args.linhas else None
+        write_json(Path(args.out), pncp_contratos.build_mes(args.ano, args.mes, ate=date.today(), linhas=linhas))
+        if args.linhas:
+            banco.gravar_linhas(Path(args.linhas), linhas or [])
+        return 0
+
+    if args.etapa == "banco":
+        url = os.environ.get("NEON_DATABASE_URL")
+        if not url:
+            log.warning("NEON_DATABASE_URL vazio: nada carregado no banco")
+            return 0
+        municipios = None
+        if args.base:
+            municipios = banco.linhas_municipios(read_json(Path(args.base)), [read_json(Path(p)) for p in args.partes if Path(p).exists()], args.ano)
+        banco.carregar(url, [Path(p) for p in args.linhas if Path(p).exists()], municipios)
         return 0
 
     if args.etapa == "shows":

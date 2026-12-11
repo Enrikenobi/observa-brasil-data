@@ -164,7 +164,17 @@ jobs:
 
       - name: PNCP contratos ${{ inputs.contratos_ano }}-${{ matrix.mes }}
         working-directory: etl
-        run: python -m observa_etl contratos --ano ${{ inputs.contratos_ano }} --mes ${{ matrix.mes }} --out ../work/contratos-${{ matrix.mes }}.json
+        run: python -m observa_etl contratos --ano ${{ inputs.contratos_ano }} --mes ${{ matrix.mes }} --out ../work/contratos-${{ matrix.mes }}.json --linhas ../work/linhas-${{ matrix.mes }}.jsonl.gz
+
+      # Todos os contratos do mês vão para o banco (Neon) da busca do site. Sem o segredo, pula.
+      - name: Carregar no banco
+        working-directory: etl
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ]; then echo "Sem NEON_DATABASE_URL: banco não atualizado"; exit 0; fi
+          pip install --quiet "psycopg[binary]==3.2.*"
+          python -m observa_etl banco --linhas ../work/linhas-${{ matrix.mes }}.jsonl.gz
 
       - uses: actions/upload-artifact@v4
         with:
@@ -230,6 +240,17 @@ jobs:
         env:
           MINIMO: ${{ inputs.minimo || '5000' }}
         run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --estados ../work/estados.json --shows ../work/shows-*.json --saude ../work/saude.json --contratos ../work/contratos-*.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
+
+      # Nome, UF e receita dos municípios no banco, e a marca de contrato maior que a receita do ano.
+      - name: Atualizar municípios no banco
+        if: ${{ inputs.contratos_ano != '' }}
+        working-directory: etl
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ]; then echo "Sem NEON_DATABASE_URL: banco não atualizado"; exit 0; fi
+          pip install --quiet "psycopg[binary]==3.2.*"
+          python -m observa_etl banco --base ../work/base.json --partes ../work/parte-*.json --ano ${{ inputs.contratos_ano }}
 
       - name: Resumo
         run: python -c "import json; d=json.load(open('public/data/v2/indice.json')); print(json.dumps(d['metadata'], ensure_ascii=False, indent=1))"

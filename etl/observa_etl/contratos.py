@@ -62,6 +62,33 @@ def resumo_contrato(item: dict) -> dict:
     }
 
 
+def linha_banco(item: dict, ano: int) -> tuple | None:
+    """Linha da tabela `contratos` do banco (busca completa), ou None se não é de prefeitura."""
+    if (item.get("orgaoEntidade") or {}).get("esferaId") != "M":
+        return None
+    codigo = (item.get("unidadeOrgao") or {}).get("codigoIbge")
+    v = valor(item)
+    ident = item.get("numeroControlePNCP")
+    if not codigo or v <= 0 or not ident:
+        return None
+    tipo = item.get("tipoPessoa")
+    objeto = re.sub(r"\s+", " ", item.get("objetoContrato") or "").strip()
+    data = (item.get("dataAssinatura") or "")[:10] or None
+    return (
+        ident,
+        int(codigo),
+        ano,
+        data,
+        mascarar(item.get("niFornecedor"), tipo) or "?",
+        (item.get("nomeRazaoSocialFornecedor") or "?").strip()[:200],
+        tipo,
+        round(v, 2),
+        (item.get("categoriaProcesso") or {}).get("nome"),
+        objeto[:500],
+        item.get("numeroControlePncpCompra"),
+    )
+
+
 def novo_municipio() -> dict:
     return {"valor": 0.0, "quantidade": 0, "categorias": {}, "fornecedores": {}, "maiores": []}
 
@@ -102,8 +129,11 @@ def podar(maiores: list[dict]) -> list[dict]:
     return ordenados[:TOP_CONTRATOS_MES] + [c for c in ordenados[TOP_CONTRATOS_MES:] if c["valor"] >= CANDIDATO_SUSPEITO]
 
 
-def build_mes(ano: int, mes: int, *, ate: date | None = None, buscar=_get) -> dict:
-    """-> {"ano", "mes", "lidos", "municipios": {codigoIbge: agregado}}."""
+def build_mes(ano: int, mes: int, *, ate: date | None = None, buscar=_get, linhas: list | None = None) -> dict:
+    """-> {"ano", "mes", "lidos", "municipios": {codigoIbge: agregado}}.
+
+    Com `linhas`, também junta nela cada contrato de prefeitura no formato da tabela do banco.
+    """
     import calendar
 
     inicio = date(ano, mes, 1)
@@ -119,6 +149,8 @@ def build_mes(ano: int, mes: int, *, ate: date | None = None, buscar=_get) -> di
         lidos += len(itens)
         for item in itens:
             acumular(agregado, item)
+            if linhas is not None and (linha := linha_banco(item, ano)):
+                linhas.append(linha)
         total = data.get("totalPaginas") or 0
         if pagina % 50 == 0:
             log.info("PNCP contratos %d-%02d: página %d de %d", ano, mes, pagina, total)

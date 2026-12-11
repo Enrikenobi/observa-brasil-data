@@ -1,0 +1,37 @@
+-- Contratos das prefeituras publicados no PNCP (busca completa do site).
+-- Aplicar uma vez no banco do Neon; o ETL só faz upsert nas tabelas.
+create extension if not exists unaccent;
+
+-- unaccent() não é IMMUTABLE e não pode entrar em coluna gerada; este invólucro fixa o dicionário.
+create or replace function f_unaccent(text) returns text
+  language sql immutable parallel safe strict
+  as $$ select public.unaccent('public.unaccent'::regdictionary, $1) $$;
+
+create table if not exists municipios (
+  ibge integer primary key,
+  nome text not null,
+  uf char(2) not null,
+  receita numeric(16, 2)            -- receita anual (reais) usada para marcar contrato suspeito
+);
+
+create table if not exists contratos (
+  id text primary key,              -- numeroControlePNCP
+  ibge integer not null,
+  ano smallint not null,
+  data_assinatura date,
+  fornecedor_ni text not null,      -- CNPJ, ou CPF mascarado
+  fornecedor_nome text not null,
+  tipo_pessoa text,
+  valor numeric(16, 2) not null,
+  categoria text,
+  objeto text,
+  compra text,                      -- numeroControlePncpCompra (link para o PNCP)
+  suspeito boolean not null default false,
+  busca tsvector generated always as (
+    to_tsvector('portuguese', f_unaccent(coalesce(objeto, '') || ' ' || fornecedor_nome))
+  ) stored
+);
+
+create index if not exists contratos_ibge_valor on contratos (ibge, ano, valor desc);
+create index if not exists contratos_fornecedor on contratos (fornecedor_ni, valor desc);
+create index if not exists contratos_busca on contratos using gin (busca);

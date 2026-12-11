@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { z } from "zod";
 import { useMemo, useState } from "react";
 import { Building2, FileSignature, Info, Landmark } from "lucide-react";
 
+import { BuscaContratos } from "@/components/contratos/busca-contratos";
 import { TabelaMunicipios, type ColunaMunicipio } from "@/components/contas/tabela-municipios";
 import { DataFreshness, DataSkeleton, EmptyState, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
@@ -32,6 +34,15 @@ export const Route = createFileRoute("/contratos")({
           "Contratos das prefeituras publicados no PNCP: as empresas que mais recebem e as cidades em que poucos fornecedores levam quase tudo.",
       },
     ],
+  }),
+  validateSearch: z.object({
+    busca: z.string().max(120).optional().catch(undefined),
+    uf: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .optional()
+      .catch(undefined),
+    pagina: z.coerce.number().int().min(1).max(100).optional().catch(undefined),
   }),
   component: ContratosPage,
 });
@@ -92,6 +103,8 @@ function FornecedoresNacionais({ nacional }: { nacional: ContratosNacional }) {
 }
 
 function ContratosPage() {
+  const busca = Route.useSearch();
+  const navigate = Route.useNavigate();
   // Os resumos de contratos só saem no índice mais recente: o seletor de ano fiscal não vale aqui.
   const { data, error, isLoading, retry, source } = useMunicipalFinanceData({ maisRecente: true });
   const { nacional, isLoading: carregandoNacional } = useContratosNacionalData();
@@ -151,6 +164,12 @@ function ContratosPage() {
         description="Contratos publicados pelas prefeituras no Portal Nacional de Contratações Públicas (PNCP)."
       />
       <DataFreshness source={source} onRetry={retry} />
+      <BuscaContratos
+        params={busca}
+        onChange={(search) =>
+          navigate({ search, replace: !search.busca || search.busca === busca.busca })
+        }
+      />
 
       {carregando && <DataSkeleton rows={8} />}
       {error && (
