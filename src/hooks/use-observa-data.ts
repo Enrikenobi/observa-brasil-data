@@ -203,10 +203,11 @@ export function useMunicipioDetalhe(id: string | null) {
       emendas: [],
       shows: null,
       saude: null,
+      contratosPncp: null,
     } satisfies Pick<
       MunicipioDetalheData,
       "indicadores" | "serieHistorica" | "contas" | "fontes" | "emendas"
-    > & { shows: null; saude: null };
+    > & { shows: null; saude: null; contratosPncp: null };
     const noRefetch = () => Promise.resolve();
     if (!id) return { ...empty, error: null, isLoading: false, refetch: noRefetch };
     if (!fromFile) {
@@ -219,6 +220,7 @@ export function useMunicipioDetalhe(id: string | null) {
         emendas: empty.emendas,
         shows: null,
         saude: null,
+        contratosPncp: null,
         error: null,
         isLoading: domainQuery.isLoading,
         refetch: noRefetch,
@@ -232,6 +234,7 @@ export function useMunicipioDetalhe(id: string | null) {
       emendas: query.data?.emendas ?? empty.emendas,
       shows: query.data?.shows ?? null,
       saude: query.data?.saude ?? null,
+      contratosPncp: query.data?.contratosPncp ?? null,
       error: toError(query.error),
       isLoading: query.isLoading,
     };
@@ -288,6 +291,7 @@ export function useMunicipioProfileData(id: string) {
           emendas: [],
           shows: null,
           saude: null,
+          contratosPncp: null,
           contratos: [],
           despesas: [],
           indicadores: [],
@@ -310,6 +314,7 @@ export function useMunicipioProfileData(id: string) {
         emendas: detalhe.emendas,
         shows: detalhe.shows,
         saude: detalhe.saude,
+        contratosPncp: detalhe.contratosPncp,
         contratos: domain.contratosMunicipais.filter((item) => item.municipioId === id),
         despesas: domain.despesasMunicipais.filter((item) => item.municipioId === id),
         indicadores: detalhe.indicadores,
@@ -342,6 +347,25 @@ export function useEstadosData() {
     error: toError(query.error),
     isLoading: domainQuery.isLoading || (enabled && query.isLoading),
     retry: () => void query.refetch(),
+  };
+}
+
+// Quem mais recebe das prefeituras (contratos.json). Só existe depois da etapa de contratos do ETL.
+export function useContratosNacionalData() {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-contratos-nacional", getObservaApiBaseUrl() ?? ""],
+    queryFn: ({ signal }) => observaApi.getContratosNacional({ signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 0,
+  });
+  return {
+    nacional: query.data ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: domainQuery.isLoading || (enabled && query.isLoading),
   };
 }
 

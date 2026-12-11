@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import datasus, ibge, pncp, siconfi, tesouro
+from . import contratos as pncp_contratos, datasus, ibge, pncp, siconfi, tesouro
 from .text import slugify
 
 log = logging.getLogger("observa_etl")
@@ -42,6 +42,9 @@ COLUNAS_MUNICIPIO = [
     # Mortalidade infantil (DATASUS): óbitos de menores de 1 ano por mil nascidos vivos, nos últimos
     # 3 anos consolidados somados, e quantos nascidos entraram na conta (cidade pequena oscila muito).
     "mortInfantil", "mortInfantilNascidos",
+    # Contratos da prefeitura no PNCP no ano de `metadata.contratosAno` (R$ mi) e quanto foi para o
+    # maior fornecedor (% do total).
+    "contratosValor", "contratosTop1",
 ]
 FONTES = ["propria", "uniao", "estado", "fundeb", "emprestimos", "outras"]
 SITE_URL = "https://observa-brasil-data.vercel.app"
@@ -544,6 +547,8 @@ def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | No
         "showsQtd": None,
         "mortInfantil": None,
         "mortInfantilNascidos": None,
+        "contratosValor": None,
+        "contratosTop1": None,
     }
     if contas:
         rgf = contas.get("rgf") or {}
@@ -594,10 +599,12 @@ def indicadores_municipio(resumo: dict, atual: dict, mortalidade: dict | None = 
     return out
 
 
-def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None, so_exercicio: int | None = None, shows: dict[str, list[dict]] | None = None, saude: dict | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
+def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None, so_exercicio: int | None = None, shows: dict[str, list[dict]] | None = None, saude: dict | None = None, contratos: dict | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
     """-> (indice, {codigo: detalhe}, sitemap, estados).
 
     Município de uma UF cujo job falhou continua com a DCA da publicação `anterior`.
+    `contratos` = {"ano", "municipios": {codigo: agregado do ano}} (etapa contratos); sem ele, cada
+    município repete o `contratosPncp` da publicação anterior.
     Com `so_exercicio`, monta só o índice daquele ano (para o filtro de exercício do site): entram os
     municípios com DCA do ano; RGF e CAPAG ficam de fora, porque só existem para o ano mais recente.
     """
@@ -645,6 +652,18 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         if mortalidade:
             resumo["mortInfantil"] = mortalidade["taxa"]
             resumo["mortInfantilNascidos"] = mortalidade["nascidos"]
+        contratos_pncp = None
+        if contratos:
+            agregado = contratos["municipios"].get(codigo)
+            if agregado:
+                ano_c = contratos["ano"]
+                receita_c = (dca.get(ano_c) or dca[max(dca)])["receitas"]["total"]
+                contratos_pncp = pncp_contratos.resumo_municipio(agregado, ano_c, receita_c)
+        elif anterior and not so_exercicio:
+            contratos_pncp = load_contratos(anterior, codigo)
+        if contratos_pncp:
+            resumo["contratosValor"] = mi(contratos_pncp["valor"])
+            resumo["contratosTop1"] = contratos_pncp["concentracaoTop1"]
         exercicio = resumo["exercicio"]
         exercicios[exercicio] = exercicios.get(exercicio, 0) + 1
         atual = dca[exercicio]
@@ -692,6 +711,8 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         }
         if mortalidade:
             detalhes[codigo]["saude"] = {"mortalidadeInfantil": mortalidade}
+        if contratos_pncp:
+            detalhes[codigo]["contratosPncp"] = contratos_pncp
         if shows is not None:
             detalhes[codigo]["shows"] = {
                 "totais": [{"ano": a, **t} for a, t in sorted(pncp.totais_por_ano(contratos_shows).items())],
@@ -777,6 +798,12 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         indice["metadata"]["capagPosicao"] = capag_posicao
     if emendas:
         indice["metadata"]["emendasAno"] = ano_emendas
+    contratos_ano = contratos["ano"] if contratos else (anterior_contratos_ano(anterior) if anterior else None)
+    if contratos_ano and any(r["contratosValor"] for r in resumos):
+        indice["metadata"]["contratosAno"] = contratos_ano
+        indice["metadata"]["camposSimulados"] = [c for c in indice["metadata"]["camposSimulados"] if c != "Contratos"]
+        indice["metadata"]["fontes"].append("pncp-contratos")
+        indice["fontesDados"].append({"id": "pncp-contratos", "nome": f"PNCP (contratos das prefeituras, {contratos_ano})", "orgao": "Ministério da Gestão", "periodicidade": "Anual", "ultimaAtualizacao": hoje})
     if shows is not None:
         indice["metadata"]["fontes"].append("pncp")
         indice["fontesDados"].append({"id": "pncp", "nome": "PNCP (contratações de shows)", "orgao": "Ministério da Gestão", "periodicidade": "Mensal", "ultimaAtualizacao": hoje})
@@ -795,6 +822,42 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
     if base.get("estados") and not so_exercicio:
         estados = build_estados_publicacao(base, estados_parte, resumos, sem_dados, anterior=anterior)
     return indice, detalhes, build_sitemap(resumos, hoje, [e["uf"] for e in base.get("estados", [])]), estados
+
+
+def load_contratos(anterior: Path, codigo: str) -> dict | None:
+    path = anterior / "municipios" / f"{codigo}.json"
+    if not path.exists():
+        return None
+    try:
+        return read_json(path).get("contratosPncp")
+    except (OSError, ValueError):
+        return None
+
+
+def anterior_contratos_ano(anterior: Path) -> int | None:
+    path = anterior / "contratos.json"
+    return read_json(path).get("ano") if path.exists() else None
+
+
+def build_contratos_nacional(contratos: dict, base: dict, partes: list[dict]) -> dict:
+    """contratos.json: totais do país e quem mais recebe das prefeituras."""
+    receitas = {}
+    for parte in partes:
+        for codigo, dados in parte["municipios"].items():
+            dca = {int(a): d for a, d in (dados.get("dca") or {}).items()}
+            if dca:
+                receitas[codigo] = (dca.get(contratos["ano"]) or dca[max(dca)])["receitas"]["total"]
+    nomes = {m["codigo"]: [m["nome"], m["uf"]] for m in base["municipios"]}
+    fornecedores = pncp_contratos.fornecedores_nacionais(contratos["municipios"], receitas)
+    for f in fornecedores:
+        f["principais"] = [[c, *nomes.get(c, ["?", "?"])] for c in f["principais"]]
+    return {
+        "versao": 1,
+        "ano": contratos["ano"],
+        "atualizadoEm": date.today().isoformat(),
+        "municipios": len(contratos["municipios"]),
+        "fornecedores": fornecedores,
+    }
 
 
 def build_sitemap(resumos: list[dict], hoje: str, ufs: list[str] | None = None) -> str:
@@ -898,6 +961,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p_saude = sub.add_parser("saude", help="Óbitos infantis e nascidos vivos por município (DATASUS)")
     p_saude.add_argument("--out", required=True)
+    p_pub.add_argument("--contratos", nargs="*", default=None, help="Saídas mensais da etapa contratos (opcional; sem elas repete a publicação anterior)")
+
+    p_con = sub.add_parser("contratos", help="Contratos de prefeituras no PNCP em um mês (país inteiro)")
+    p_con.add_argument("--ano", type=int, required=True)
+    p_con.add_argument("--mes", type=int, required=True)
+    p_con.add_argument("--out", required=True)
 
     p_shows = sub.add_parser("shows", help="Contratações de shows de uma UF no PNCP")
     p_shows.add_argument("--base", required=True)
@@ -934,6 +1003,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.etapa == "saude":
         consolidados = datasus.anos_consolidados(date.today().year)
         write_json(Path(args.out), datasus.build_saude(consolidados, [consolidados[-1] + 1]))
+    if args.etapa == "contratos":
+        write_json(Path(args.out), pncp_contratos.build_mes(args.ano, args.mes, ate=date.today()))
         return 0
 
     if args.etapa == "shows":
@@ -952,11 +1023,20 @@ def main(argv: list[str] | None = None) -> int:
         ufs = sorted({m["uf"] for m in read_json(Path(args.base))["municipios"]})
         shows, shows_por_uf = juntar_shows(partes_shows, ufs, Path(args.out_dir))
     estados_parte = read_json(Path(args.estados)) if args.estados and Path(args.estados).exists() else None
+    contratos = None
+    meses = [read_json(Path(p)) for p in (args.contratos or []) if Path(p).exists()]
+    if meses:
+        anos = {p["ano"] for p in meses}
+        if len(anos) != 1:
+            raise SystemExit(f"Meses de contratos de anos diferentes: {sorted(anos)}")
+        if len(meses) < 12:
+            log.warning("Contratos: só %d de 12 meses; o total do ano fica incompleto", len(meses))
+        contratos = {"ano": anos.pop(), "meses": sorted(p["mes"] for p in meses), "municipios": pncp_contratos.juntar_meses(meses)}
     # Saúde: a etapa nova ou, se ela falhou, o arquivo da publicação anterior.
     saude_path = Path(args.saude) if args.saude and Path(args.saude).exists() else Path(args.out_dir) / "saude.json"
     saude = read_json(saude_path) if saude_path.exists() else None
     indice, detalhes, sitemap, estados = build_publicacao(
-        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte, shows=shows, saude=saude
+        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte, shows=shows, saude=saude, contratos=contratos
     )
     publicados = indice["metadata"]["municipiosComDados"]
     if publicados < args.minimo:
@@ -966,6 +1046,10 @@ def main(argv: list[str] | None = None) -> int:
     publicar(indice, detalhes, sitemap, Path(args.out_dir), Path(args.sitemap) if args.sitemap else None, estados, anteriores, shows_por_uf)
     if saude:
         write_json(Path(args.out_dir) / "saude.json", saude)
+    if contratos:
+        nacional = build_contratos_nacional(contratos, read_json(Path(args.base)), partes)
+        nacional["meses"] = contratos["meses"]
+        write_json(Path(args.out_dir) / "contratos.json", nacional)
     log.info("Publicados %d municípios (%d sem DCA) em %s", publicados, len(indice["semDados"]), args.out_dir)
     return 0
 

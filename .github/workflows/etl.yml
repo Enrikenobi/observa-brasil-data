@@ -22,6 +22,9 @@ on:
         description: "Falha se publicar menos municípios que isso"
         required: false
         default: "5000"
+      contratos_ano:
+        description: "Lê no PNCP todos os contratos de prefeituras deste ano (12 jobs, ~1h cada). Vazio = repete a publicação anterior"
+        required: false
 
 permissions:
   contents: write
@@ -142,6 +145,33 @@ jobs:
           path: work/saude.json
           retention-days: 7
 
+  contratos:
+    if: ${{ inputs.contratos_ano != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      # PNCP: o país inteiro por mês (a API não filtra por UF), uns 400 pedidos de 500 contratos.
+      max-parallel: 6
+      matrix:
+        mes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PNCP contratos ${{ inputs.contratos_ano }}-${{ matrix.mes }}
+        working-directory: etl
+        run: python -m observa_etl contratos --ano ${{ inputs.contratos_ano }} --mes ${{ matrix.mes }} --out ../work/contratos-${{ matrix.mes }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contratos-${{ matrix.mes }}
+          path: work/contratos-${{ matrix.mes }}.json
+          retention-days: 7
+
   shows:
     needs: base
     runs-on: ubuntu-latest
@@ -175,7 +205,7 @@ jobs:
           retention-days: 7
 
   publicar:
-    needs: [base, uf, estados, shows, saude]
+    needs: [base, uf, estados, shows, saude, contratos]
     # Publica mesmo se alguma UF falhar: os municípios dela ficam com a publicação anterior.
     if: ${{ always() && needs.base.result == 'success' }}
     runs-on: ubuntu-latest
@@ -199,7 +229,7 @@ jobs:
         working-directory: etl
         env:
           MINIMO: ${{ inputs.minimo || '5000' }}
-        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --estados ../work/estados.json --shows ../work/shows-*.json --saude ../work/saude.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
+        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --estados ../work/estados.json --shows ../work/shows-*.json --saude ../work/saude.json --contratos ../work/contratos-*.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
 
       - name: Resumo
         run: python -c "import json; d=json.load(open('public/data/v2/indice.json')); print(json.dumps(d['metadata'], ensure_ascii=False, indent=1))"

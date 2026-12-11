@@ -470,3 +470,46 @@ class DatasusTest(unittest.TestCase):
         self.assertNotIn("Mortalidade infantil", indice["metadata"]["camposSimulados"])
         nomes = [i["nome"] for i in detalhes["1100015"]["indicadores"]]
         self.assertIn("Mortalidade infantil (2024)", nomes)
+class ContratosPncpTest(unittest.TestCase):
+    def item(self, ni, nome, valor, codigo="1100015", esfera="M", tipo="PJ", cat="Obras", data="2025-03-10"):
+        return {"orgaoEntidade": {"esferaId": esfera}, "unidadeOrgao": {"codigoIbge": codigo}, "valorGlobal": valor,
+                "niFornecedor": ni, "nomeRazaoSocialFornecedor": nome, "tipoPessoa": tipo, "categoriaProcesso": {"nome": cat},
+                "objetoContrato": "Objeto", "dataAssinatura": data, "numeroControlePncpCompra": "x"}
+
+    def test_mes_soma_ano_e_resumo(self):
+        from observa_etl import contratos
+        paginas = {1: {"totalPaginas": 2, "data": [
+            self.item("11222333000144", "CONSTRUTORA A", 900_000.0),
+            self.item("12345678901", "FULANO", 10_000.0, tipo="PF", cat="Serviços"),
+            self.item("99", "FEDERAL", 5.0, esfera="F"),
+        ]}, 2: {"totalPaginas": 2, "data": [
+            self.item("11222333000144", "CONSTRUTORA A", 100_000.0),
+            self.item("55666777000188", "ERRO DE DIGITAÇÃO", 900_000_000.0),
+        ]}}
+        mes = contratos.build_mes(2025, 3, buscar=lambda p: paginas[p["pagina"]])
+        ano = contratos.juntar_meses([mes])
+        m = contratos.resumo_municipio(ano["1100015"], 2025, receita_anual=50_000_000.0)
+        self.assertEqual((m["valor"], m["quantidade"]), (1_010_000.0, 3))
+        self.assertEqual(m["fornecedores"][0], {"nome": "CONSTRUTORA A", "ni": "11222333000144", "tipo": "PJ", "valor": 1_000_000.0, "quantidade": 2})
+        self.assertEqual(m["fornecedores"][1]["ni"], "***.456.789-**")
+        self.assertTrue(m["maiores"][0]["suspeito"])
+        self.assertNotIn("k", m["maiores"][0])
+        self.assertEqual(m["concentracaoTop1"], 99.0)
+        self.assertEqual([c["nome"] for c in m["categorias"]], ["Obras", "Serviços"])
+        nac = contratos.fornecedores_nacionais(ano, {"1100015": 50_000_000.0})
+        self.assertEqual([(f["nome"], f["municipios"]) for f in nac], [("CONSTRUTORA A", 1)])
+
+    def test_publicacao_com_contratos(self):
+        from observa_etl import contratos
+        mes = contratos.build_mes(2025, 1, buscar=lambda p: {"totalPaginas": 1, "data": [self.item("11222333000144", "CONSTRUTORA A", 2_000_000.0)]})
+        base = PublicacaoTest().base()
+        partes = [{"uf": "RO", "municipios": {"1100015": {"dca": {"2025": PublicacaoTest().dca(100e6, 90e6)}, "transparencia": None}}}]
+        dados = {"ano": 2025, "meses": [1], "municipios": contratos.juntar_meses([mes])}
+        indice, detalhes, _, _ = build.build_publicacao(base, partes, contratos=dados)
+        linha = dict(zip(indice["colunas"]["municipio"], indice["municipios"][0]))
+        self.assertEqual((linha["contratosValor"], linha["contratosTop1"]), (2.0, 100.0))
+        self.assertEqual(detalhes["1100015"]["contratosPncp"]["fornecedores"][0]["nome"], "CONSTRUTORA A")
+        self.assertEqual(indice["metadata"]["contratosAno"], 2025)
+        self.assertNotIn("Contratos", indice["metadata"]["camposSimulados"])
+        nacional = build.build_contratos_nacional(dados, base, partes)
+        self.assertEqual(nacional["fornecedores"][0]["principais"][0][0], "1100015")

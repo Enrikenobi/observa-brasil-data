@@ -39,6 +39,10 @@ export type Municipio = {
   /** Óbitos infantis por mil nascidos vivos nos últimos 3 anos consolidados (DATASUS). */
   mortInfantil?: number | null;
   mortInfantilNascidos?: number | null;
+  /** Contratos da prefeitura no PNCP no ano de metadata.contratosAno (R$ mi). */
+  contratosValor?: number | null;
+  /** % do valor dos contratos que foi para o maior fornecedor. */
+  contratosTop1?: number | null;
 };
 
 const UFs = [

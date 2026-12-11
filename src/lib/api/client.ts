@@ -4,6 +4,7 @@ import {
   adaptIndiceV2,
   adaptMunicipioDetalhe,
 } from "@/lib/api/adapters";
+import { contratosNacionalSchema } from "@/lib/api/contracts-v2";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
@@ -65,5 +66,8 @@ export const observaApi = {
   },
   async getEstados(options?: FetchOptions) {
     return adaptEstados(await fetchJson("/estados.json", options));
+  },
+  async getContratosNacional(options?: FetchOptions) {
+    return contratosNacionalSchema.parse(await fetchJson("/contratos.json", options));
   },
 };
