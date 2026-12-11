@@ -100,27 +100,27 @@ function EstadoPage() {
         )}
         <Card className="flex flex-col gap-3 p-5">
           <h3 className="text-base font-semibold">Receita e despesa por ano</h3>
-          <Table>
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="text-xs">Ano</TableHead>
-                <TableHead className="text-right text-xs">Arrecadou</TableHead>
-                <TableHead className="text-right text-xs">Gastou</TableHead>
-                <TableHead className="text-right text-xs">Resultado</TableHead>
+                <TableHead className="text-center text-xs">Ano</TableHead>
+                <TableHead className="text-center text-xs">Arrecadou</TableHead>
+                <TableHead className="text-center text-xs">Gastou</TableHead>
+                <TableHead className="text-center text-xs">Resultado</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {[...estado.serieHistorica].reverse().map((s) => (
                 <TableRow key={s.exercicio}>
-                  <TableCell className="tabular-nums">{s.exercicio}</TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="text-center tabular-nums">{s.exercicio}</TableCell>
+                  <TableCell className="text-center tabular-nums">
                     {formatReais(s.receita * 1e6)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="text-center tabular-nums">
                     {formatReais(s.despesa * 1e6)}
                   </TableCell>
                   <TableCell
-                    className={`text-right tabular-nums ${s.receita < s.despesa ? "font-semibold text-destructive" : ""}`}
+                    className={`text-center tabular-nums ${s.receita < s.despesa ? "font-semibold text-destructive" : ""}`}
                   >
                     {formatReais((s.receita - s.despesa) * 1e6)}
                   </TableCell>
