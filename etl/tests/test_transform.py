@@ -460,6 +460,26 @@ class DatasusTest(unittest.TestCase):
         self.assertEqual(r["serie"][-1], {"ano": 2025, "obitos": 9, "nascidos": 100, "taxa": 90.0, "preliminar": True})
         self.assertIsNone(datasus.resumo_municipio(saude, "9999999"))
 
+    def test_resposta_sem_municipios_falha(self):
+        from observa_etl import datasus
+        with mock.patch.object(datasus, "_abrir", lambda url, corpo=None: "<html>erro</html>"), \
+                mock.patch.object(datasus, "filtros", lambda form: []), \
+                mock.patch.object(datasus, "corpo", lambda *a: b""):
+            with self.assertRaises(RuntimeError):
+                datasus.buscar("obitos_infantis", 2024)
+
+    def test_preliminar_indisponivel_e_ignorado(self):
+        from observa_etl import datasus
+        def buscar(serie, ano):
+            if ano == 2025:
+                raise RuntimeError("sem dados")
+            return {"110001": 1 if serie == "obitos_infantis" else 100}
+        saude = datasus.build_saude([2024], [2025], buscar)
+        self.assertEqual(saude["preliminares"], [])
+        self.assertEqual(saude["municipios"]["110001"], {"2024": [1, 100]})
+        with self.assertRaises(RuntimeError):
+            datasus.build_saude([2025], [], buscar)
+
     def test_publicacao_com_saude(self):
         saude = {"anos": [2024], "preliminares": [], "municipios": {"110001": {"2024": [3, 250]}}}
         base = PublicacaoTest().base()

@@ -63,6 +63,10 @@ def ler_prn(resposta: str) -> dict[str, int]:
     return out
 
 
+# Óbitos infantis têm ~3.900 municípios com linha por ano e nascidos vivos ~5.570.
+MINIMO_MUNICIPIOS = 1000
+
+
 def buscar(serie: str, ano: int) -> dict[str, int]:
     definicao, prefixo, incremento = FONTES[serie]
     form = _abrir(f"{TABNET}/deftohtm.exe?{definicao}")
@@ -70,6 +74,9 @@ def buscar(serie: str, ano: int) -> dict[str, int]:
     resp = _abrir(f"{TABNET}/tabcgi.exe?{definicao}", corpo(filtros(form), incremento, arquivo))
     dados = ler_prn(resp)
     log.info("TabNet %s %s: %d municípios", serie, ano, len(dados))
+    if len(dados) < MINIMO_MUNICIPIOS:
+        # Página de erro com HTTP 200 ou tabela vazia: falha para a publicação usar o saude.json anterior.
+        raise RuntimeError(f"TabNet {serie} {ano}: só {len(dados)} municípios na resposta")
     return dados
 
 
@@ -85,12 +92,21 @@ def build_saude(anos: list[int], preliminares: list[int], buscar_fn=buscar) -> d
     Município sem linha de óbitos no ano teve zero óbitos infantis (o TabNet omite linhas zeradas).
     """
     municipios: dict[str, dict[str, list[int]]] = {}
+    publicados_preliminares = []
     for ano in [*anos, *preliminares]:
-        obitos = buscar_fn("obitos_infantis", ano)
-        nascidos = buscar_fn("nascidos_vivos", ano)
+        try:
+            obitos = buscar_fn("obitos_infantis", ano)
+            nascidos = buscar_fn("nascidos_vivos", ano)
+        except Exception:
+            if ano not in preliminares:
+                raise
+            log.warning("TabNet: ano preliminar %s indisponível; segue sem ele", ano, exc_info=True)
+            continue
+        if ano in preliminares:
+            publicados_preliminares.append(ano)
         for cod, nv in nascidos.items():
             municipios.setdefault(cod, {})[str(ano)] = [obitos.get(cod, 0), nv]
-    return {"anos": anos, "preliminares": preliminares, "municipios": municipios}
+    return {"anos": anos, "preliminares": publicados_preliminares, "municipios": municipios}
 
 
 def taxa(obitos: int, nascidos: int) -> float | None:
