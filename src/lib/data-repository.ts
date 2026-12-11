@@ -1,5 +1,6 @@
 import { sumSerieHistorica, type ApiDomainData } from "@/lib/api/adapters";
 import { observaApi } from "@/lib/api/client";
+import { setExercicio } from "@/lib/exercicio";
 import { logApiDiagnostic, logApiErrorDiagnostic } from "@/lib/api/diagnostics";
 import {
   getActiveDataSource,
@@ -66,18 +67,26 @@ export function getMockDomainData(): ApiDomainData {
   };
 }
 
-let snapshotPromise: Promise<ApiDomainData> | null = null;
+const snapshotPromises = new Map<number, Promise<ApiDomainData>>();
 
-function loadApiSnapshot() {
-  snapshotPromise ??= observaApi.getSnapshot();
-  return snapshotPromise;
+function loadApiSnapshot(exercicio: number | null) {
+  const chave = exercicio ?? 0;
+  let promise = snapshotPromises.get(chave);
+  if (!promise) {
+    promise = observaApi.getSnapshot(undefined, exercicio);
+    snapshotPromises.set(chave, promise);
+  }
+  return promise;
 }
 
 export function resetObservaDomainDataCache() {
-  snapshotPromise = null;
+  snapshotPromises.clear();
 }
 
-export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
+/** `exercicio` nulo carrega o ano mais recente. */
+export async function getObservaDomainData(
+  exercicio: number | null = null,
+): Promise<ObservaRepositoryResult> {
   const requestedMode = getObservaDataSourceMode();
   const apiBaseUrl = getObservaApiBaseUrl();
 
@@ -103,7 +112,7 @@ export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
   logApiDiagnostic("api_snapshot_load_started", { apiBaseUrl });
 
   try {
-    const data = await loadApiSnapshot();
+    const data = await loadApiSnapshot(exercicio);
     logApiDiagnostic("api_snapshot_load_succeeded", {
       apiBaseUrl,
       coverage: data.metadata.cobertura,
@@ -115,13 +124,18 @@ export async function getObservaDomainData(): Promise<ObservaRepositoryResult> {
       source: getApiDataSource(data.metadata),
     };
   } catch (error) {
-    snapshotPromise = null;
+    snapshotPromises.delete(exercicio ?? 0);
     logApiErrorDiagnostic("api_snapshot_load_failed", error, {
       apiBaseUrl,
       elapsedMs: Math.round(performance.now() - startedAt),
       reason: "api_load_failed",
     });
 
+    // Exercício que deixou de ser publicado: volta para o mais recente em vez de cair no mock.
+    if (exercicio) {
+      setExercicio(null);
+      return getObservaDomainData(null);
+    }
     return {
       data: getMockDomainData(),
       source: getApiFallbackDataSource("Falha ao carregar API; usando mock"),

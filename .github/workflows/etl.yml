@@ -122,8 +122,40 @@ jobs:
           path: work/estados.json
           retention-days: 7
 
+  shows:
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      # PNCP: uma UF por job, no máximo 6 ao mesmo tempo, um pedido por vez.
+      max-parallel: 6
+      matrix:
+        uf: ${{ fromJson(needs.base.outputs.ufs) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: base
+          path: work
+
+      - name: PNCP ${{ matrix.uf }}
+        working-directory: etl
+        run: python -m observa_etl shows --base ../work/base.json --uf ${{ matrix.uf }} --data-dir ../public/data/v2 --out ../work/shows-${{ matrix.uf }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shows-${{ matrix.uf }}
+          path: work/shows-${{ matrix.uf }}.json
+          retention-days: 7
+
   publicar:
-    needs: [base, uf, estados]
+    needs: [base, uf, estados, shows]
     # Publica mesmo se alguma UF falhar: os municípios dela ficam com a publicação anterior.
     if: ${{ always() && needs.base.result == 'success' }}
     runs-on: ubuntu-latest
@@ -144,7 +176,7 @@ jobs:
         working-directory: etl
         env:
           MINIMO: ${{ inputs.minimo || '5000' }}
-        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --estados ../work/estados.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
+        run: python -m observa_etl publicar --base ../work/base.json --partes ../work/parte-*.json --estados ../work/estados.json --shows ../work/shows-*.json --out-dir ../public/data/v2 --sitemap ../public/sitemap.xml --minimo "$MINIMO"
 
       - name: Resumo
         run: python -c "import json; d=json.load(open('public/data/v2/indice.json')); print(json.dumps(d['metadata'], ensure_ascii=False, indent=1))"

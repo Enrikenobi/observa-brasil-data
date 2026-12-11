@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import ibge, siconfi, tesouro
+from . import ibge, pncp, siconfi, tesouro
 from .text import slugify
 
 log = logging.getLogger("observa_etl")
@@ -37,6 +37,8 @@ COLUNAS_MUNICIPIO = [
     # Fase 2: contas e quem financia.
     "deficitAnos", "anosDca", "dependencia", "coberturaEstrutura", "pessoalPct", "caixaLivre",
     "capag", "emendas", "emendasAno",
+    # Contratações de shows publicadas no PNCP no ano do exercício (R$ mi e quantidade).
+    "shows", "showsQtd",
 ]
 FONTES = ["propria", "uniao", "estado", "fundeb", "emprestimos", "outras"]
 SITE_URL = "https://observa-brasil-data.vercel.app"
@@ -535,6 +537,8 @@ def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | No
         "capag": None,
         "emendas": None,
         "emendasAno": None,
+        "shows": None,
+        "showsQtd": None,
     }
     if contas:
         rgf = contas.get("rgf") or {}
@@ -582,17 +586,19 @@ def indicadores_municipio(resumo: dict, atual: dict) -> list[dict]:
     return out
 
 
-def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
-    """-> (indice, {codigo: detalhe}, sitemap).
+def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None, so_exercicio: int | None = None, shows: dict[str, list[dict]] | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
+    """-> (indice, {codigo: detalhe}, sitemap, estados).
 
     Município de uma UF cujo job falhou continua com a DCA da publicação `anterior`.
+    Com `so_exercicio`, monta só o índice daquele ano (para o filtro de exercício do site): entram os
+    municípios com DCA do ano; RGF e CAPAG ficam de fora, porque só existem para o ano mais recente.
     """
     hoje = date.today().isoformat()
     siconfi_por_codigo = {codigo: dados for parte in partes for codigo, dados in parte["municipios"].items()}
     capag_mun = (base.get("capag") or {}).get("municipios", {})
     capag_posicao = (base.get("capag") or {}).get("posicao", {})
     emendas = base.get("emendas") or {}
-    ano_emendas = base["anoBase"]
+    ano_emendas = so_exercicio or base["anoBase"]
     ufs_processadas = {parte["uf"] for parte in partes}
     reaproveitados = 0
 
@@ -610,15 +616,23 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
                 dados = {"dca": {str(a): d for a, d in cache.items()}, "transparencia": None, "rgf": rgf_cache}
                 reaproveitados += 1
         dca = dca_consistente({int(a): d for a, d in (dados.get("dca") or {}).items()})
+        if so_exercicio:
+            dca = {a: d for a, d in dca.items() if a <= so_exercicio} if so_exercicio in dca else {}
         pop = int((m.get("populacao") or (None, 0))[1])
         if not dca:
             sem_dados.append([codigo, m["nome"], m["uf"], pop])
             continue
-        capag = capag_mun.get(codigo)
+        capag = None if so_exercicio else capag_mun.get(codigo)
         if capag:
             capag = {**capag, "posicao": capag_posicao.get("municipios")}
-        contas = contas_municipio(dca, dados.get("rgf"), capag, emendas.get(codigo), pop, ano_emendas)
+        rgf = None if so_exercicio else dados.get("rgf")
+        contas = contas_municipio(dca, rgf, capag, emendas.get(codigo), pop, ano_emendas)
         resumo = municipio_resumo(m, dca, dados.get("transparencia"), contas)
+        contratos_shows = (shows or {}).get(codigo, [])
+        if shows is not None:
+            no_ano = pncp.totais_por_ano(contratos_shows).get(resumo["exercicio"], {"valor": 0.0, "quantidade": 0})
+            resumo["shows"] = mi(no_ano["valor"])
+            resumo["showsQtd"] = no_ano["quantidade"]
         exercicio = resumo["exercicio"]
         exercicios[exercicio] = exercicios.get(exercicio, 0) + 1
         atual = dca[exercicio]
@@ -641,6 +655,8 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             for ano, d in sorted(dca.items())
         ]
         series.extend({"municipioId": codigo, **row} for row in serie)
+        if so_exercicio:
+            continue
         detalhes[codigo] = {
             "versao": 2,
             "codigoIbge": codigo,
@@ -662,6 +678,11 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             "dca": {str(a): d for a, d in sorted(dca.items())},
             "rgf": dados.get("rgf"),
         }
+        if shows is not None:
+            detalhes[codigo]["shows"] = {
+                "totais": [{"ano": a, **t} for a, t in sorted(pncp.totais_por_ano(contratos_shows).items())],
+                "contratos": sorted(contratos_shows, key=lambda c: -c["valor"])[:50],
+            }
 
     if reaproveitados:
         log.warning("%d municípios de UFs sem job concluído usam a publicação anterior", reaproveitados)
@@ -738,18 +759,21 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         "indicadoresSocio": indicadores_socio,
         "fontesDados": fontes,
     }
-    if capag_posicao:
+    if capag_posicao and not so_exercicio:
         indice["metadata"]["capagPosicao"] = capag_posicao
     if emendas:
         indice["metadata"]["emendasAno"] = ano_emendas
+    if shows is not None:
+        indice["metadata"]["fontes"].append("pncp")
+        indice["fontesDados"].append({"id": "pncp", "nome": "PNCP (contratações de shows)", "orgao": "Ministério da Gestão", "periodicidade": "Diária", "ultimaAtualizacao": hoje})
     estados = None
-    if base.get("estados"):
+    if base.get("estados") and not so_exercicio:
         estados = build_estados_publicacao(base, estados_parte, resumos, sem_dados, anterior=anterior)
     return indice, detalhes, build_sitemap(resumos, hoje, [e["uf"] for e in base.get("estados", [])]), estados
 
 
 def build_sitemap(resumos: list[dict], hoje: str, ufs: list[str] | None = None) -> str:
-    paginas = ["", "municipios", "contas", "quem-financia", "estados", "mapa", "ranking", "comparador", "receitas", "despesas", "fpm", "indicadores", "alertas", "metodologia"]
+    paginas = ["", "municipios", "contas", "quem-financia", "shows", "estados", "mapa", "ranking", "comparador", "receitas", "despesas", "fpm", "indicadores", "alertas", "metodologia"]
     urls = [f"{SITE_URL}/{p}" for p in paginas]
     urls += [f"{SITE_URL}/estados/{uf.lower()}" for uf in ufs or []]
     urls += [f"{SITE_URL}/municipios/{r['codigoIbge']}-{slugify(r['nome'])}" for r in resumos]
@@ -757,7 +781,38 @@ def build_sitemap(resumos: list[dict], hoje: str, ufs: list[str] | None = None) 
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
 
 
-def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Path, sitemap_path: Path | None, estados: dict | None = None) -> None:
+def indices_por_exercicio(base: dict, partes: list[dict], indice: dict, *, anterior: Path | None, cobertura_minima: float = 0.8, shows: dict[str, list[dict]] | None = None) -> dict[int, dict]:
+    """Índices dos exercícios anteriores ao mais recente com cobertura de pelo menos 80%.
+
+    Grava a lista de exercícios disponíveis em ``metadata.exercicios`` de todos os índices.
+    """
+    atual = indice["metadata"]["exercicioFiscal"]
+    total = indice["metadata"]["municipiosComDados"]
+    out: dict[int, dict] = {}
+    for ano in sorted((a for a in base["anos"] if a < atual), reverse=True):
+        idx = build_publicacao(base, partes, anterior=anterior, so_exercicio=ano, shows=shows)[0]
+        n = idx["metadata"]["municipiosComDados"]
+        if n < cobertura_minima * total:
+            log.info("Exercício %s fora do filtro: %d municípios", ano, n)
+            continue
+        out[ano] = idx
+    exercicios = [atual, *out]
+    for idx in [indice, *out.values()]:
+        idx["metadata"]["exercicios"] = exercicios
+    return out
+
+
+def juntar_shows(partes_shows: list[dict], ufs: list[str], anterior: Path | None) -> tuple[dict[str, list[dict]], dict[str, dict]]:
+    """Contratos de shows por município. UF sem job concluído usa o arquivo publicado antes."""
+    por_uf = {p["uf"]: p for p in partes_shows}
+    for uf in ufs:
+        if uf not in por_uf and anterior and (anterior / "shows" / f"{uf}.json").exists():
+            por_uf[uf] = read_json(anterior / "shows" / f"{uf}.json")
+    shows = {codigo: contratos for p in por_uf.values() for codigo, contratos in p.get("municipios", {}).items()}
+    return shows, por_uf
+
+
+def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Path, sitemap_path: Path | None, estados: dict | None = None, anteriores: dict[int, dict] | None = None, shows_por_uf: dict[str, dict] | None = None) -> None:
     municipios_dir = out_dir / "municipios"
     municipios_dir.mkdir(parents=True, exist_ok=True)
     for codigo, detalhe in detalhes.items():
@@ -767,8 +822,16 @@ def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Pat
         if path.stem not in detalhes:
             path.unlink()
     write_json(out_dir / "indice.json", indice)
+    anteriores = anteriores or {}
+    for ano, idx in anteriores.items():
+        write_json(out_dir / f"indice-{ano}.json", idx)
+    for path in out_dir.glob("indice-*.json"):
+        if path.stem.removeprefix("indice-") not in {str(a) for a in anteriores}:
+            path.unlink()
     if estados:
         write_json(out_dir / "estados.json", estados)
+    for uf, parte in (shows_por_uf or {}).items():
+        write_json(out_dir / "shows" / f"{uf}.json", parte)
     if sitemap_path:
         sitemap_path.write_text(sitemap, encoding="utf-8")
 
@@ -803,6 +866,13 @@ def main(argv: list[str] | None = None) -> int:
     p_pub.add_argument("--base", required=True)
     p_pub.add_argument("--partes", nargs="+", required=True)
     p_pub.add_argument("--estados", default="", help="Saída da etapa estados (opcional)")
+    p_pub.add_argument("--shows", nargs="*", default=None, help="Saídas da etapa shows (opcional)")
+
+    p_shows = sub.add_parser("shows", help="Contratações de shows de uma UF no PNCP")
+    p_shows.add_argument("--base", required=True)
+    p_shows.add_argument("--uf", required=True)
+    p_shows.add_argument("--data-dir", default="", help="Pasta publicada (lê os anos fechados de shows/{uf}.json)")
+    p_shows.add_argument("--out", required=True)
     p_pub.add_argument("--out-dir", required=True)
     p_pub.add_argument("--sitemap", default="")
     p_pub.add_argument("--minimo", type=int, default=1, help="Falha se publicar menos municípios que isso")
@@ -830,16 +900,31 @@ def main(argv: list[str] | None = None) -> int:
         write_json(Path(args.out), build_estados(read_json(Path(args.base)), data_dir=data_dir))
         return 0
 
+    if args.etapa == "shows":
+        base = read_json(Path(args.base))
+        uf = args.uf.upper()
+        cache_path = Path(args.data_dir) / "shows" / f"{uf}.json" if args.data_dir else None
+        cache = read_json(cache_path) if cache_path and cache_path.exists() else None
+        anos = sorted({*base["anos"][-2:], base["anoBase"] + 1})
+        write_json(Path(args.out), pncp.build_shows_uf(uf, anos, cache))
+        return 0
+
     partes = [read_json(Path(p)) for p in args.partes if Path(p).exists()]
+    shows, shows_por_uf = (None, None)
+    if args.shows is not None:
+        partes_shows = [read_json(Path(p)) for p in args.shows if Path(p).exists()]
+        ufs = sorted({m["uf"] for m in read_json(Path(args.base))["municipios"]})
+        shows, shows_por_uf = juntar_shows(partes_shows, ufs, Path(args.out_dir))
     estados_parte = read_json(Path(args.estados)) if args.estados and Path(args.estados).exists() else None
     indice, detalhes, sitemap, estados = build_publicacao(
-        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte
+        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte, shows=shows
     )
     publicados = indice["metadata"]["municipiosComDados"]
     if publicados < args.minimo:
         log.error("Só %d municípios com dados (mínimo %d); nada publicado.", publicados, args.minimo)
         return 1
-    publicar(indice, detalhes, sitemap, Path(args.out_dir), Path(args.sitemap) if args.sitemap else None, estados)
+    anteriores = indices_por_exercicio(read_json(Path(args.base)), partes, indice, anterior=Path(args.out_dir), shows=shows)
+    publicar(indice, detalhes, sitemap, Path(args.out_dir), Path(args.sitemap) if args.sitemap else None, estados, anteriores, shows_por_uf)
     log.info("Publicados %d municípios (%d sem DCA) em %s", publicados, len(indice["semDados"]), args.out_dir)
     return 0
 

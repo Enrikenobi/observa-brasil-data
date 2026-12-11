@@ -186,6 +186,13 @@ function ContasPage() {
             </Select>
           </Card>
 
+          {source.fiscalYears && source.fiscalYear !== source.fiscalYears[0] && (
+            <p className="rounded-lg border border-highlight/25 bg-highlight/8 p-3 text-sm text-foreground">
+              Você está vendo {source.fiscalYear}. Caixa, salários e nota do Tesouro só estão
+              carregados para {source.fiscalYears[0]}, o ano mais recente.
+            </p>
+          )}
+
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <KpiCard
               label="Gastaram mais do que arrecadaram"

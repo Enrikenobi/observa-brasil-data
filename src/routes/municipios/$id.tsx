@@ -38,6 +38,7 @@ import { CadaCem } from "@/components/contas/cada-cem";
 import { Compartilhar } from "@/components/contas/compartilhar";
 import { EmendasLista } from "@/components/contas/emendas-lista";
 import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
+import { ShowsCard } from "@/components/contas/shows-card";
 import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +105,8 @@ function ContasSection({
   contas,
   fontes,
   emendas,
+  shows,
+  despesasAno,
 }: {
   nome: string;
   caminho: string;
@@ -111,6 +114,8 @@ function ContasSection({
   contas: NonNullable<ReturnType<typeof useMunicipioProfileData>["data"]["contas"]>;
   fontes: ReturnType<typeof useMunicipioProfileData>["data"]["fontes"];
   emendas: ReturnType<typeof useMunicipioProfileData>["data"]["emendas"];
+  shows: ReturnType<typeof useMunicipioProfileData>["data"]["shows"];
+  despesasAno: Record<string, number>;
 }) {
   const ultimo = ultimoAnoFontes(fontes);
   const estrutura = fraseEstrutura(contas.estrutura.cobertura);
@@ -137,6 +142,9 @@ function ContasSection({
           <h3 className="text-base font-semibold">Emendas parlamentares recebidas</h3>
           <EmendasLista emendas={emendas} populacao={populacao} anoReferencia={contas.emendasAno} />
         </Card>
+        {shows && (
+          <ShowsCard shows={shows} exercicio={contas.exercicio} despesasAno={despesasAno} />
+        )}
       </div>
       <Compartilhar
         titulo={nome}
@@ -163,6 +171,7 @@ function MunicipioProfilePage() {
     municipio,
     receitas,
     serieHistorica,
+    shows,
   } = data;
 
   if (isLoading) {
@@ -305,6 +314,8 @@ function MunicipioProfilePage() {
           contas={contas}
           fontes={fontes}
           emendas={emendas}
+          shows={shows}
+          despesasAno={Object.fromEntries(despesas.map((d) => [d.funcao, d.valor]))}
         />
       )}
 
