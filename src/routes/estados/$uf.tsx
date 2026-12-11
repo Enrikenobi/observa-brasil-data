@@ -93,14 +93,14 @@ function EstadoPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {ultimo && (
-          <Card className="flex flex-col gap-3 p-5">
+          <Card className="flex flex-col gap-3 p-4 sm:p-5">
             <h3 className="text-base font-semibold">De onde vem cada R$ 100 ({ultimo[0]})</h3>
             <CadaCem fontes={ultimo[1]} ano={ultimo[0]} ente="pelo próprio estado" />
           </Card>
         )}
-        <Card className="flex flex-col gap-3 p-5">
+        <Card className="flex flex-col gap-3 p-4 sm:p-5">
           <h3 className="text-base font-semibold">Receita e despesa por ano</h3>
-          <Table className="table-fixed">
+          <Table className="text-[0.8125rem] sm:table-fixed sm:text-sm [&_td]:px-1.5 [&_td]:whitespace-nowrap sm:[&_td]:px-4 [&_th]:px-1.5 sm:[&_th]:px-4">
             <TableHeader>
               <TableRow>
                 <TableHead className="text-center text-xs">Ano</TableHead>
@@ -170,7 +170,7 @@ function EstadoPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="flex flex-col gap-3 p-5">
+        <Card className="flex flex-col gap-3 p-4 sm:p-5">
           <h3 className="text-base font-semibold">Emendas pagas ao governo estadual</h3>
           <EmendasLista
             emendas={estado.emendas}

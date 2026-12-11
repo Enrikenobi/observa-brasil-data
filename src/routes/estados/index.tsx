@@ -107,26 +107,38 @@ function EstadosPage() {
                     </span>
                   )}
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Anos no vermelho</dt>
+                <dl className="grid grid-cols-6 gap-x-3 gap-y-2 rounded-lg bg-muted/40 px-3 py-2.5 text-sm">
+                  <div className="col-span-2">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      Anos no vermelho
+                    </dt>
                     <dd className="tabular-nums">
                       {e.deficitAnos} de {e.serieHistorica.length}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Nota do Tesouro</dt>
+                  <div className="col-span-2">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      União e Fundeb
+                    </dt>
+                    <dd className="tabular-nums">{pct(dependencia)}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">Pessoal</dt>
+                    <dd className="tabular-nums">{pct(e.rgf?.pessoalPct)}</dd>
+                  </div>
+                  <div className="col-span-3">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      Nota do Tesouro
+                    </dt>
                     <dd className="flex items-center gap-1.5">
                       <span className="font-numeric font-bold">{capag.valor}</span>
                       {capag.nivel !== "Info" && <SeverityBadge level={capag.nivel} />}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">União e Fundeb</dt>
-                    <dd className="tabular-nums">{pct(dependencia)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Cidades no vermelho</dt>
+                  <div className="col-span-3">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      Cidades no vermelho
+                    </dt>
                     <dd className="tabular-nums">
                       {e.municipios
                         ? `${formatNum(e.municipios.deficitUltimoAno)} de ${formatNum(e.municipios.comDados)}`
