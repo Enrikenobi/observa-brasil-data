@@ -39,6 +39,7 @@ import { Compartilhar } from "@/components/contas/compartilhar";
 import { EmendasLista } from "@/components/contas/emendas-lista";
 import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
 import { ShowsCard } from "@/components/contas/shows-card";
+import { MortalidadeCard } from "@/components/saude/mortalidade-card";
 import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
@@ -170,6 +171,7 @@ function MunicipioProfilePage() {
     indicadores,
     municipio,
     receitas,
+    saude,
     serieHistorica,
     shows,
   } = data;
@@ -317,6 +319,18 @@ function MunicipioProfilePage() {
           shows={shows}
           despesasAno={Object.fromEntries(despesas.map((d) => [d.funcao, d.valor]))}
         />
+      )}
+
+      {saude && (
+        <section className="flex flex-col gap-4" aria-labelledby="saude-titulo">
+          <SectionHeading
+            title="Saúde das crianças"
+            description="Resultado que o gasto com saúde deveria melhorar, medido pelo Ministério da Saúde."
+          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <MortalidadeCard uf={municipio.uf} dados={saude.mortalidadeInfantil} />
+          </div>
+        </section>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">

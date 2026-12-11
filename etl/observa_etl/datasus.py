@@ -71,3 +71,53 @@ def buscar(serie: str, ano: int) -> dict[str, int]:
     dados = ler_prn(resp)
     log.info("TabNet %s %s: %d municípios", serie, ano, len(dados))
     return dados
+
+
+def anos_consolidados(hoje_ano: int) -> list[int]:
+    """SIM e SINASC fecham cerca de dois anos depois: em 2026, 2024 é o último ano consolidado."""
+    ultimo = hoje_ano - 2
+    return [ultimo - 2, ultimo - 1, ultimo]
+
+
+def build_saude(anos: list[int], preliminares: list[int], buscar_fn=buscar) -> dict:
+    """-> {"anos", "preliminares", "municipios": {codigo6: {ano: [obitos, nascidos]}}}.
+
+    Município sem linha de óbitos no ano teve zero óbitos infantis (o TabNet omite linhas zeradas).
+    """
+    municipios: dict[str, dict[str, list[int]]] = {}
+    for ano in [*anos, *preliminares]:
+        obitos = buscar_fn("obitos_infantis", ano)
+        nascidos = buscar_fn("nascidos_vivos", ano)
+        for cod, nv in nascidos.items():
+            municipios.setdefault(cod, {})[str(ano)] = [obitos.get(cod, 0), nv]
+    return {"anos": anos, "preliminares": preliminares, "municipios": municipios}
+
+
+def taxa(obitos: int, nascidos: int) -> float | None:
+    return round(obitos / nascidos * 1000, 1) if nascidos else None
+
+
+def periodo(anos: list[int]) -> str | None:
+    if not anos:
+        return None
+    return str(anos[0]) if anos[0] == anos[-1] else f"{anos[0]}–{anos[-1]}"
+
+
+def resumo_municipio(saude: dict, codigo_ibge: str) -> dict | None:
+    """Taxa dos anos consolidados somados e série por ano de um município (código IBGE de 7 dígitos)."""
+    por_ano = (saude.get("municipios") or {}).get(str(codigo_ibge)[:6])
+    if not por_ano:
+        return None
+    anos = [a for a in saude["anos"] if str(a) in por_ano]
+    obitos = sum(por_ano[str(a)][0] for a in anos)
+    nascidos = sum(por_ano[str(a)][1] for a in anos)
+    serie = [
+        {"ano": int(a), "obitos": v[0], "nascidos": v[1], "taxa": taxa(*v), "preliminar": int(a) in saude.get("preliminares", [])}
+        for a, v in sorted(por_ano.items())
+    ]
+    return {
+        "taxa": taxa(obitos, nascidos),
+        "periodo": periodo(anos),
+        "nascidos": nascidos,
+        "serie": serie,
+    }
