@@ -557,3 +557,26 @@ class ContratosPncpTest(unittest.TestCase):
         self.assertNotIn("Contratos", indice["metadata"]["camposSimulados"])
         nacional = build.build_contratos_nacional(dados, base, partes)
         self.assertEqual(nacional["fornecedores"][0]["principais"][0][0], "1100015")
+
+
+class HttpRetryTest(unittest.TestCase):
+    def test_resposta_cortada_tenta_de_novo(self):
+        import http.client
+        from observa_etl import http as cliente
+
+        class Resp:
+            def __init__(self, corpo):
+                self.corpo = corpo
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def read(self):
+                if self.corpo is None:
+                    raise http.client.IncompleteRead(b"x")
+                return self.corpo
+
+        respostas = iter([Resp(None), Resp(b"ok")])
+        with mock.patch.object(cliente.urllib.request, "urlopen", lambda *a, **k: next(respostas)), \
+                mock.patch.object(cliente.time, "sleep", lambda s: None):
+            self.assertEqual(cliente.fetch_bytes("https://exemplo", use_cache=False), b"ok")
