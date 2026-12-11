@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/saude-educacao-1796978980]
-    paths: [etl/sondas/**, .github/workflows/sonda-saude.yml]
+    paths: [etl/**, .github/workflows/sonda-saude.yml]
 jobs:
   sonda:
     runs-on: ubuntu-latest
@@ -12,4 +12,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - run: bash etl/scripts/baixar_ideb.sh 2025 work
       - run: python etl/sondas/saude_educacao.py
