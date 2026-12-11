@@ -161,7 +161,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Parte da ponta atual da branch, que pode ter andado durante a rodada.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -191,6 +194,6 @@ jobs:
           else
             git commit -q -m "data: atualiza dados públicos dos municípios"
             # A branch pode ter andado durante a execução.
-            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
             git push
           fi
