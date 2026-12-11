@@ -1,4 +1,4 @@
-name: sondar-manacapuru
+name: sondar-fontes-alerta
 on:
   push:
     branches: [claude/project-thread-cbcenc]
@@ -6,26 +6,23 @@ jobs:
   sondar:
     runs-on: ubuntu-latest
     steps:
-      - name: Compras e contratos no PNCP
+      - name: Fontes
         run: |
           set +e
-          C=04274064000131
-          for s in 1 64 36; do
-            echo "=== COMPRA $s ==="
-            curl -sS -m 60 "https://pncp.gov.br/api/consulta/v1/orgaos/$C/compras/2025/$s" | python3 -c "import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d.get(k) for k in ['numeroControlePNCP','valorTotalEstimado','valorTotalHomologado','orcamentoSigilosoCodigo','orcamentoSigilosoDescricao','modalidadeNome','situacaoCompraNome','dataPublicacaoPncp','objetoCompra']},ensure_ascii=False,indent=1))"
-            echo "--- itens ---"
-            curl -sS -m 60 "https://pncp.gov.br/api/pncp/v1/orgaos/$C/compras/2025/$s/itens?pagina=1&tamanhoPagina=20" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(i.get('numeroItem'),i.get('orcamentoSigiloso'),i.get('valorUnitarioEstimado'),i.get('valorTotal')) for i in d[:10]]"
+          echo "=== RECEITA CNPJ ==="
+          for u in https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/ https://dadosabertos.rfb.gov.br/CNPJ/dados_abertos_cnpj/; do
+            echo "-- $u"; curl -sSL -m 60 -o /tmp/l.html -w "%{http_code} %{url_effective}\n" "$u"; grep -o 'href="[^"]*"' /tmp/l.html | tail -5
           done
-          echo "=== CONTRATOS 2025 do orgao (amostra) ==="
-          curl -sS -m 90 "https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=20250120&dataFinal=20250125&cnpjOrgao=$C&pagina=1&tamanhoPagina=50" | python3 -c "
+          L=$(grep -o 'href="20[0-9-]*/"' /tmp/l.html | tail -1 | cut -d'"' -f2)
+          for b in https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/ https://dadosabertos.rfb.gov.br/CNPJ/dados_abertos_cnpj/; do curl -sSL -m 60 "$b$L" | grep -o 'href="[^"]*"\|[0-9.]*[MG]\b' | head -60; done
+          echo "=== CEIS / CNEP ==="
+          for d in ceis cnep; do curl -sSI -L -m 60 "https://portaldatransparencia.gov.br/download-de-dados/$d/20261210" | grep -i "^HTTP\|^location\|content-length\|content-type"; done
+          echo "=== PNCP compras por modalidade (dispensa=8) em Manacapuru ==="
+          curl -sS -m 90 "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataInicial=20250101&dataFinal=20250131&codigoModalidadeContratacao=8&codigoMunicipioIbge=1302504&pagina=1&tamanhoPagina=50" | python3 -c "
           import json,sys
-          d=json.load(sys.stdin)
-          for c in d.get('data',[]):
-            if 'HBT' in (c.get('nomeRazaoSocialFornecedor') or ''):
-              print(json.dumps(c,ensure_ascii=False,indent=1))"
-          curl -sS -m 90 "https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=20251010&dataFinal=20251020&cnpjOrgao=$C&pagina=1&tamanhoPagina=50" | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)
-          for c in d.get('data',[]):
-            if 'HBT' in (c.get('nomeRazaoSocialFornecedor') or ''):
-              print({k:c.get(k) for k in ['numeroControlePNCP','numeroControlePncpCompra','valorInicial','valorGlobal','dataAssinatura','dataVigenciaFim','tipoContrato']})"
+          d=json.load(sys.stdin); print('total',d.get('totalRegistros'),'paginas',d.get('totalPaginas'))
+          for c in d.get('data',[])[:5]: print({k:c.get(k) for k in ['numeroControlePNCP','orcamentoSigilosoCodigo','modalidadeId','amparoLegal','valorTotalEstimado']})"
+          echo "=== PNCP dispensa pais jan/2025 (tamanho) ==="
+          for m in 8 9; do curl -sS -m 120 "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataInicial=20250101&dataFinal=20250131&codigoModalidadeContratacao=$m&pagina=1&tamanhoPagina=50" | python3 -c "import json,sys;d=json.load(sys.stdin);print('mod',$m,'total',d.get('totalRegistros'))"; done
+          echo "=== TSE 2024 CPF ==="
+          curl -sS -m 300 -o /tmp/c.zip https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_2024.zip && unzip -p /tmp/c.zip consulta_cand_2024_AM.csv | iconv -f latin1 -t utf8 | head -3 | cut -c1-1500
