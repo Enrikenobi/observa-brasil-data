@@ -193,9 +193,15 @@ export function useMunicipioDetalhe(id: string | null) {
   });
 
   return useMemo(() => {
-    const empty = { indicadores: [], serieHistorica: [] } satisfies Pick<
+    const empty = {
+      indicadores: [],
+      serieHistorica: [],
+      contas: null,
+      fontes: {},
+      emendas: [],
+    } satisfies Pick<
       MunicipioDetalheData,
-      "indicadores" | "serieHistorica"
+      "indicadores" | "serieHistorica" | "contas" | "fontes" | "emendas"
     >;
     const noRefetch = () => Promise.resolve();
     if (!id) return { ...empty, error: null, isLoading: false, refetch: noRefetch };
@@ -204,6 +210,9 @@ export function useMunicipioDetalhe(id: string | null) {
       return {
         indicadores: domain.indicadoresMunicipais.filter((item) => item.municipioId === id),
         serieHistorica: domain.seriesHistoricasMunicipais.filter((item) => item.municipioId === id),
+        contas: empty.contas,
+        fontes: empty.fontes,
+        emendas: empty.emendas,
         error: null,
         isLoading: domainQuery.isLoading,
         refetch: noRefetch,
@@ -212,6 +221,9 @@ export function useMunicipioDetalhe(id: string | null) {
     return {
       indicadores: query.data?.indicadores ?? empty.indicadores,
       serieHistorica: query.data?.serieHistorica ?? empty.serieHistorica,
+      contas: query.data?.contas ?? empty.contas,
+      fontes: query.data?.fontes ?? empty.fontes,
+      emendas: query.data?.emendas ?? empty.emendas,
       error: toError(query.error),
       isLoading: query.isLoading,
     };
@@ -263,6 +275,9 @@ export function useMunicipioProfileData(id: string) {
         query.data,
         {
           analytics: null,
+          contas: null,
+          fontes: {},
+          emendas: [],
           contratos: [],
           despesas: [],
           indicadores: [],
@@ -280,6 +295,9 @@ export function useMunicipioProfileData(id: string) {
       query.data,
       {
         analytics: getMunicipioAnalytics(municipio, { receitas }),
+        contas: detalhe.contas,
+        fontes: detalhe.fontes,
+        emendas: detalhe.emendas,
         contratos: domain.contratosMunicipais.filter((item) => item.municipioId === id),
         despesas: domain.despesasMunicipais.filter((item) => item.municipioId === id),
         indicadores: detalhe.indicadores,
@@ -292,6 +310,27 @@ export function useMunicipioProfileData(id: string) {
       retry,
     );
   }, [detalhe, error, id, isLoading, query.data, retry]);
+}
+
+// Os 27 governos estaduais (estados.json). Só existe nos dados públicos v2.
+export function useEstadosData() {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-estados", getObservaApiBaseUrl() ?? ""],
+    queryFn: ({ signal }) => observaApi.getEstados({ signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+  return {
+    estados: query.data?.estados ?? [],
+    anoBase: query.data?.anoBase ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: domainQuery.isLoading || (enabled && query.isLoading),
+    retry: () => void query.refetch(),
+  };
 }
 
 export function useDashboardData() {

@@ -34,6 +34,11 @@ import { BarList } from "@/components/charts/bar-list";
 import { DataFreshness, DataSkeleton, ErrorState } from "@/components/data-state";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
+import { CadaCem } from "@/components/contas/cada-cem";
+import { Compartilhar } from "@/components/contas/compartilhar";
+import { EmendasLista } from "@/components/contas/emendas-lista";
+import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
+import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +53,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMunicipioProfileData } from "@/hooks/use-observa-data";
-import { municipioIdFromParam } from "@/lib/municipio-url";
+import { municipioIdFromParam, municipioPathParam } from "@/lib/municipio-url";
+import { fraseEstrutura, resumoCidade, semaforo, ultimoAnoFontes } from "@/lib/contas";
 import { getScoreLabel } from "@/lib/analytics";
 import { formatBRL, formatDateBR, formatNum, municipios } from "@/lib/observa-data";
 
@@ -91,10 +97,73 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
   );
 }
 
+function ContasSection({
+  nome,
+  caminho,
+  populacao,
+  contas,
+  fontes,
+  emendas,
+}: {
+  nome: string;
+  caminho: string;
+  populacao: number;
+  contas: NonNullable<ReturnType<typeof useMunicipioProfileData>["data"]["contas"]>;
+  fontes: ReturnType<typeof useMunicipioProfileData>["data"]["fontes"];
+  emendas: ReturnType<typeof useMunicipioProfileData>["data"]["emendas"];
+}) {
+  const ultimo = ultimoAnoFontes(fontes);
+  const estrutura = fraseEstrutura(contas.estrutura.cobertura);
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="contas-titulo">
+      <SectionHeading
+        title="As contas da prefeitura"
+        description={`Balanço de ${contas.exercicio}, relatório de gestão fiscal e nota do Tesouro.`}
+      />
+      <SemaforoFiscal luzes={semaforo(contas)} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        {ultimo && (
+          <Card className="flex flex-col gap-3 p-5">
+            <h3 className="text-base font-semibold">De onde vem cada R$ 100 ({ultimo[0]})</h3>
+            <CadaCem fontes={ultimo[1]} ano={ultimo[0]} />
+            {estrutura && (
+              <p className="rounded-lg bg-muted/60 p-3 text-sm leading-relaxed text-foreground">
+                {estrutura}
+              </p>
+            )}
+          </Card>
+        )}
+        <Card className="flex flex-col gap-3 p-5">
+          <h3 className="text-base font-semibold">Emendas parlamentares recebidas</h3>
+          <EmendasLista emendas={emendas} populacao={populacao} anoReferencia={contas.emendasAno} />
+        </Card>
+      </div>
+      <Compartilhar
+        titulo={nome}
+        subtitulo={`Contas públicas de ${contas.exercicio}`}
+        frases={resumoCidade(nome, contas, fontes)}
+        caminho={caminho}
+        arquivo={`observa-${caminho.split("/").pop()}`}
+      />
+    </section>
+  );
+}
+
 function MunicipioProfilePage() {
   const id = municipioIdFromParam(Route.useParams().id);
   const { data, error, isLoading, retry, source } = useMunicipioProfileData(id);
-  const { analytics, contratos, despesas, indicadores, municipio, receitas, serieHistorica } = data;
+  const {
+    analytics,
+    contas,
+    contratos,
+    despesas,
+    emendas,
+    fontes,
+    indicadores,
+    municipio,
+    receitas,
+    serieHistorica,
+  } = data;
 
   if (isLoading) {
     return (
@@ -141,7 +210,8 @@ function MunicipioProfilePage() {
 
   const scoreLabel = getScoreLabel(analytics.score);
   const receitaPropriaPct = Math.round(analytics.autossuficiencia * 100);
-  const dependenciaPct = Math.round(analytics.dependenciaFiscal * 100);
+  // Com as contas da fase 2, a dependência vem das fontes da receita (União, estado e Fundeb).
+  const dependenciaPct = Math.round(contas?.dependencia ?? analytics.dependenciaFiscal * 100);
 
   const financialRows = [
     { label: "Receita total", value: formatBRL(municipio.receita) },
@@ -206,7 +276,11 @@ function MunicipioProfilePage() {
         <KpiCard
           label="Dependência fiscal"
           value={`${dependenciaPct}%`}
-          hint={analytics.dependenciaFiscalLabel}
+          hint={
+            contas?.dependencia != null
+              ? "vem da União, do estado e do Fundeb"
+              : analytics.dependenciaFiscalLabel
+          }
           icon={Landmark}
         />
         <KpiCard
@@ -222,6 +296,17 @@ function MunicipioProfilePage() {
           icon={ShieldAlert}
         />
       </div>
+
+      {contas && (
+        <ContasSection
+          nome={`${municipio.nome}/${municipio.uf}`}
+          caminho={`/municipios/${municipioPathParam(municipio)}`}
+          populacao={municipio.populacao}
+          contas={contas}
+          fontes={fontes}
+          emendas={emendas}
+        />
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <Card className="p-5">

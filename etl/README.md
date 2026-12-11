@@ -11,7 +11,8 @@ Saída (formato em `src/lib/api/contracts-v2.ts`):
 | --- | --- | --- |
 | `public/data/v2/indice.json` | resumo de todos os municípios em linhas compactas (ordem em `colunas`), receitas por origem, despesas por função e agregados nacionais | ~2 MB (~0,5 MB comprimido) |
 | `public/data/v2/municipios/{ibge}.json` | série histórica, indicadores e DCA por exercício (em reais) de um município | ~3 KB cada |
-| `public/sitemap.xml` | páginas do site + uma URL por município | |
+| `public/data/v2/estados.json` | os 27 governos estaduais: série, fontes da receita, RGF, CAPAG, emendas e o semáforo dos municípios da UF | ~150 KB |
+| `public/sitemap.xml` | páginas do site + uma URL por estado e por município | |
 
 | Fonte | O que entra | Endpoint |
 | --- | --- | --- |
@@ -22,14 +23,18 @@ Saída (formato em `src/lib/api/contracts-v2.ts`):
 | SICONFI DCA Anexo I-E | despesa empenhada por função | idem |
 | SICONFI extrato de entregas | pontualidade de RREO, RGF, DCA e MSC (campo `transparencia`) | `.../tt/extrato_entregas` |
 | Tesouro Transparente | FPM mensal creditado e bruto (antes da retenção do Fundeb) | CSV mensal do dataset "Transferências Constitucionais para Municípios" |
+| SICONFI RGF (último período do ano) | despesa com pessoal sobre a RCL, caixa livre depois dos restos a pagar, dívida (estados) | `.../tt/rgf` (RGF completo ou Simplificado, conforme a periodicidade da prefeitura no extrato) |
+| Tesouro Transparente, CAPAG | nota A+ a D e os 3 indicadores, municípios (XLSX) e estados (CSV), publicação mais recente | datasets `capag-municipios` e `capag-estados` |
+| Tesouro Transparente, emendas | emendas individuais e de bancada pagas, com transferências especiais ("Pix"), por ente e ano | dataset `emendas-parlamentares-individuais-e-de-bancada` |
 
 ## Etapas
 
-1. `base`: IBGE e FPM, poucas chamadas que já trazem todos os municípios.
+1. `base`: IBGE, FPM, CAPAG e emendas, poucas chamadas que já trazem todos os entes.
 2. `uf`: SICONFI dos municípios de uma UF (no Actions, um job por UF, até 9 em
    paralelo, 3 pedidos por job). Exercícios fechados são lidos do arquivo já
    publicado de cada município; só o exercício corrente e o extrato são rebuscados.
-3. `publicar`: junta tudo e grava os arquivos. Se o job de uma UF falhar, os
+3. `estados`: DCA e RGF dos 27 governos estaduais, em paralelo às UFs.
+4. `publicar`: junta tudo e grava os arquivos. Se o job de uma UF falhar, os
    municípios dela ficam com a publicação anterior.
 
 ## Rodar
@@ -69,5 +74,15 @@ regras analíticas sobre os dados reais.
   "Infraestrutura"; o que não tem categoria própria vai para "Outras".
   "Pessoal" não é função orçamentária e não aparece no snapshot real.
 - Exercício: o mais recente com DCA entregue (tenta o ano passado primeiro).
+- "De onde vem cada R$ 100" (`fontes`): própria = impostos, taxas, contribuições e outras
+  receitas correntes do próprio ente; União = contas 1.7.1 e 2.4.1; estado = 1.7.2 e 2.4.2;
+  Fundeb = 1.7.5.1; empréstimos = 2.1; o resto é "outras". Dependência = (União + estado + Fundeb) / total.
+- Déficit: despesa empenhada maior que a receita no ano. `deficitAnos` conta em quantos dos
+  exercícios com DCA isso aconteceu; 3 ou mais é déficit crônico.
+- Caixa livre: disponibilidade líquida dos recursos não vinculados depois dos restos a pagar
+  (RGF Anexo 5, linha I). Negativo = compromissos sem dinheiro livre para pagar.
+- Estrutura: receita própria dividida pela despesa das funções 01 (Legislativa) e 04
+  (Administração). Abaixo de 1, o município não paga a câmara e a prefeitura com o que arrecada.
+- Exercícios de DCA guardados por versões antigas do ETL (sem `fontes`) são rebuscados uma vez.
 - Brasília fica de fora porque o DF presta contas ao SICONFI como estado.
 - O FPM mensal casa o município por nome + UF (o CSV do Tesouro não tem código IBGE); grafias diferentes aparecem como aviso no log e ficam fora da soma nacional.

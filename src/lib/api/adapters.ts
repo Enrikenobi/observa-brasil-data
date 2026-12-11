@@ -1,6 +1,7 @@
 import { observaSnapshotSchema, type ObservaSnapshot } from "@/lib/api/contracts";
 import {
   indiceV2Schema,
+  estadosSchema,
   municipioDetalheSchema,
   type SerieHistoricaNacional,
 } from "@/lib/api/contracts-v2";
@@ -174,6 +175,15 @@ export function adaptIndiceV2(payload: unknown): ApiDomainData {
       pibPerCapita: numberOrUndefined(row.pibPerCapita),
       populacaoPibAno: numberOrUndefined(row.populacaoPibAno),
       pibAno: numberOrUndefined(row.pibAno) ?? null,
+      deficitAnos: numberOrUndefined(row.deficitAnos) ?? null,
+      anosDca: numberOrUndefined(row.anosDca) ?? null,
+      dependencia: numberOrUndefined(row.dependencia) ?? null,
+      coberturaEstrutura: numberOrUndefined(row.coberturaEstrutura) ?? null,
+      pessoalPct: numberOrUndefined(row.pessoalPct) ?? null,
+      caixaLivre: numberOrUndefined(row.caixaLivre) ?? null,
+      capag: typeof row.capag === "string" ? row.capag : null,
+      emendas: numberOrUndefined(row.emendas) ?? null,
+      emendasAno: numberOrUndefined(row.emendasAno) ?? null,
     });
     const base = colunas.length;
     origens.forEach((origem, index) => {
@@ -236,3 +246,7 @@ export function adaptMunicipioDetalhe(payload: unknown) {
 }
 
 export type MunicipioDetalheData = ReturnType<typeof adaptMunicipioDetalhe>;
+
+export function adaptEstados(payload: unknown) {
+  return estadosSchema.parse(payload);
+}

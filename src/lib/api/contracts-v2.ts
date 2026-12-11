@@ -31,6 +31,8 @@ export const indiceV2Schema = z.object({
     municipiosIbge: z.number().int().optional(),
     municipiosComDados: z.number().int().optional(),
     municipiosPorExercicio: z.record(z.string(), z.number()).optional(),
+    capagPosicao: z.record(z.string(), z.string()).optional(),
+    emendasAno: z.number().int().optional(),
   }),
   colunas: z.object({
     municipio: z.array(z.string()),
@@ -52,6 +54,71 @@ export const indiceV2Schema = z.object({
 export type IndiceV2 = z.infer<typeof indiceV2Schema>;
 export type SerieHistoricaNacional = z.infer<typeof serieHistoricaNacionalSchema>;
 
+// Fase 2: contas e quem financia. Valores em reais (não em milhões).
+const capagSchema = z.object({
+  nota: z.string().nullable(),
+  endividamento: z.number().nullable().optional(),
+  poupancaCorrente: z.number().nullable().optional(),
+  liquidez: z.number().nullable().optional(),
+  notas: z.array(z.string().nullable()).optional(),
+  posicao: z.string().nullable().optional(),
+});
+
+const rgfSchema = z.object({
+  ano: z.number().int(),
+  periodicidade: z.string().optional(),
+  pessoal: z.number().optional(),
+  pessoalPct: z.number().optional(),
+  pessoalLimitePct: z.number().optional(),
+  rcl: z.number().optional(),
+  caixaLivre: z.number().optional(),
+  caixaTotal: z.number().optional(),
+  dividaPct: z.number().optional(),
+});
+
+export const fontesAnoSchema = z.object({
+  propria: z.number(),
+  uniao: z.number(),
+  estado: z.number(),
+  fundeb: z.number(),
+  emprestimos: z.number(),
+  outras: z.number(),
+  total: z.number(),
+});
+
+export const emendaAnoSchema = z.object({
+  ano: z.number().int(),
+  total: z.number(),
+  individual: z.number(),
+  bancada: z.number(),
+  especial: z.number(),
+});
+
+export const contasMunicipioSchema = z.object({
+  exercicio: z.number().int(),
+  deficitAnos: z.number().int(),
+  anosDca: z.number().int(),
+  resultado: z.number(),
+  dependencia: z.number().nullable(),
+  estrutura: z.object({
+    receitaPropria: z.number(),
+    legislativa: z.number(),
+    administracao: z.number(),
+    cobertura: z.number().nullable(),
+  }),
+  rgf: rgfSchema.nullable(),
+  capag: capagSchema.nullable(),
+  emendasAno: z.number().int(),
+  emendas: z.number(),
+  emendasPerCapita: z.number().nullable(),
+});
+
+export type ContasMunicipio = z.infer<typeof contasMunicipioSchema>;
+export type FontesAno = z.infer<typeof fontesAnoSchema>;
+export type EmendaAno = z.infer<typeof emendaAnoSchema>;
+export type Capag = z.infer<typeof capagSchema>;
+export type Rgf = z.infer<typeof rgfSchema>;
+
 export const municipioDetalheSchema = z.object({
   versao: z.literal(2),
   codigoIbge: z.string().length(7),
@@ -60,6 +127,55 @@ export const municipioDetalheSchema = z.object({
   atualizadoEm: z.string(),
   serieHistorica: z.array(serieHistoricaNacionalSchema),
   indicadores: z.array(indicadorMunicipalSchema),
+  contas: contasMunicipioSchema.nullable().optional(),
+  fontes: z.record(z.string(), fontesAnoSchema).optional(),
+  emendas: z.array(emendaAnoSchema).optional(),
 });
+
+export const estadoSchema = z.object({
+  codigo: z.string(),
+  uf: z.string().length(2),
+  nome: z.string(),
+  regiao: z.string(),
+  populacao: z.number(),
+  serieHistorica: z.array(
+    z.object({
+      exercicio: z.number().int(),
+      receita: z.number(),
+      despesa: z.number(),
+      receitaPropria: z.number(),
+    }),
+  ),
+  fontes: z.record(z.string(), fontesAnoSchema),
+  despesasFuncao: z.record(z.string(), z.number()),
+  deficitAnos: z.number().int(),
+  rgf: rgfSchema.nullable(),
+  capag: capagSchema.nullable(),
+  emendas: z.array(emendaAnoSchema),
+  municipios: z
+    .object({
+      total: z.number().int(),
+      comDados: z.number().int(),
+      deficitUltimoAno: z.number().int(),
+      deficitCronico: z.number().int(),
+      caixaNegativo: z.number().int(),
+      pessoalAcimaLimite: z.number().int(),
+      capagCD: z.number().int(),
+      naoSustentam: z.number().int(),
+      emendas: z.number(),
+      populacao: z.number(),
+    })
+    .nullable(),
+});
+
+export const estadosSchema = z.object({
+  versao: z.literal(2),
+  atualizadoEm: z.string(),
+  anoBase: z.number().int(),
+  estados: z.array(estadoSchema),
+});
+
+export type Estado = z.infer<typeof estadoSchema>;
+export type EstadosData = z.infer<typeof estadosSchema>;
 
 export type MunicipioDetalhe = z.infer<typeof municipioDetalheSchema>;
