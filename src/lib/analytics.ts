@@ -38,10 +38,12 @@ export type MunicipioAnalytics = {
   autossuficiencia: number;
   dependenciaFiscalLabel: string;
   autossuficienciaLabel: string;
-  ideb: number;
+  /** Sem fonte integrada ainda: null em vez de um número inventado. */
+  ideb: number | null;
   idhm: number | null;
-  mortalidadeInfantil: number;
-  coberturaVacinal: number;
+  /** DATASUS, últimos 3 anos consolidados (null sem dado). */
+  mortalidadeInfantil: number | null;
+  coberturaVacinal: number | null;
   score: number;
   scoreBreakdown: ScoreBreakdown;
   alerts: AnalyticAlert[];
@@ -281,11 +283,10 @@ export function getMunicipioAnalytics(
     autossuficiencia: receitaPropriaRatio,
     dependenciaFiscalLabel: classifyDependenciaFiscal(transferRatio),
     autossuficienciaLabel: classifyAutossuficiencia(receitaPropriaRatio),
-    ideb: Math.round((4.2 + educacao / 35) * 10) / 10,
+    ideb: null,
     idhm: municipio.idh,
-    mortalidadeInfantil:
-      Math.round((18 - saude / 10 + stableRatio(municipio.id, 43) * 3) * 10) / 10,
-    coberturaVacinal: Math.round(clamp(saude + 8, 50, 98) * 10) / 10,
+    mortalidadeInfantil: municipio.mortInfantil ?? null,
+    coberturaVacinal: null,
     score,
     scoreBreakdown,
   };

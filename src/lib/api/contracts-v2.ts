@@ -138,6 +138,23 @@ export const showsMunicipioSchema = z.object({
 export type ShowContrato = z.infer<typeof showContratoSchema>;
 export type ShowsMunicipio = z.infer<typeof showsMunicipioSchema>;
 
+// Mortalidade infantil (DATASUS): óbitos de menores de 1 ano por mil nascidos vivos.
+export const mortalidadeInfantilSchema = z.object({
+  taxa: z.number().nullable(),
+  periodo: z.string().nullable(),
+  nascidos: z.number(),
+  serie: z.array(
+    z.object({
+      ano: z.number().int(),
+      obitos: z.number(),
+      nascidos: z.number(),
+      taxa: z.number().nullable(),
+      preliminar: z.boolean(),
+    }),
+  ),
+});
+export type MortalidadeInfantil = z.infer<typeof mortalidadeInfantilSchema>;
+
 export const municipioDetalheSchema = z.object({
   versao: z.literal(2),
   codigoIbge: z.string().length(7),
@@ -150,6 +167,7 @@ export const municipioDetalheSchema = z.object({
   fontes: z.record(z.string(), fontesAnoSchema).optional(),
   emendas: z.array(emendaAnoSchema).optional(),
   shows: showsMunicipioSchema.optional(),
+  saude: z.object({ mortalidadeInfantil: mortalidadeInfantilSchema }).optional(),
 });
 
 export const estadoSchema = z.object({

@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import ibge, pncp, siconfi, tesouro
+from . import datasus, ibge, pncp, siconfi, tesouro
 from .text import slugify
 
 log = logging.getLogger("observa_etl")
@@ -39,6 +39,9 @@ COLUNAS_MUNICIPIO = [
     "capag", "emendas", "emendasAno",
     # Contratações de shows publicadas no PNCP no ano do exercício (R$ mi e quantidade).
     "shows", "showsQtd",
+    # Mortalidade infantil (DATASUS): óbitos de menores de 1 ano por mil nascidos vivos, nos últimos
+    # 3 anos consolidados somados, e quantos nascidos entraram na conta (cidade pequena oscila muito).
+    "mortInfantil", "mortInfantilNascidos",
 ]
 FONTES = ["propria", "uniao", "estado", "fundeb", "emprestimos", "outras"]
 SITE_URL = "https://observa-brasil-data.vercel.app"
@@ -539,6 +542,8 @@ def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | No
         "emendasAno": None,
         "shows": None,
         "showsQtd": None,
+        "mortInfantil": None,
+        "mortInfantilNascidos": None,
     }
     if contas:
         rgf = contas.get("rgf") or {}
@@ -563,7 +568,7 @@ def municipio_resumo(base: dict, dca: dict[int, dict], transparencia: float | No
     return resumo
 
 
-def indicadores_municipio(resumo: dict, atual: dict) -> list[dict]:
+def indicadores_municipio(resumo: dict, atual: dict, mortalidade: dict | None = None) -> list[dict]:
     codigo, exercicio, pop = resumo["codigoIbge"], resumo["exercicio"], resumo["populacao"]
     receita = atual["receitas"]
     total = receita["total"]
@@ -581,12 +586,15 @@ def indicadores_municipio(resumo: dict, atual: dict) -> list[dict]:
     ]
     if resumo["transparencia"] is not None:
         out.append({"municipioId": codigo, "exercicio": exercicio, "categoria": "Transparência", "nome": "Pontualidade das entregas ao SICONFI", "valor": resumo["transparencia"], "unidade": "score", "fonteId": "siconfi"})
+    if mortalidade and mortalidade["taxa"] is not None:
+        ultimo = int(mortalidade["periodo"][-4:])
+        out.append({"municipioId": codigo, "exercicio": ultimo, "categoria": "Saúde", "nome": f"Mortalidade infantil ({mortalidade['periodo']})", "valor": mortalidade["taxa"], "unidade": "por mil nascidos", "fonteId": "datasus"})
     if resumo["pibPerCapita"]:
         out.append({"municipioId": codigo, "exercicio": resumo["pibAno"], "categoria": "Economia", "nome": "PIB per capita", "valor": resumo["pibPerCapita"], "unidade": "R$", "fonteId": "ibge"})
     return out
 
 
-def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None, so_exercicio: int | None = None, shows: dict[str, list[dict]] | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
+def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = None, estados_parte: dict | None = None, so_exercicio: int | None = None, shows: dict[str, list[dict]] | None = None, saude: dict | None = None) -> tuple[dict, dict[str, dict], str, dict | None]:
     """-> (indice, {codigo: detalhe}, sitemap, estados).
 
     Município de uma UF cujo job falhou continua com a DCA da publicação `anterior`.
@@ -633,6 +641,10 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             no_ano = pncp.totais_por_ano(contratos_shows).get(resumo["exercicio"], {"valor": 0.0, "quantidade": 0})
             resumo["shows"] = mi(no_ano["valor"])
             resumo["showsQtd"] = no_ano["quantidade"]
+        mortalidade = datasus.resumo_municipio(saude, codigo) if saude else None
+        if mortalidade:
+            resumo["mortInfantil"] = mortalidade["taxa"]
+            resumo["mortInfantilNascidos"] = mortalidade["nascidos"]
         exercicio = resumo["exercicio"]
         exercicios[exercicio] = exercicios.get(exercicio, 0) + 1
         atual = dca[exercicio]
@@ -664,7 +676,7 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             "uf": m["uf"],
             "atualizadoEm": hoje,
             "serieHistorica": serie,
-            "indicadores": indicadores_municipio(resumo, atual),
+            "indicadores": indicadores_municipio(resumo, atual, mortalidade),
             "contas": contas,
             "fontes": {
                 str(ano): {k: round(d["receitas"]["fontes"].get(k, 0.0), 2) for k in FONTES} | {"total": round(d["receitas"]["total"], 2)}
@@ -678,6 +690,8 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             "dca": {str(a): d for a, d in sorted(dca.items())},
             "rgf": dados.get("rgf"),
         }
+        if mortalidade:
+            detalhes[codigo]["saude"] = {"mortalidadeInfantil": mortalidade}
         if shows is not None:
             detalhes[codigo]["shows"] = {
                 "totais": [{"ano": a, **t} for a, t in sorted(pncp.totais_por_ano(contratos_shows).items())],
@@ -743,7 +757,7 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
             "geradoEm": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "exercicioFiscal": exercicio_ref,
             "fontes": [f["id"] for f in fontes],
-            "camposSimulados": CAMPOS_SIMULADOS,
+            "camposSimulados": [c for c in CAMPOS_SIMULADOS if not (saude and c == "Mortalidade infantil")],
             "municipiosIbge": total_ibge,
             "municipiosComDados": len(linhas),
             "municipiosPorExercicio": {str(a): n for a, n in sorted(exercicios.items())},
@@ -766,6 +780,17 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
     if shows is not None:
         indice["metadata"]["fontes"].append("pncp")
         indice["fontesDados"].append({"id": "pncp", "nome": "PNCP (contratações de shows)", "orgao": "Ministério da Gestão", "periodicidade": "Mensal", "ultimaAtualizacao": hoje})
+    if saude:
+        obitos = nascidos = 0
+        for por_ano in saude["municipios"].values():
+            for a in saude["anos"]:
+                o, n = por_ano.get(str(a), (0, 0))
+                obitos, nascidos = obitos + o, nascidos + n
+        periodo = datasus.periodo(saude["anos"])
+        indice["metadata"]["fontes"].append("datasus")
+        indice["metadata"]["mortalidadePeriodo"] = periodo
+        indice["fontesDados"].append({"id": "datasus", "nome": "DATASUS (SIM e SINASC, via TabNet)", "orgao": "Ministério da Saúde", "periodicidade": "Anual", "ultimaAtualizacao": hoje})
+        indice["indicadoresSocio"].append({"nome": "Mortalidade infantil", "valor": f"{datasus.taxa(obitos, nascidos):.1f} por mil".replace(".", ","), "delta": periodo, "descricao": "Óbitos de menores de 1 ano por mil nascidos vivos, por município de residência (SIM e SINASC)"})
     estados = None
     if base.get("estados") and not so_exercicio:
         estados = build_estados_publicacao(base, estados_parte, resumos, sem_dados, anterior=anterior)
@@ -781,7 +806,7 @@ def build_sitemap(resumos: list[dict], hoje: str, ufs: list[str] | None = None) 
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
 
 
-def indices_por_exercicio(base: dict, partes: list[dict], indice: dict, *, anterior: Path | None, cobertura_minima: float = 0.8, shows: dict[str, list[dict]] | None = None) -> dict[int, dict]:
+def indices_por_exercicio(base: dict, partes: list[dict], indice: dict, *, anterior: Path | None, cobertura_minima: float = 0.8, shows: dict[str, list[dict]] | None = None, saude: dict | None = None) -> dict[int, dict]:
     """Índices dos exercícios anteriores ao mais recente com cobertura de pelo menos 80%.
 
     Grava a lista de exercícios disponíveis em ``metadata.exercicios`` de todos os índices.
@@ -790,7 +815,7 @@ def indices_por_exercicio(base: dict, partes: list[dict], indice: dict, *, anter
     total = indice["metadata"]["municipiosComDados"]
     out: dict[int, dict] = {}
     for ano in sorted((a for a in base["anos"] if a < atual), reverse=True):
-        idx = build_publicacao(base, partes, anterior=anterior, so_exercicio=ano, shows=shows)[0]
+        idx = build_publicacao(base, partes, anterior=anterior, so_exercicio=ano, shows=shows, saude=saude)[0]
         n = idx["metadata"]["municipiosComDados"]
         if n < cobertura_minima * total:
             log.info("Exercício %s fora do filtro: %d municípios", ano, n)
@@ -869,6 +894,10 @@ def main(argv: list[str] | None = None) -> int:
     p_pub.add_argument("--partes", nargs="+", required=True)
     p_pub.add_argument("--estados", default="", help="Saída da etapa estados (opcional)")
     p_pub.add_argument("--shows", nargs="*", default=None, help="Saídas da etapa shows (opcional)")
+    p_pub.add_argument("--saude", default="", help="Saída da etapa saude (opcional; sem ela usa saude.json publicado)")
+
+    p_saude = sub.add_parser("saude", help="Óbitos infantis e nascidos vivos por município (DATASUS)")
+    p_saude.add_argument("--out", required=True)
 
     p_shows = sub.add_parser("shows", help="Contratações de shows de uma UF no PNCP")
     p_shows.add_argument("--base", required=True)
@@ -902,6 +931,11 @@ def main(argv: list[str] | None = None) -> int:
         write_json(Path(args.out), build_estados(read_json(Path(args.base)), data_dir=data_dir))
         return 0
 
+    if args.etapa == "saude":
+        consolidados = datasus.anos_consolidados(date.today().year)
+        write_json(Path(args.out), datasus.build_saude(consolidados, [consolidados[-1] + 1]))
+        return 0
+
     if args.etapa == "shows":
         base = read_json(Path(args.base))
         uf = args.uf.upper()
@@ -918,15 +952,20 @@ def main(argv: list[str] | None = None) -> int:
         ufs = sorted({m["uf"] for m in read_json(Path(args.base))["municipios"]})
         shows, shows_por_uf = juntar_shows(partes_shows, ufs, Path(args.out_dir))
     estados_parte = read_json(Path(args.estados)) if args.estados and Path(args.estados).exists() else None
+    # Saúde: a etapa nova ou, se ela falhou, o arquivo da publicação anterior.
+    saude_path = Path(args.saude) if args.saude and Path(args.saude).exists() else Path(args.out_dir) / "saude.json"
+    saude = read_json(saude_path) if saude_path.exists() else None
     indice, detalhes, sitemap, estados = build_publicacao(
-        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte, shows=shows
+        read_json(Path(args.base)), partes, anterior=Path(args.out_dir), estados_parte=estados_parte, shows=shows, saude=saude
     )
     publicados = indice["metadata"]["municipiosComDados"]
     if publicados < args.minimo:
         log.error("Só %d municípios com dados (mínimo %d); nada publicado.", publicados, args.minimo)
         return 1
-    anteriores = indices_por_exercicio(read_json(Path(args.base)), partes, indice, anterior=Path(args.out_dir), shows=shows)
+    anteriores = indices_por_exercicio(read_json(Path(args.base)), partes, indice, anterior=Path(args.out_dir), shows=shows, saude=saude)
     publicar(indice, detalhes, sitemap, Path(args.out_dir), Path(args.sitemap) if args.sitemap else None, estados, anteriores, shows_por_uf)
+    if saude:
+        write_json(Path(args.out_dir) / "saude.json", saude)
     log.info("Publicados %d municípios (%d sem DCA) em %s", publicados, len(indice["semDados"]), args.out_dir)
     return 0
 
