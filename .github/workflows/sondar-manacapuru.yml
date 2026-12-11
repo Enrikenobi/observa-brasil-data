@@ -1,0 +1,31 @@
+name: sondar-manacapuru
+on:
+  push:
+    branches: [claude/project-thread-cbcenc]
+jobs:
+  sondar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compras e contratos no PNCP
+        run: |
+          set +e
+          C=04274064000131
+          for s in 1 64 36; do
+            echo "=== COMPRA $s ==="
+            curl -sS -m 60 "https://pncp.gov.br/api/consulta/v1/orgaos/$C/compras/2025/$s" | python3 -c "import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d.get(k) for k in ['numeroControlePNCP','valorTotalEstimado','valorTotalHomologado','orcamentoSigilosoCodigo','orcamentoSigilosoDescricao','modalidadeNome','situacaoCompraNome','dataPublicacaoPncp','objetoCompra']},ensure_ascii=False,indent=1))"
+            echo "--- itens ---"
+            curl -sS -m 60 "https://pncp.gov.br/api/pncp/v1/orgaos/$C/compras/2025/$s/itens?pagina=1&tamanhoPagina=20" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(i.get('numeroItem'),i.get('orcamentoSigiloso'),i.get('valorUnitarioEstimado'),i.get('valorTotal')) for i in d[:10]]"
+          done
+          echo "=== CONTRATOS 2025 do orgao (amostra) ==="
+          curl -sS -m 90 "https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=20250120&dataFinal=20250125&cnpjOrgao=$C&pagina=1&tamanhoPagina=50" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          for c in d.get('data',[]):
+            if 'HBT' in (c.get('nomeRazaoSocialFornecedor') or ''):
+              print(json.dumps(c,ensure_ascii=False,indent=1))"
+          curl -sS -m 90 "https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=20251010&dataFinal=20251020&cnpjOrgao=$C&pagina=1&tamanhoPagina=50" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          for c in d.get('data',[]):
+            if 'HBT' in (c.get('nomeRazaoSocialFornecedor') or ''):
+              print({k:c.get(k) for k in ['numeroControlePNCP','numeroControlePncpCompra','valorInicial','valorGlobal','dataAssinatura','dataVigenciaFim','tipoContrato']})"
