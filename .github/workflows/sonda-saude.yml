@@ -2,7 +2,7 @@ name: sonda-saude
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-2strrn]
+    branches: [claude/saude-educacao-1796978980]
     paths: [etl/sondas/**, .github/workflows/sonda-saude.yml]
 jobs:
   sonda:
