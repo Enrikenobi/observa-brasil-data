@@ -35,7 +35,9 @@ export async function buscarContratos(
     );
   }
   if (filtro.ni) {
-    where.push(`c.fornecedor_id = any(array(select f.id from fornecedores f where f.ni = ${p(filtro.ni)}))`);
+    where.push(
+      `c.fornecedor_id = any(array(select f.id from fornecedores f where f.ni = ${p(filtro.ni)}))`,
+    );
   }
   if (filtro.ibge) where.push(`c.ibge = ${p(Number(filtro.ibge))}`);
   if (filtro.uf) where.push(`m.uf = ${p(filtro.uf)}`);
