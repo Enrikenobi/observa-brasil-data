@@ -1,15 +1,17 @@
-"""Sonda temporária: TabNet por município."""
-import logging, re, sys
+"""Sonda temporária: estrutura da planilha do IDEB."""
+import logging, sys
 sys.path.insert(0, "etl")
 logging.basicConfig(level=logging.INFO)
-from observa_etl import datasus
+from observa_etl import inep, xlsx
 
-form = datasus._abrir(f"{datasus.TABNET}/deftohtm.exe?sim/cnv/inf10br.def")
-print("anos inf:", datasus.anos_disponiveis(form, "infbr"))
-resp = datasus._abrir(f"{datasus.TABNET}/tabcgi.exe?sim/cnv/inf10br.def",
-                      datasus.corpo(datasus.filtros(form), "Óbitos_p/Residênc", "infbr24.dbf"))
-i = resp.find("<PRE>"); print("PRE @", i); print(resp[i:i+1500] if i >= 0 else resp[:3000])
-for serie in ("obitos_infantis", "nascidos_vivos"):
-    for ano in (2024, 2025):
-        d = datasus.buscar(serie, ano)
-        print(serie, ano, len(d), sum(d.values()), list(d.items())[:3])
+ctx = inep._contexto()
+raw = inep.baixar_planilha("anos_iniciais", 2025, ctx)
+for nome, linhas in xlsx.sheets(raw):
+    print("ABA", nome, len(linhas))
+    for i, l in enumerate(linhas[:14]):
+        print(i, [c[:40] for c in l][:60])
+    redes = {}
+    for l in linhas:
+        if len(l) > 4: redes[l[3]] = redes.get(l[3], 0) + 1
+    print("coluna 3:", sorted(redes.items(), key=lambda x: -x[1])[:10])
+    print("ultimas:", [[c[:30] for c in l] for l in linhas[-4:]])
