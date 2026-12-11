@@ -27,7 +27,10 @@ export async function buscarContratos(
     return `$${params.length}`;
   };
   if (filtro.q) {
-    where.push(`c.busca @@ websearch_to_tsquery('portuguese', f_unaccent(${p(filtro.q)}))`);
+    // Mesma expressão do índice GIN (contratos_busca), para o Postgres usar o índice.
+    where.push(
+      `public.contratos_texto(c.objeto, c.fornecedor_nome) @@ websearch_to_tsquery('portuguese', public.f_unaccent(${p(filtro.q)}))`,
+    );
   }
   if (filtro.ni) where.push(`c.fornecedor_ni = ${p(filtro.ni)}`);
   if (filtro.ibge) where.push(`c.ibge = ${p(Number(filtro.ibge))}`);

@@ -26,15 +26,18 @@ create table if not exists contratos (
   categoria text,
   objeto text,
   compra text,                      -- numeroControlePncpCompra (link para o PNCP)
-  suspeito boolean not null default false,
-  busca tsvector generated always as (
-    to_tsvector('portuguese', f_unaccent(coalesce(objeto, '') || ' ' || fornecedor_nome))
-  ) stored
+  suspeito boolean not null default false
 );
+
+-- Texto de busca sem coluna gravada (economiza espaço no plano gratuito de 1 GB):
+-- o índice GIN guarda a expressão, e a consulta do site usa a mesma função.
+create or replace function public.contratos_texto(objeto text, fornecedor text) returns tsvector
+  language sql immutable parallel safe
+  as $$ select to_tsvector('portuguese'::regconfig, public.f_unaccent(coalesce(objeto, '') || ' ' || coalesce(fornecedor, ''))) $$;
 
 create index if not exists contratos_ibge_valor on contratos (ibge, ano, valor desc);
 create index if not exists contratos_fornecedor on contratos (fornecedor_ni, valor desc);
-create index if not exists contratos_busca on contratos using gin (busca);
+create index if not exists contratos_busca on contratos using gin (public.contratos_texto(objeto, fornecedor_nome));
 
 -- Papéis criados no console do Neon: observa_etl grava (ETL) e observa_site só lê (site).
 grant select, insert, update, delete on all tables in schema public to observa_etl;
