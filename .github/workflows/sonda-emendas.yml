@@ -1,0 +1,40 @@
+name: Sonda emendas (temporário)
+on:
+  push:
+    branches: [claude/project-thread-rq4pwn]
+    paths: [.github/workflows/sonda-emendas.yml]
+  workflow_dispatch:
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar e inspecionar
+        run: |
+          set -x
+          curl -sSL -A "observa-brasil-etl/1.0" -o emendas.zip -w "%{http_code} %{url_effective} %{size_download}\n" https://portaldatransparencia.gov.br/download-de-dados/emendas-parlamentares/UNICO
+          file emendas.zip
+          unzip -l emendas.zip
+          mkdir x && cd x && unzip -q ../emendas.zip
+          for f in *; do
+            echo "=== $f"; head -c 300 "$f" | file -; iconv -f latin1 -t utf8 "$f" | head -4; wc -l "$f"
+          done
+      - name: Estatísticas
+        run: |
+          cd x
+          python3 - <<'PY'
+          import csv, glob, collections, io
+          for f in glob.glob('*.csv'):
+              raw=open(f,'rb').read()
+              try: t=raw.decode('utf-8-sig')
+              except UnicodeDecodeError: t=raw.decode('latin-1')
+              r=csv.reader(io.StringIO(t),delimiter=';')
+              h=next(r); print('==',f,h)
+              rows=list(r); print('linhas',len(rows))
+              for col in ('Ano da Emenda','Tipo de Emenda','Localidade de aplicação do recurso','Tipo Favorecido','Nome do Autor da Emenda','Ano/Mês','Esfera Favorecido'):
+                  if col in h:
+                      i=h.index(col); c=collections.Counter(x[i] for x in rows if len(x)>i)
+                      print(col, len(c), c.most_common(25))
+              # samples
+              for x in rows[:3]: print(x)
+          PY
