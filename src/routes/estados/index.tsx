@@ -107,26 +107,38 @@ function EstadosPage() {
                     </span>
                   )}
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Anos no vermelho</dt>
+                <dl className="grid grid-cols-6 gap-x-3 gap-y-2 rounded-lg bg-muted/40 px-3 py-2.5 text-sm">
+                  <div className="col-span-2">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      Anos no vermelho
+                    </dt>
                     <dd className="tabular-nums">
                       {e.deficitAnos} de {e.serieHistorica.length}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Nota do Tesouro</dt>
+                  <div className="col-span-2">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      União e Fundeb
+                    </dt>
+                    <dd className="tabular-nums">{pct(dependencia)}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">Pessoal</dt>
+                    <dd className="tabular-nums">{pct(e.rgf?.pessoalPct)}</dd>
+                  </div>
+                  <div className="col-span-3">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      Nota do Tesouro
+                    </dt>
                     <dd className="flex items-center gap-1.5">
                       <span className="font-numeric font-bold">{capag.valor}</span>
                       {capag.nivel !== "Info" && <SeverityBadge level={capag.nivel} />}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">União e Fundeb</dt>
-                    <dd className="tabular-nums">{pct(dependencia)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Cidades no vermelho</dt>
+                  <div className="col-span-3">
+                    <dt className="text-[0.7rem] leading-tight text-muted-foreground">
+                      Cidades no vermelho
+                    </dt>
                     <dd className="tabular-nums">
                       {e.municipios
                         ? `${formatNum(e.municipios.deficitUltimoAno)} de ${formatNum(e.municipios.comDados)}`
@@ -137,23 +149,32 @@ function EstadosPage() {
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto md:block">
-            <Table>
+          <div className="hidden overflow-x-auto md:block [&_table]:min-w-[56rem]">
+            <Table className="table-fixed">
+              <colgroup>
+                <col className="w-[22%]" />
+                <col className="w-[16%]" />
+                <col className="w-[11%]" />
+                <col className="w-[11%]" />
+                <col className="w-[10%]" />
+                <col className="w-[15%]" />
+                <col className="w-[15%]" />
+              </colgroup>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Estado</TableHead>
-                  <TableHead className="text-right text-xs">Resultado</TableHead>
-                  <TableHead className="text-xs">Anos no vermelho</TableHead>
-                  <TableHead className="text-right text-xs">União e Fundeb</TableHead>
-                  <TableHead className="text-right text-xs">Pessoal</TableHead>
-                  <TableHead className="text-xs">Nota do Tesouro</TableHead>
-                  <TableHead className="text-right text-xs">Cidades no vermelho</TableHead>
+                  <TableHead className="pl-5 text-xs">Estado</TableHead>
+                  <TableHead className="text-center text-xs">Resultado</TableHead>
+                  <TableHead className="text-center text-xs">Anos no vermelho</TableHead>
+                  <TableHead className="text-center text-xs">União e Fundeb</TableHead>
+                  <TableHead className="text-center text-xs">Pessoal</TableHead>
+                  <TableHead className="text-center text-xs">Nota do Tesouro</TableHead>
+                  <TableHead className="pr-5 text-center text-xs">Cidades no vermelho</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {linhas.map(({ e, ultimo, resultado, resultadoPct, dependencia, capag }) => (
                   <TableRow key={e.uf} className="hover:bg-muted/40">
-                    <TableCell className="font-medium">
+                    <TableCell className="pl-5 font-medium">
                       <Link
                         to="/estados/$uf"
                         params={{ uf: e.uf.toLowerCase() }}
@@ -163,39 +184,41 @@ function EstadosPage() {
                       </Link>
                       <span className="ml-1.5 text-xs text-muted-foreground">{e.uf}</span>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="text-center tabular-nums">
                       {resultado === null ? (
                         "—"
                       ) : (
-                        <span
-                          className={resultado < 0 ? "font-semibold text-destructive" : undefined}
-                        >
-                          {formatReais(resultado * 1e6)}
-                          <span className="ml-1 text-xs text-muted-foreground">
-                            ({pct(resultadoPct)})
+                        <div className="flex flex-col items-center leading-tight">
+                          <span
+                            className={resultado < 0 ? "font-semibold text-destructive" : undefined}
+                          >
+                            {formatReais(resultado * 1e6)}
                           </span>
-                        </span>
-                      )}
-                      {ultimo && (
-                        <div className="text-[0.7rem] text-muted-foreground">
-                          {ultimo.exercicio}
+                          <span className="text-[0.7rem] text-muted-foreground">
+                            {pct(resultadoPct)}
+                            {ultimo ? ` em ${ultimo.exercicio}` : ""}
+                          </span>
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="text-center tabular-nums">
                       {e.deficitAnos} de {e.serieHistorica.length}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{pct(dependencia)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="text-center tabular-nums">{pct(dependencia)}</TableCell>
+                    <TableCell className="text-center tabular-nums">
                       {pct(e.rgf?.pessoalPct)}
                     </TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-2">
-                        <span className="font-numeric font-bold">{capag.valor}</span>
-                        {capag.nivel !== "Info" && <SeverityBadge level={capag.nivel} />}
+                    <TableCell className="text-center">
+                      <span className="inline-flex items-center justify-center gap-2">
+                        <span className="font-numeric w-6 text-right font-bold">{capag.valor}</span>
+                        {capag.nivel !== "Info" ? (
+                          <span className="flex w-[5.5rem] justify-start">
+                            <SeverityBadge level={capag.nivel} />
+                          </span>
+                        ) : null}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="pr-5 text-center tabular-nums">
                       {e.municipios
                         ? `${formatNum(e.municipios.deficitUltimoAno)} de ${formatNum(e.municipios.comDados)}`
                         : "—"}
@@ -205,7 +228,7 @@ function EstadosPage() {
               </TableBody>
             </Table>
           </div>
-          <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+          <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
             "União e Fundeb" soma transferências federais e do Fundeb sobre a receita total do
             governo estadual. Pessoal é a despesa do Poder Executivo sobre a receita corrente
             líquida (limite de 49%).

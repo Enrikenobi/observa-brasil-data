@@ -1,0 +1,21 @@
+name: Ideia ou nova fonte de dados
+description: Sugira um indicador, uma página ou uma base pública
+title: "[Ideia] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: pergunta
+    attributes:
+      label: Que pergunta isso ajuda a responder?
+      placeholder: "Quanto cada cidade gasta com transporte escolar por aluno?"
+    validations:
+      required: true
+  - type: textarea
+    id: fonte
+    attributes:
+      label: Fonte de dados
+      description: Nome, link, se tem API ou arquivo aberto, se exige chave, cobertura e periodicidade
+  - type: textarea
+    id: mais
+    attributes:
+      label: Mais detalhes

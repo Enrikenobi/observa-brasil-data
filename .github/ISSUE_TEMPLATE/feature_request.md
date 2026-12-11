@@ -1,1 +1,0 @@
----`ntitle: Feature request`nlabels: enhancement`n---`n`n## Problema ou necessidade`n`n## Solução proposta`n`n## Alternativas consideradas`n

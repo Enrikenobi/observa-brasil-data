@@ -7,16 +7,16 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export function TopBar() {
   return (
     <header className="sticky top-0 z-30 h-16 shrink-0 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-      <div className="mx-auto flex h-full w-full max-w-[1400px] items-center gap-3 px-4 md:px-6 lg:px-10">
+      <div className="mx-auto flex h-full w-full max-w-[1400px] items-center gap-2 px-3 sm:gap-3 sm:px-4 md:px-6 lg:px-10">
         <SidebarTrigger className="-ml-2 h-9 w-9" aria-label="Abrir ou fechar o menu" />
 
-        <span className="text-base font-bold md:hidden">
+        <span className="whitespace-nowrap text-base font-bold md:hidden">
           Observa <span className="text-primary">Brasil</span>
         </span>
 
         <BuscaGlobal />
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <ExercicioSelect />
           <ThemeToggle />
         </div>

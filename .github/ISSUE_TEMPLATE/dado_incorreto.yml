@@ -1,0 +1,37 @@
+name: Dado incorreto
+description: Um número do site não bate com a fonte oficial
+title: "[Dado] "
+labels: ["dados"]
+body:
+  - type: input
+    id: local
+    attributes:
+      label: Município ou estado
+      description: Nome e UF, ou o código IBGE de 7 dígitos
+      placeholder: "Campinas (SP) / 3509502"
+    validations:
+      required: true
+  - type: input
+    id: pagina
+    attributes:
+      label: Link da página do site
+      placeholder: https://observa-brasil-data.vercel.app/municipios/3509502
+  - type: input
+    id: ano
+    attributes:
+      label: Ano fiscal
+      placeholder: "2025"
+  - type: textarea
+    id: divergencia
+    attributes:
+      label: O que está errado
+      description: O valor que aparece no site e o valor que você esperava
+    validations:
+      required: true
+  - type: input
+    id: fonte
+    attributes:
+      label: Fonte oficial
+      description: Link do SICONFI, IBGE, PNCP, portal da prefeitura etc. que mostra o valor certo
+    validations:
+      required: true

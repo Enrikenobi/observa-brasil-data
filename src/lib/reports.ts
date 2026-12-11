@@ -2,6 +2,7 @@ import {
   getGlobalAnalyticAlerts,
   getMunicipioAnalytics,
   getRegionalAnalytics,
+  groupByMunicipio,
 } from "@/lib/analytics";
 import {
   fontesDados,
@@ -100,12 +101,7 @@ function municipalReport(municipio: Municipio, data: ReportsDomainData): Analyti
 }
 
 function executiveReport(data: ReportsDomainData): AnalyticReport {
-  const receitasByMunicipio = new Map<string, ReceitaMunicipal[]>();
-  data.receitasMunicipais.forEach((receita) => {
-    const current = receitasByMunicipio.get(receita.municipioId) ?? [];
-    current.push(receita);
-    receitasByMunicipio.set(receita.municipioId, current);
-  });
+  const receitasByMunicipio = groupByMunicipio(data.receitasMunicipais);
   const alerts = getGlobalAnalyticAlerts(data.municipios, { receitasByMunicipio });
   const regions = getRegionalAnalytics(data.municipios, { receitasByMunicipio });
   const totalReceita = data.municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
@@ -143,11 +139,12 @@ function executiveReport(data: ReportsDomainData): AnalyticReport {
 }
 
 function comparativeReport(data: ReportsDomainData): AnalyticReport {
+  const receitasByMunicipio = groupByMunicipio(data.receitasMunicipais);
   const ranked = data.municipios
     .map((municipio) => ({
       municipio,
       analytics: getMunicipioAnalytics(municipio, {
-        receitas: data.receitasMunicipais.filter((receita) => receita.municipioId === municipio.id),
+        receitas: receitasByMunicipio.get(municipio.id) ?? [],
       }),
     }))
     .sort((a, b) => b.analytics.score - a.analytics.score);

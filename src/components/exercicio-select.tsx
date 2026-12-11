@@ -34,7 +34,7 @@ export function ExercicioSelect() {
     >
       <SelectTrigger
         aria-label="Exercício fiscal"
-        className="h-10 w-auto gap-1.5 rounded-lg bg-card px-3 text-sm sm:h-9"
+        className="h-10 w-auto gap-1.5 rounded-lg bg-card px-3 text-sm sm:h-9 [&_[data-mais-recente]]:hidden sm:[&_[data-mais-recente]]:inline"
       >
         <CalendarDays aria-hidden className="h-4 w-4 text-muted-foreground" />
         <span className="hidden text-muted-foreground sm:inline">Exercício</span>
@@ -44,7 +44,7 @@ export function ExercicioSelect() {
         {anos.map((ano) => (
           <SelectItem key={ano} value={String(ano)}>
             {ano}
-            {ano === maisRecente ? " (mais recente)" : ""}
+            {ano === maisRecente ? <span data-mais-recente> (mais recente)</span> : null}
           </SelectItem>
         ))}
       </SelectContent>

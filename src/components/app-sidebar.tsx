@@ -17,6 +17,7 @@ import {
   HandCoins,
   Landmark,
   Music,
+  Users,
 } from "lucide-react";
 
 import {
@@ -50,6 +51,7 @@ const groups = [
       { title: "Quem financia", url: "/quem-financia", icon: HandCoins },
       { title: "Gasto com shows", url: "/shows", icon: Music },
       { title: "Estados", url: "/estados", icon: Landmark },
+      { title: "Câmaras e eleitos", url: "/camaras", icon: Users },
     ],
   },
   {

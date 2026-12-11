@@ -5,6 +5,7 @@ import {
   getGlobalAnalyticAlerts,
   getMunicipioAnalytics,
   getRegionalAnalytics,
+  groupByMunicipio,
 } from "@/lib/analytics";
 import { observaApi, isLegacySnapshotUrl } from "@/lib/api/client";
 import type { MunicipioDetalheData } from "@/lib/api/adapters";
@@ -20,7 +21,7 @@ import {
   type ObservaRepositoryResult,
 } from "@/lib/data-repository";
 import { useExercicioSelecionado } from "@/lib/exercicio";
-import { normalizeSearch, type ReceitaMunicipal } from "@/lib/observa-data";
+import { normalizeSearch } from "@/lib/observa-data";
 import { getAnalyticReports } from "@/lib/reports";
 
 type DataState<T> = {
@@ -90,16 +91,6 @@ function repositoryState<T>(
     source: repository.source,
     updatedAt: repository.source.updatedAt,
   };
-}
-
-function buildReceitasByMunicipio(receitas: ReceitaMunicipal[]) {
-  const map = new Map<string, ReceitaMunicipal[]>();
-  receitas.forEach((receita) => {
-    const current = map.get(receita.municipioId) ?? [];
-    current.push(receita);
-    map.set(receita.municipioId, current);
-  });
-  return map;
 }
 
 function filterMunicipiosData({
@@ -368,6 +359,46 @@ export function useContratosNacionalData() {
     disponivel: enabled,
     error: toError(query.error),
     isLoading: domainQuery.isLoading || (enabled && query.isLoading),
+    retry: () => void query.refetch(),
+  };
+}
+
+// Prefeito, vereadores e custo da câmara (ETL politica). Só existe no formato v2.
+export function usePoliticaMunicipio(id: string | null) {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = Boolean(id) && usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-politica", getObservaApiBaseUrl() ?? "", id],
+    queryFn: ({ signal }) => observaApi.getPoliticaMunicipio(id as string, { signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+  return {
+    data: query.data ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: enabled && query.isLoading,
+    retry: () => void query.refetch(),
+  };
+}
+
+export function usePoliticaResumo() {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-politica-resumo", getObservaApiBaseUrl() ?? ""],
+    queryFn: ({ signal }) => observaApi.getPoliticaResumo({ signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+  return {
+    data: query.data ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: domainQuery.isLoading || (enabled && query.isLoading),
+    retry: () => void query.refetch(),
   };
 }
 
@@ -377,7 +408,7 @@ export function useDashboardData() {
 
   return useMemo(() => {
     const domain = query.data.data;
-    const receitasByMunicipio = buildReceitasByMunicipio(domain.receitasMunicipais);
+    const receitasByMunicipio = groupByMunicipio(domain.receitasMunicipais);
     const alertas = getGlobalAnalyticAlerts(domain.municipios, { receitasByMunicipio });
     const totalReceita = domain.municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
     const totalDespesa = domain.municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
@@ -412,7 +443,7 @@ export function useAlertsData() {
     return repositoryState(
       query.data,
       getGlobalAnalyticAlerts(domain.municipios, {
-        receitasByMunicipio: buildReceitasByMunicipio(domain.receitasMunicipais),
+        receitasByMunicipio: groupByMunicipio(domain.receitasMunicipais),
       }),
       query.error,
       query.isLoading,
@@ -430,7 +461,7 @@ export function useRegionalAnalyticsData() {
     return repositoryState(
       query.data,
       getRegionalAnalytics(domain.municipios, {
-        receitasByMunicipio: buildReceitasByMunicipio(domain.receitasMunicipais),
+        receitasByMunicipio: groupByMunicipio(domain.receitasMunicipais),
       }),
       query.error,
       query.isLoading,
@@ -509,7 +540,7 @@ export function useMunicipalFinanceData(opcoes: { maisRecente?: boolean } = {}) 
 export function useReceitasByMunicipio() {
   const query = useObservaDomainQuery();
   return useMemo(
-    () => buildReceitasByMunicipio(query.data.data.receitasMunicipais),
+    () => groupByMunicipio(query.data.data.receitasMunicipais),
     [query.data.data.receitasMunicipais],
   );
 }
@@ -537,7 +568,7 @@ export function useStateAnalyticsData() {
 
   return useMemo(() => {
     const domain = query.data.data;
-    const receitasByMunicipio = buildReceitasByMunicipio(domain.receitasMunicipais);
+    const receitasByMunicipio = groupByMunicipio(domain.receitasMunicipais);
     const byUf = new Map<string, typeof domain.municipios>();
     domain.municipios.forEach((municipio) => {
       const list = byUf.get(municipio.uf) ?? [];

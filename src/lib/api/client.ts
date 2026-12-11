@@ -4,6 +4,7 @@ import {
   adaptIndiceV2,
   adaptMunicipioDetalhe,
 } from "@/lib/api/adapters";
+import { politicaMunicipioSchema, politicaResumoSchema } from "@/lib/api/contracts-politica";
 import { contratosNacionalSchema } from "@/lib/api/contracts-v2";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
@@ -69,5 +70,16 @@ export const observaApi = {
   },
   async getContratosNacional(options?: FetchOptions) {
     return contratosNacionalSchema.parse(await fetchJson("/contratos.json", options));
+  },
+  async getPoliticaMunicipio(codigoIbge: string, options?: FetchOptions) {
+    if (!/^\d{7}$/.test(codigoIbge)) {
+      throw new ApiError("Código IBGE inválido.", 400, null);
+    }
+    return politicaMunicipioSchema.parse(
+      await fetchJson(`/politica/municipios/${codigoIbge}.json`, options),
+    );
+  },
+  async getPoliticaResumo(options?: FetchOptions) {
+    return politicaResumoSchema.parse(await fetchJson("/politica/resumo.json", options));
   },
 };

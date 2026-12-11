@@ -1,1 +1,0 @@
----`ntitle: Bug`nlabels: bug`n---`n`n## Descrição`n`n## Como reproduzir`n1. `n2. `n3. `n`n## Comportamento esperado`n`n## Ambiente`n- Versão:`n- Sistema operacional:`n
