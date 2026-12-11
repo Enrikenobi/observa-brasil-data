@@ -124,6 +124,7 @@ const LISTAS: Record<
 
 function ContasPage() {
   const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
+  const anoAnterior = Boolean(source.fiscalYears && source.fiscalYear !== source.fiscalYears[0]);
   const [lista, setLista] = useState<Lista>("deficit");
   const [uf, setUf] = useState("todas");
 
@@ -186,10 +187,10 @@ function ContasPage() {
             </Select>
           </Card>
 
-          {source.fiscalYears && source.fiscalYear !== source.fiscalYears[0] && (
+          {anoAnterior && (
             <p className="rounded-lg border border-highlight/25 bg-highlight/8 p-3 text-sm text-foreground">
               Você está vendo {source.fiscalYear}. Caixa, salários e nota do Tesouro só estão
-              carregados para {source.fiscalYears[0]}, o ano mais recente.
+              carregados para {source.fiscalYears?.[0]}, o ano mais recente.
             </p>
           )}
 
@@ -208,14 +209,18 @@ function ContasPage() {
             />
             <KpiCard
               label="Caixa no vermelho"
-              value={formatNum(c.caixaNegativo)}
-              hint={parte(c.caixaNegativo)}
+              value={anoAnterior ? "—" : formatNum(c.caixaNegativo)}
+              hint={anoAnterior ? `só em ${source.fiscalYears?.[0]}` : parte(c.caixaNegativo)}
               icon={Wallet}
             />
             <KpiCard
               label="Salários acima do limite"
-              value={formatNum(c.pessoalAcimaLimite)}
-              hint={`${formatNum(c.capagCD)} com nota C ou D do Tesouro`}
+              value={anoAnterior ? "—" : formatNum(c.pessoalAcimaLimite)}
+              hint={
+                anoAnterior
+                  ? `só em ${source.fiscalYears?.[0]}`
+                  : `${formatNum(c.capagCD)} com nota C ou D do Tesouro`
+              }
               icon={Users}
             />
           </div>

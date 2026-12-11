@@ -8,15 +8,12 @@ export type LinhaShows = {
   showsQtd?: number | null;
 };
 
-/** Funções da DCA usadas na comparação, na ordem em que aparecem nas frases. */
-export const FUNCOES_COMPARADAS = [
-  "Saúde",
-  "Educação",
-  "Assistência Social",
-  "Infraestrutura",
-  "Transporte",
-  "Cultura",
-] as const;
+/**
+ * Funções da DCA usadas na comparação, na ordem em que aparecem nas frases. Transporte e
+ * infraestrutura ficam de fora: muitas prefeituras lançam essas despesas em outras funções e a
+ * comparação viraria ruído.
+ */
+export const FUNCOES_COMPARADAS = ["Saúde", "Educação", "Assistência Social", "Cultura"] as const;
 export type FuncaoComparada = (typeof FUNCOES_COMPARADAS)[number];
 
 export function temShows(m: LinhaShows) {
@@ -36,6 +33,12 @@ export function funcoesAbaixoDeShows(
     const v = despesas[f];
     return v !== undefined && v > 0 && shows > v;
   });
+}
+
+/** Shows como % do gasto com saúde no mesmo ano (null sem dado de saúde). */
+export function pesoNaSaude(shows: number, despesas: Partial<Record<string, number>>) {
+  const saude = despesas["Saúde"];
+  return saude && saude > 0 ? (shows / saude) * 100 : null;
 }
 
 export function resumoShows(lista: LinhaShows[]) {

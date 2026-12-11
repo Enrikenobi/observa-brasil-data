@@ -18,7 +18,13 @@ import {
 import { useMunicipalFinanceData, useObservaDataSource } from "@/hooks/use-observa-data";
 import { formatNum, formatReais } from "@/lib/format";
 import type { Municipio } from "@/lib/observa-data";
-import { funcoesAbaixoDeShows, resumoShows, showsPorHabitante, temShows } from "@/lib/shows";
+import {
+  funcoesAbaixoDeShows,
+  pesoNaSaude,
+  resumoShows,
+  showsPorHabitante,
+  temShows,
+} from "@/lib/shows";
 
 export const Route = createFileRoute("/shows")({
   head: () => ({
@@ -27,7 +33,7 @@ export const Route = createFileRoute("/shows")({
       {
         name: "description",
         content:
-          "Contratações de shows e artistas publicadas pelas prefeituras no PNCP, comparadas com o gasto em saúde, educação, assistência social e saneamento.",
+          "Contratações de shows e artistas publicadas pelas prefeituras no PNCP, comparadas com o gasto em saúde, educação, assistência social e cultura.",
       },
     ],
   }),
@@ -71,6 +77,18 @@ function ShowsPage() {
     }
     return map;
   }, [despesas, recorte]);
+  const peso = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const m of recorte) {
+      const p = pesoNaSaude(m.shows ?? 0, despesas.get(m.id) ?? {});
+      if (p !== null) map.set(m.id, p);
+    }
+    return map;
+  }, [despesas, recorte]);
+  const acimaDaAssistencia = useMemo(
+    () => [...abaixo.values()].filter((f) => f.includes("Assistência Social")).length,
+    [abaixo],
+  );
 
   const colunasBase: ColunaMunicipio[] = [
     { titulo: "Shows no ano", alinhar: "direita", valor: (m) => mi(m.shows ?? 0) },
@@ -81,27 +99,20 @@ function ShowsPage() {
     { rotulo: string; explicacao: string; linhas: Municipio[]; colunas: ColunaMunicipio[] }
   > = {
     comparacao: {
-      rotulo: "Gastou mais com show do que com…",
+      rotulo: "Comparado com saúde",
       explicacao:
-        "Cidades em que os shows contratados no ano custaram mais do que tudo o que a prefeitura gastou em alguma área inteira do orçamento (despesa empenhada na DCA).",
+        "Quanto os shows do ano representam do que a prefeitura gastou com saúde (despesa empenhada na DCA). A última coluna mostra as áreas inteiras do orçamento que custaram menos do que a festa.",
       linhas: recorte
-        .filter((m) => abaixo.has(m.id))
-        .sort(
-          (a, b) =>
-            (abaixo.get(b.id)?.length ?? 0) - (abaixo.get(a.id)?.length ?? 0) ||
-            (b.shows ?? 0) - (a.shows ?? 0),
-        ),
+        .filter((m) => peso.has(m.id))
+        .sort((a, b) => (peso.get(b.id) ?? 0) - (peso.get(a.id) ?? 0)),
       colunas: [
         colunasBase[0],
-        { titulo: "Gastou menos com", valor: (m) => abaixo.get(m.id)?.join(", ") },
         {
           titulo: "Shows / saúde",
           alinhar: "direita",
-          valor: (m) => {
-            const saude = despesas.get(m.id)?.["Saúde"];
-            return saude ? pct(((m.shows ?? 0) / saude) * 100) : "—";
-          },
+          valor: (m) => pct(peso.get(m.id) ?? 0),
         },
+        { titulo: "Gastou menos com", valor: (m) => abaixo.get(m.id)?.join(", ") ?? "—" },
       ],
     },
     total: {
@@ -160,7 +171,8 @@ function ShowsPage() {
             <p className="flex gap-2 text-sm text-muted-foreground">
               <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               Só entram contratos que a prefeitura publicou no PNCP. Cidades com até 20 mil
-              habitantes têm até 2027 para publicar tudo lá, então o total real é maior.
+              habitantes têm até 2027 para publicar tudo lá, então o total real é maior. Contratos
+              acima de R$ 5 milhões ficam fora da soma: quase sempre o valor foi digitado errado.
             </p>
             <Select value={uf} onValueChange={setUf}>
               <SelectTrigger className="h-10 w-full md:w-44" aria-label="Filtrar por estado">
@@ -190,9 +202,9 @@ function ShowsPage() {
               icon={Ticket}
             />
             <KpiCard
-              label="Gastaram mais com show do que com uma área inteira"
-              value={formatNum(abaixo.size)}
-              hint="saúde, educação, assistência, infraestrutura, transporte ou cultura"
+              label="Gastaram mais com show do que com assistência social"
+              value={formatNum(acimaDaAssistencia)}
+              hint={`${formatNum(abaixo.size)} passaram de assistência social ou do orçamento inteiro de cultura`}
               icon={Users}
             />
           </div>

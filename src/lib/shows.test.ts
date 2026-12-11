@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { funcoesAbaixoDeShows, linkPncp, resumoShows, showsPorHabitante } from "@/lib/shows";
+import {
+  funcoesAbaixoDeShows,
+  linkPncp,
+  pesoNaSaude,
+  resumoShows,
+  showsPorHabitante,
+} from "@/lib/shows";
 
 describe("shows", () => {
   it("compara com as funções da DCA", () => {
     expect(
       funcoesAbaixoDeShows(2, { Saúde: 30, Educação: 40, "Assistência Social": 1.5, Cultura: 0 }),
     ).toEqual(["Assistência Social"]);
+    expect(funcoesAbaixoDeShows(2, { Transporte: 1 })).toEqual([]);
+  });
+
+  it("calcula o peso frente à saúde", () => {
+    expect(pesoNaSaude(5, { Saúde: 20 })).toBe(25);
+    expect(pesoNaSaude(5, {})).toBeNull();
   });
 
   it("resume e divide por habitante", () => {

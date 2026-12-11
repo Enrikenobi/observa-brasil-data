@@ -34,6 +34,13 @@ SHOW_RE = re.compile(
 # Inexigibilidade art. 74, II também cobre palestrantes, peças e oficinas: o filtro de show fica
 # para separar shows de outras contratações artísticas quando o objeto não diz nada de música.
 NAO_SHOW_RE = re.compile(r"\b(palestra|palestrante|curso|oficina|capacita[cç][aã]o|treinamento|livro|software)\b", re.I)
+# Fora sempre, mesmo com a palavra "show": obra de arte e patrocínio de evento ("Boat Show").
+FORA_RE = re.compile(r"\b(artista pl[aá]stic\w*|monumento|busto|escultur\w*|est[aá]tua|patroc[ií]nio)", re.I)
+
+# Cachê de uma atração nacional fica em torno de R$ 1,5 mi. Acima de R$ 5 mi num só contrato o
+# valor quase sempre foi digitado errado no PNCP (ex.: R$ 150 mi por um show); fica listado,
+# marcado, e fora das somas.
+VALOR_MAX_CONTRATO = 5_000_000
 
 
 def _get(path: str, params: dict) -> dict:
@@ -77,6 +84,8 @@ def eh_show(item: dict) -> bool:
         return False
     objeto = item.get("objetoCompra") or ""
     amparo = (item.get("amparoLegal") or {}).get("codigo")
+    if FORA_RE.search(objeto):
+        return False
     if NAO_SHOW_RE.search(objeto) and not re.search(r"\bshows?\b", objeto, re.I):
         return False
     return (amparo == AMPARO_ARTISTA and bool(SHOW_RE.search(objeto))) or bool(re.search(r"\bshows?\b", objeto, re.I))
@@ -96,6 +105,19 @@ def resumo_item(item: dict) -> dict:
         "orgao": (item.get("orgaoEntidade") or {}).get("razaoSocial"),
         "pncp": item.get("numeroControlePNCP"),
     }
+
+
+def revisar(contratos: list[dict]) -> list[dict]:
+    """Aplica as regras atuais a contratos já guardados: tira o que não é show e marca valor fora do padrão."""
+    out = []
+    for c in contratos:
+        if FORA_RE.search(c.get("objeto") or ""):
+            continue
+        c = {k: v for k, v in c.items() if k != "suspeito"}
+        if c["valor"] > VALOR_MAX_CONTRATO:
+            c["suspeito"] = True
+        out.append(c)
+    return out
 
 
 def build_shows_uf(uf: str, anos: list[int], cache: dict[str, dict] | None = None, *, ate: date | None = None) -> dict:
@@ -126,14 +148,16 @@ def build_shows_uf(uf: str, anos: list[int], cache: dict[str, dict] | None = Non
                     continue
                 municipios.setdefault(str(codigo), []).append(resumo_item(item))
         log.info("PNCP %s %s: %d inexigibilidades lidas até agora", uf, ano, buscados)
-    for contratos in municipios.values():
-        contratos.sort(key=lambda c: (c["data"], -c["valor"]))
+    for codigo in list(municipios):
+        municipios[codigo] = sorted(revisar(municipios[codigo]), key=lambda c: (c["data"], -c["valor"]))
     return {"uf": uf, "anos": anos, "municipios": municipios}
 
 
 def totais_por_ano(contratos: list[dict]) -> dict[int, dict]:
     out: dict[int, dict] = {}
     for c in contratos:
+        if c.get("suspeito"):
+            continue
         ano = int(c["data"][:4])
         t = out.setdefault(ano, {"valor": 0.0, "quantidade": 0})
         t["valor"] = round(t["valor"] + c["valor"], 2)

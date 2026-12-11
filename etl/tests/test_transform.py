@@ -393,6 +393,19 @@ class PncpShowsTest(unittest.TestCase):
         self.assertFalse(pncp.eh_show(self.item("Show musical", esfera="F")))
         self.assertFalse(pncp.eh_show(self.item("Palestra com artista sobre gestão")))
         self.assertFalse(pncp.eh_show(self.item("Aquisição de livros", amparo=6)))
+        self.assertFalse(pncp.eh_show(self.item("Contratação de artista plástico para confecção de busto")))
+        self.assertFalse(pncp.eh_show(self.item("Patrocínio institucional ao Boat Show 2026", amparo=50)))
+
+    def test_valor_fora_do_padrao_fica_fora_da_soma(self):
+        from observa_etl import pncp
+        contratos = pncp.revisar([
+            {"data": "2025-10-14", "valor": 150_000_000.0, "objeto": "Show da atração FLAY"},
+            {"data": "2025-10-15", "valor": 700_000.0, "objeto": "Show da banda Z"},
+            {"data": "2025-10-16", "valor": 50_000.0, "objeto": "Escultura da santa, artista plástico"},
+        ])
+        self.assertEqual(len(contratos), 2)
+        self.assertTrue(contratos[0]["suspeito"])
+        self.assertEqual(pncp.totais_por_ano(contratos), {2025: {"valor": 700_000.0, "quantidade": 1}})
 
     def test_build_shows_uf_e_publicacao(self):
         from datetime import date

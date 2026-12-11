@@ -765,7 +765,7 @@ def build_publicacao(base: dict, partes: list[dict], *, anterior: Path | None = 
         indice["metadata"]["emendasAno"] = ano_emendas
     if shows is not None:
         indice["metadata"]["fontes"].append("pncp")
-        indice["fontesDados"].append({"id": "pncp", "nome": "PNCP (contratações de shows)", "orgao": "Ministério da Gestão", "periodicidade": "Diária", "ultimaAtualizacao": hoje})
+        indice["fontesDados"].append({"id": "pncp", "nome": "PNCP (contratações de shows)", "orgao": "Ministério da Gestão", "periodicidade": "Mensal", "ultimaAtualizacao": hoje})
     estados = None
     if base.get("estados") and not so_exercicio:
         estados = build_estados_publicacao(base, estados_parte, resumos, sem_dados, anterior=anterior)
@@ -808,6 +808,8 @@ def juntar_shows(partes_shows: list[dict], ufs: list[str], anterior: Path | None
     for uf in ufs:
         if uf not in por_uf and anterior and (anterior / "shows" / f"{uf}.json").exists():
             por_uf[uf] = read_json(anterior / "shows" / f"{uf}.json")
+    for p in por_uf.values():
+        p["municipios"] = {c: r for c, r in ((c, pncp.revisar(r)) for c, r in p.get("municipios", {}).items()) if r}
     shows = {codigo: contratos for p in por_uf.values() for codigo, contratos in p.get("municipios", {}).items()}
     return shows, por_uf
 

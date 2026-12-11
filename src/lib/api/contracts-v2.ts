@@ -126,6 +126,8 @@ export const showContratoSchema = z.object({
   objeto: z.string(),
   orgao: z.string().nullable().optional(),
   pncp: z.string().nullable().optional(),
+  /** Valor acima de R$ 5 mi num só contrato: provável erro de digitação, fora das somas. */
+  suspeito: z.boolean().optional(),
 });
 export const showsMunicipioSchema = z.object({
   totais: z.array(

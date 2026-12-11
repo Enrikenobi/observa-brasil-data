@@ -57,7 +57,14 @@ export function ShowsCard({
                 return (
                   <li key={`${c.pncp}-${c.data}`} className="flex flex-col gap-0.5 py-2 text-sm">
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-numeric font-bold">{formatReais(c.valor)}</span>
+                      <span className="font-numeric font-bold">
+                        {formatReais(c.valor)}
+                        {c.suspeito && (
+                          <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+                            valor fora do padrão, fora da soma
+                          </span>
+                        )}
+                      </span>
                       <span className="text-xs text-muted-foreground">
                         {c.data.split("-").reverse().join("/")}
                       </span>
