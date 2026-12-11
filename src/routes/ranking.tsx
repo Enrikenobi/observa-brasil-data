@@ -47,18 +47,37 @@ function RankingPage() {
   const { data: municipios, error, isLoading, retry, source } = useMunicipiosData();
   const receitasByMunicipio = useReceitasByMunicipio();
 
+  const allAnalytics = useMemo(
+    () =>
+      municipios.map((municipio) => ({
+        municipio,
+        analytics: getMunicipioAnalytics(municipio, { receitasByMunicipio }),
+      })),
+    [municipios, receitasByMunicipio],
+  );
+  // Indicador sem dado em nenhuma cidade (score, educação, saúde e eficiência nos dados reais,
+  // que ainda não têm fonte oficial) sai da lista em vez de aparecer com número inventado.
+  const availableMetrics = useMemo(() => {
+    const list = rankingMetrics.filter((metric) =>
+      allAnalytics.some(
+        ({ municipio, analytics }) =>
+          getRankingMetricValue(municipio, analytics, metric.key) !== null,
+      ),
+    );
+    return list.length ? list : [...rankingMetrics];
+  }, [allAnalytics]);
+  const activeMetric = availableMetrics.find((metric) => metric.key === ind) ?? availableMetrics[0];
+  const metricKey = activeMetric.key;
+  const temScore = allAnalytics.some(({ analytics }) => analytics.score !== null);
+
   const rankingRows = useMemo(() => {
-    return municipios
-      .map((municipio) => {
-        const analytics = getMunicipioAnalytics(municipio, { receitasByMunicipio });
-        return {
-          municipio,
-          analytics,
-          value: getRankingMetricValue(municipio, analytics, ind),
-        };
-      })
+    return allAnalytics
+      .map((row) => ({
+        ...row,
+        value: getRankingMetricValue(row.municipio, row.analytics, metricKey),
+      }))
       .filter((row): row is typeof row & { value: number } => row.value !== null);
-  }, [ind, municipios, receitasByMunicipio]);
+  }, [allAnalytics, metricKey]);
 
   const ufs = Array.from(new Set(municipios.map((m) => m.uf))).sort();
   const regioes = Array.from(new Set(rankingRows.map((row) => row.analytics.regiao))).sort();
@@ -73,13 +92,11 @@ function RankingPage() {
       .slice(0, 30);
   }, [rankingRows, regiao, scope, uf]);
 
-  const activeMetric = rankingMetrics.find((metric) => metric.key === ind) ?? rankingMetrics[0];
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Ranking"
-        description="Classificação dos municípios por score, indicadores fiscais, sociais e dependência de transferências."
+        description="Classificação dos municípios por indicadores fiscais, transparência e dependência de transferências."
         actions={
           <>
             <Select value={scope} onValueChange={(v) => setScope(v as RankingScope)}>
@@ -122,12 +139,12 @@ function RankingPage() {
                 </SelectContent>
               </Select>
             )}
-            <Select value={ind} onValueChange={(v) => setInd(v as RankingMetricKey)}>
+            <Select value={metricKey} onValueChange={(v) => setInd(v as RankingMetricKey)}>
               <SelectTrigger className="h-9 w-56">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {rankingMetrics.map((i) => (
+                {availableMetrics.map((i) => (
                   <SelectItem key={i.key} value={i.key}>
                     {i.label}
                   </SelectItem>
@@ -207,7 +224,9 @@ function RankingPage() {
                     <TableHead className="text-xs">Região</TableHead>
                     <TableHead className="text-xs">Porte</TableHead>
                     <TableHead className="text-xs text-right">{activeMetric.label}</TableHead>
-                    <TableHead className="text-xs text-right">Score</TableHead>
+                    {temScore && metricKey !== "score" && (
+                      <TableHead className="text-xs text-right">Score</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -235,9 +254,11 @@ function RankingPage() {
                       <TableCell className="text-right tabular-nums font-medium">
                         {formatRankingMetricValue(row.value, activeMetric)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums font-medium">
-                        {row.analytics.score}
-                      </TableCell>
+                      {temScore && metricKey !== "score" && (
+                        <TableCell className="text-right tabular-nums font-medium">
+                          {row.analytics.score ?? "—"}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

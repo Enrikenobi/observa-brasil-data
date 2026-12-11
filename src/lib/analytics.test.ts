@@ -35,6 +35,24 @@ describe("analytics com snapshot de dados públicos", () => {
     expect(analytics.alerts.map((alert) => alert.id)).toContain("2304400-transparencia");
   });
 
+  it("não inventa score, educação, saúde nem PIB para município real", () => {
+    const analytics = getMunicipioAnalytics({ ...real, pib: null, pibPerCapita: null });
+
+    expect(analytics.score).toBeNull();
+    expect(analytics.scoreBreakdown.educacao).toBeNull();
+    expect(analytics.scoreBreakdown.saude).toBeNull();
+    expect(analytics.scoreBreakdown.infraestrutura).toBeNull();
+    expect(analytics.scoreBreakdown.transparencia).toBe(40);
+    expect(analytics.pib).toBeNull();
+    expect(analytics.pibPerCapita).toBeNull();
+    expect(analytics.alerts.map((alert) => alert.id)).not.toContain("2304400-score");
+
+    const [regiao] = getRegionalAnalytics([real]);
+    expect(regiao.score).toBeNull();
+    expect(regiao.educacao).toBeNull();
+    expect(regiao.saude).toBeNull();
+  });
+
   it("calcula dependência fiscal a partir das receitas reais informadas", () => {
     const analytics = getMunicipioAnalytics(real, {
       receitas: [

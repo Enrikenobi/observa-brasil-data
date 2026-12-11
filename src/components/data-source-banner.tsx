@@ -3,38 +3,15 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useObservaDataSource } from "@/hooks/use-observa-data";
 
-// Aviso global sempre que os números exibidos não vêm da API real.
+// Aviso global quando os números exibidos não vêm dos dados reais (mock ou falha ao carregar).
 // Evita que dados fictícios sejam confundidos com dados oficiais.
 export function DataSourceBanner() {
   const { retry, source } = useObservaDataSource();
 
-  if (source.kind === "api") {
-    // O snapshot do ETL lista em metadata.camposSimulados o que ainda não tem
-    // fonte oficial. Remover este aviso só quando essa lista ficar vazia.
-    const simulated = source.simulatedFields;
-    if (simulated && simulated.length === 0) return null;
-    const texto = simulated
-      ? `População, PIB, receitas, despesas e FPM vêm do IBGE, do SICONFI e do Tesouro${
-          source.fiscalYear ? ` (exercício ${source.fiscalYear})` : ""
-        }. Ainda sem fonte oficial, simulados ou ausentes: ${simulated.join(", ")}.`
-      : "Receitas, despesas e contratos vêm da API. PIB, indicadores sociais, score e alertas derivados ainda são simulados e não devem ser usados em análises.";
-    return (
-      <div
-        role="status"
-        className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 py-2 text-xs text-warning-ink px-[max(1rem,calc((100%_-_1400px)/2_+_1rem))] md:px-[max(1.5rem,calc((100%_-_1400px)/2_+_1.5rem))] lg:px-[max(2.5rem,calc((100%_-_1400px)/2_+_2.5rem))]"
-      >
-        <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
-        <span className="hidden flex-1 md:inline">{texto}</span>
-        {/* No celular o aviso completo ocupava um quarto da tela: vira uma linha que abre. */}
-        <details className="flex-1 md:hidden">
-          <summary className="cursor-pointer py-1 marker:text-warning-ink">
-            Dados oficiais, com alguns indicadores ainda simulados
-          </summary>
-          <p className="pb-1 pt-0.5">{texto}</p>
-        </details>
-      </div>
-    );
-  }
+  // Dados reais: o site só mostra números de fontes oficiais. O que ainda não tem fonte
+  // (metadata.camposSimulados) aparece como "sem dado" na própria tela e é listado na
+  // Metodologia, então não há aviso global.
+  if (source.kind === "api") return null;
 
   if (source.isPending) {
     return (

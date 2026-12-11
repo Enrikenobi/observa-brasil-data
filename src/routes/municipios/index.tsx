@@ -59,6 +59,9 @@ function MunicipiosPage() {
     visiveis,
     setPagina,
   } = usePaginacao(filtered, POR_PAGINA);
+  // Municípios reais (código IBGE) não têm IDH nem score com fonte oficial ainda.
+  const temIdh = visiveis.some((m) => m.idh !== null);
+  const temScore = visiveis.some((m) => !m.codigoIbge);
 
   return (
     <div className="flex flex-col gap-6">
@@ -141,6 +144,7 @@ function MunicipiosPage() {
 
       {!isLoading && !error && filtered.length > 0 && (
         <Card className="overflow-hidden p-0">
+          {/* IDH e score ainda não têm fonte oficial nos dados reais: a coluna só aparece com dado. */}
           <ul className="divide-y divide-border md:hidden">
             {visiveis.map((m) => {
               const analytics = getMunicipioAnalytics(m, { receitasByMunicipio });
@@ -171,7 +175,7 @@ function MunicipiosPage() {
                     <span>{formatNum(m.populacao)} hab.</span>
                     <span>Receita {formatMilhoes(m.receita)}</span>
                     <span>Despesa {formatMilhoes(m.despesa)}</span>
-                    <span>Score {analytics.score}</span>
+                    {analytics.score !== null && <span>Score {analytics.score}</span>}
                   </div>
                 </li>
               );
@@ -184,11 +188,11 @@ function MunicipiosPage() {
                   <TableHead className="text-xs">Município</TableHead>
                   <TableHead className="text-xs">UF</TableHead>
                   <TableHead className="text-xs text-right">População</TableHead>
-                  <TableHead className="text-xs text-right">IDH</TableHead>
+                  {temIdh && <TableHead className="text-xs text-right">IDH</TableHead>}
                   <TableHead className="text-xs text-right">Receita (R$ mi)</TableHead>
                   <TableHead className="text-xs text-right">Despesa (R$ mi)</TableHead>
                   <TableHead className="text-xs">Porte</TableHead>
-                  <TableHead className="text-xs text-right">Score</TableHead>
+                  {temScore && <TableHead className="text-xs text-right">Score</TableHead>}
                   <TableHead className="text-xs">Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -210,9 +214,11 @@ function MunicipiosPage() {
                       <TableCell className="text-right tabular-nums">
                         {formatNum(m.populacao)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {m.idh === null ? "—" : m.idh.toFixed(3)}
-                      </TableCell>
+                      {temIdh && (
+                        <TableCell className="text-right tabular-nums">
+                          {m.idh === null ? "—" : m.idh.toFixed(3)}
+                        </TableCell>
+                      )}
                       <TableCell className="text-right tabular-nums">
                         {formatBRL(m.receita)}
                       </TableCell>
@@ -220,9 +226,11 @@ function MunicipiosPage() {
                         {formatBRL(m.despesa)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{m.porte}</TableCell>
-                      <TableCell className="text-right tabular-nums font-medium">
-                        {analytics.score}
-                      </TableCell>
+                      {temScore && (
+                        <TableCell className="text-right tabular-nums font-medium">
+                          {analytics.score ?? "—"}
+                        </TableCell>
+                      )}
                       <TableCell>
                         <SeverityBadge
                           level={

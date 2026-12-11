@@ -89,14 +89,16 @@ function MetricRow({ label, value }: { label: string; value: string | number }) 
   );
 }
 
-function ScoreBar({ label, value }: { label: string; value: number }) {
+function ScoreBar({ label, value }: { label: string; value: number | null }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-3 text-xs">
         <span className="font-medium text-muted-foreground">{label}</span>
-        <span className="tabular-nums text-foreground">{Math.round(value)}</span>
+        <span className="tabular-nums text-foreground">
+          {value === null ? "Sem dado" : Math.round(value)}
+        </span>
       </div>
-      <Progress value={value} />
+      <Progress value={value ?? 0} />
     </div>
   );
 }
@@ -225,7 +227,7 @@ function MunicipioProfilePage() {
     );
   }
 
-  const scoreLabel = getScoreLabel(analytics.score);
+  const scoreLabel = analytics.score === null ? null : getScoreLabel(analytics.score);
   const receitaPropriaPct = Math.round(analytics.autossuficiencia * 100);
   // Com as contas da fase 2, a dependência vem das fontes da receita (União, estado e Fundeb).
   const dependenciaPct = Math.round(contas?.dependencia ?? analytics.dependenciaFiscal * 100);
@@ -270,7 +272,7 @@ function MunicipioProfilePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={municipio.nome}
-        description={`${municipio.uf} · ${analytics.regiao} · Perfil analítico municipal com score, finanças, indicadores sociais e alertas.`}
+        description={`${municipio.uf} · ${analytics.regiao} · Perfil do município com contas, quem financia, indicadores sociais e alertas.`}
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/municipios">
@@ -284,12 +286,22 @@ function MunicipioProfilePage() {
       <DataFreshness source={source} onRetry={retry} />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <KpiCard
-          label="Score Municipal"
-          value={`${analytics.score}`}
-          hint={scoreLabel}
-          icon={Trophy}
-        />
+        {analytics.score === null ? (
+          // Dados reais: o score ainda depende de indicadores sem fonte oficial (IDEB, vacinação).
+          <KpiCard
+            label="Receita por habitante"
+            value={formatBRL(municipio.receitaPerCapita)}
+            hint="o que a prefeitura arrecadou por morador"
+            icon={Trophy}
+          />
+        ) : (
+          <KpiCard
+            label="Score Municipal"
+            value={`${analytics.score}`}
+            hint={scoreLabel ?? undefined}
+            icon={Trophy}
+          />
+        )}
         <KpiCard
           label="Dependência fiscal"
           value={`${dependenciaPct}%`}
@@ -355,9 +367,14 @@ function MunicipioProfilePage() {
               <MetricRow label="Porte" value={municipio.porte} />
               <MetricRow
                 label={municipio.pibAno ? `PIB (IBGE ${municipio.pibAno}, R$ mi)` : "PIB estimado"}
-                value={formatBRL(analytics.pib)}
+                value={analytics.pib === null ? "Sem dado" : formatBRL(analytics.pib)}
               />
-              <MetricRow label="PIB per capita" value={formatBRL(analytics.pibPerCapita)} />
+              <MetricRow
+                label="PIB per capita"
+                value={
+                  analytics.pibPerCapita === null ? "Sem dado" : formatBRL(analytics.pibPerCapita)
+                }
+              />
             </div>
 
             <div>
@@ -392,31 +409,49 @@ function MunicipioProfilePage() {
           </div>
         </Card>
 
-        <ChartCard
-          title="Composição do score"
-          description="Peso inicial: educação, saúde, gestão fiscal, infraestrutura e transparência"
-        >
-          <div className="space-y-4">
-            <div className="flex items-end justify-between">
-              <div>
-                <div className="font-numeric text-5xl font-semibold tabular-nums text-primary">
-                  {analytics.score}
-                </div>
-                <div className="text-sm text-muted-foreground">{scoreLabel}</div>
-              </div>
-              <SeverityBadge
-                level={
-                  analytics.score < 50 ? "Crítico" : analytics.score < 65 ? "Atenção" : "Saudável"
-                }
+        {analytics.score === null ? (
+          <ChartCard title="Score municipal" description="Ainda não calculado com dados oficiais">
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                O score junta educação, saúde, gestão fiscal, infraestrutura e transparência.
+                Educação e saúde ainda não têm indicador oficial integrado para todas as cidades,
+                então preferimos não mostrar uma nota inventada. Por enquanto, só as partes que já
+                vêm de dados oficiais:
+              </p>
+              <ScoreBar label="Gestão fiscal" value={analytics.scoreBreakdown.gestaoFiscal} />
+              <ScoreBar
+                label="Pontualidade no SICONFI"
+                value={analytics.scoreBreakdown.transparencia}
               />
             </div>
-            <ScoreBar label="Educação" value={analytics.scoreBreakdown.educacao} />
-            <ScoreBar label="Saúde" value={analytics.scoreBreakdown.saude} />
-            <ScoreBar label="Gestão fiscal" value={analytics.scoreBreakdown.gestaoFiscal} />
-            <ScoreBar label="Infraestrutura" value={analytics.scoreBreakdown.infraestrutura} />
-            <ScoreBar label="Transparência" value={analytics.scoreBreakdown.transparencia} />
-          </div>
-        </ChartCard>
+          </ChartCard>
+        ) : (
+          <ChartCard
+            title="Composição do score"
+            description="Peso inicial: educação, saúde, gestão fiscal, infraestrutura e transparência"
+          >
+            <div className="space-y-4">
+              <div className="flex items-end justify-between">
+                <div>
+                  <div className="font-numeric text-5xl font-semibold tabular-nums text-primary">
+                    {analytics.score}
+                  </div>
+                  <div className="text-sm text-muted-foreground">{scoreLabel}</div>
+                </div>
+                <SeverityBadge
+                  level={
+                    analytics.score < 50 ? "Crítico" : analytics.score < 65 ? "Atenção" : "Saudável"
+                  }
+                />
+              </div>
+              <ScoreBar label="Educação" value={analytics.scoreBreakdown.educacao} />
+              <ScoreBar label="Saúde" value={analytics.scoreBreakdown.saude} />
+              <ScoreBar label="Gestão fiscal" value={analytics.scoreBreakdown.gestaoFiscal} />
+              <ScoreBar label="Infraestrutura" value={analytics.scoreBreakdown.infraestrutura} />
+              <ScoreBar label="Transparência" value={analytics.scoreBreakdown.transparencia} />
+            </div>
+          </ChartCard>
+        )}
       </div>
 
       <ChartCard

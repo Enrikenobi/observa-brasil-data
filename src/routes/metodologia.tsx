@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { useFontesDadosData } from "@/hooks/use-observa-data";
+import { useFontesDadosData, useObservaDataSource } from "@/hooks/use-observa-data";
 
 export const Route = createFileRoute("/metodologia")({
   head: () => ({
@@ -90,6 +90,11 @@ function FormulaCard({
 
 function MetodologiaPage() {
   const fontesDados = useFontesDadosData();
+  const { source } = useObservaDataSource();
+  const dadosReais = source.kind === "api";
+  // Lista do ETL (metadata.camposSimulados): o que ainda não tem fonte oficial e por isso aparece
+  // como "sem dado" no site, nunca com número estimado.
+  const semFonte = source.kind === "api" ? (source.simulatedFields ?? []) : [];
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -190,8 +195,9 @@ function MetodologiaPage() {
             </div>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               O score combina dimensões fiscais, sociais e de transparência em uma escala de 0 a
-              100. Os pesos são iniciais e deverão ser versionados quando a API real entrar em
-              produção.
+              100. Os pesos são iniciais e deverão ser versionados.
+              {dadosReais &&
+                " Com os dados reais ele ainda não é calculado: educação e saúde não têm indicador oficial integrado para todas as cidades, e o site prefere não mostrar uma nota estimada."}
             </p>
             <div className="mt-5 grid gap-3 md:grid-cols-5">
               {scoreWeights.map((item) => (
@@ -266,17 +272,32 @@ function MetodologiaPage() {
 
           <Card className="p-4">
             <div className="text-xs uppercase tracking-wider text-muted-foreground">Versão</div>
-            <div className="mt-1 font-display text-lg font-semibold">v1.0 · demonstração</div>
-            <div className="mt-1 text-xs text-muted-foreground">Última revisão: 02/06/2026</div>
+            <div className="mt-1 font-display text-lg font-semibold">
+              {dadosReais ? "Dados públicos oficiais" : "v1.0 · demonstração"}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {dadosReais
+                ? `Dados atualizados em ${source.updatedAt.split("-").reverse().join("/")}`
+                : "Última revisão: 02/06/2026"}
+            </div>
           </Card>
 
           <Card className="p-4">
             <div className="text-xs uppercase tracking-wider text-muted-foreground">Limitações</div>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Os valores atuais são fictícios e determinísticos. Em produção, cada indicador deverá
-              registrar fonte, competência, data de carga, qualidade e divergências entre bases
-              oficiais.
-            </p>
+            {dadosReais ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Todos os números vêm de fontes oficiais (IBGE, SICONFI, Tesouro, DATASUS, PNCP e
+                TSE).
+                {semFonte.length > 0 &&
+                  ` Ainda sem fonte oficial integrada, e por isso mostrados como "sem dado": ${semFonte.join(", ")}.`}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Os valores atuais são fictícios e determinísticos. Em produção, cada indicador
+                deverá registrar fonte, competência, data de carga, qualidade e divergências entre
+                bases oficiais.
+              </p>
+            )}
           </Card>
         </aside>
       </div>

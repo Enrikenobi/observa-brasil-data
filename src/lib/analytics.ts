@@ -18,18 +18,20 @@ export type GlobalAnalyticAlert = AnalyticAlert & {
   detectedAt: string;
 };
 
+// Nos municípios reais (com código IBGE), educação, saúde e infraestrutura ainda não têm fonte
+// oficial: ficam null em vez de um número inventado, e o score inteiro também.
 export type ScoreBreakdown = {
-  educacao: number;
-  saude: number;
+  educacao: number | null;
+  saude: number | null;
   gestaoFiscal: number;
-  infraestrutura: number;
-  transparencia: number;
+  infraestrutura: number | null;
+  transparencia: number | null;
 };
 
 export type MunicipioAnalytics = {
   regiao: string;
-  pib: number;
-  pibPerCapita: number;
+  pib: number | null;
+  pibPerCapita: number | null;
   receitaPropria: number;
   transferencias: number;
   fpm: number;
@@ -44,7 +46,8 @@ export type MunicipioAnalytics = {
   /** DATASUS, últimos 3 anos consolidados (null sem dado). */
   mortalidadeInfantil: number | null;
   coberturaVacinal: number | null;
-  score: number;
+  /** null nos dados reais: o score depende de indicadores que ainda não têm fonte. */
+  score: number | null;
   scoreBreakdown: ScoreBreakdown;
   alerts: AnalyticAlert[];
 };
@@ -62,11 +65,11 @@ export type GeoMetricKey =
 export type RegionalAnalytics = {
   regiao: string;
   municipios: number;
-  score: number;
+  score: number | null;
   dependenciaFiscal: number;
   autossuficiencia: number;
-  educacao: number;
-  saude: number;
+  educacao: number | null;
+  saude: number | null;
   eficiencia: number | null;
   transparencia: number | null;
   alertas: number;
@@ -216,7 +219,7 @@ function buildAlerts(municipio: Municipio, analytics: Omit<MunicipioAnalytics, "
     });
   }
 
-  if (analytics.score < 45) {
+  if (analytics.score !== null && analytics.score < 45) {
     alerts.push({
       id: `${municipio.id}-score`,
       title: "Score municipal crítico",
@@ -256,32 +259,45 @@ export function getMunicipioAnalytics(
     municipio.receitaPropria ?? Math.max(0, municipio.receita - transferencias);
   const transferRatio = clamp(transferencias / Math.max(municipio.receita, 1), 0, 0.9);
   const receitaPropriaRatio = clamp(receitaPropria / Math.max(municipio.receita, 1), 0.08, 0.92);
-  // PIB real (IBGE) quando o snapshot traz; senão, estimativa sintética do mock.
-  const pibPerCapita =
-    municipio.pibPerCapita ??
-    Math.round(municipio.receitaPerCapita * (7 + stableRatio(municipio.id, 23) * 8));
-  const pib = municipio.pib ?? Math.round((pibPerCapita * municipio.populacao) / 1_000_000);
-  const idh = municipio.idh ?? NEUTRAL_IDH;
-  const eficiencia = municipio.eficiencia ?? NEUTRAL_SCORE;
-  const educacao = clamp(idh * 100 + stableRatio(municipio.id, 31) * 8 - 4);
-  const saude = clamp(72 + stableRatio(municipio.id, 37) * 20 - fiscalPressure * 8);
+  // Município real (código IBGE): nada aqui pode sair de estimativa sintética. O que não tem
+  // fonte oficial fica null e a tela mostra "sem dado". As estimativas valem só para o mock.
+  const real = Boolean(municipio.codigoIbge);
   const gestaoFiscal = clamp(100 - Math.abs(1 - fiscalPressure) * 85 - transferRatio * 20);
-  const infraestrutura = clamp(45 + eficiencia * 0.45 + stableRatio(municipio.id, 41) * 15);
-  const transparencia = municipio.transparencia ?? NEUTRAL_SCORE;
-  const scoreBreakdown = {
-    educacao,
-    saude,
-    gestaoFiscal,
-    infraestrutura,
-    transparencia,
-  };
-  const score = Math.round(
-    scoreBreakdown.educacao * 0.3 +
-      scoreBreakdown.saude * 0.25 +
-      scoreBreakdown.gestaoFiscal * 0.2 +
-      scoreBreakdown.infraestrutura * 0.15 +
-      scoreBreakdown.transparencia * 0.1,
-  );
+  let pib: number | null;
+  let pibPerCapita: number | null;
+  let scoreBreakdown: ScoreBreakdown;
+  let score: number | null;
+  if (real) {
+    pibPerCapita = municipio.pibPerCapita ?? null;
+    pib = municipio.pib ?? null;
+    scoreBreakdown = {
+      educacao: null,
+      saude: null,
+      gestaoFiscal,
+      infraestrutura: null,
+      transparencia: municipio.transparencia,
+    };
+    score = null;
+  } else {
+    pibPerCapita =
+      municipio.pibPerCapita ??
+      Math.round(municipio.receitaPerCapita * (7 + stableRatio(municipio.id, 23) * 8));
+    pib = municipio.pib ?? Math.round((pibPerCapita * municipio.populacao) / 1_000_000);
+    const idh = municipio.idh ?? NEUTRAL_IDH;
+    const eficiencia = municipio.eficiencia ?? NEUTRAL_SCORE;
+    const educacao = clamp(idh * 100 + stableRatio(municipio.id, 31) * 8 - 4);
+    const saude = clamp(72 + stableRatio(municipio.id, 37) * 20 - fiscalPressure * 8);
+    const infraestrutura = clamp(45 + eficiencia * 0.45 + stableRatio(municipio.id, 41) * 15);
+    const transparencia = municipio.transparencia ?? NEUTRAL_SCORE;
+    scoreBreakdown = { educacao, saude, gestaoFiscal, infraestrutura, transparencia };
+    score = Math.round(
+      educacao * 0.3 +
+        saude * 0.25 +
+        gestaoFiscal * 0.2 +
+        infraestrutura * 0.15 +
+        transparencia * 0.1,
+    );
+  }
 
   const analyticsWithoutAlerts = {
     regiao: municipio.regiao ?? ufRegiao[municipio.uf] ?? "Não informada",
@@ -373,23 +389,19 @@ export function getRegionalAnalytics(
       return {
         regiao,
         municipios: rows.length,
-        score: Math.round(rows.reduce((sum, row) => sum + row.analytics.score, 0) / count),
+        score: averageOf(rows.map((row) => row.analytics.score)),
         dependenciaFiscal:
           rows.reduce((sum, row) => sum + row.analytics.dependenciaFiscal, 0) / count,
         autossuficiencia:
           rows.reduce((sum, row) => sum + row.analytics.autossuficiencia, 0) / count,
-        educacao: Math.round(
-          rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.educacao, 0) / count,
-        ),
-        saude: Math.round(
-          rows.reduce((sum, row) => sum + row.analytics.scoreBreakdown.saude, 0) / count,
-        ),
+        educacao: averageOf(rows.map((row) => row.analytics.scoreBreakdown.educacao)),
+        saude: averageOf(rows.map((row) => row.analytics.scoreBreakdown.saude)),
         eficiencia: averageOf(rows.map((row) => row.municipio.eficiencia)),
         transparencia: averageOf(rows.map((row) => row.municipio.transparencia)),
         alertas: rows.reduce((sum, row) => sum + row.analytics.alerts.length, 0),
       };
     })
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.regiao.localeCompare(b.regiao));
 }
 
 // null quando nenhum município da região tem o indicador (ex.: eficiência no snapshot real).

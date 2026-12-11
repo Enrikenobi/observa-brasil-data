@@ -50,7 +50,9 @@ COLUNAS_MUNICIPIO = [
 FONTES = ["propria", "uniao", "estado", "fundeb", "emprestimos", "outras"]
 SITE_URL = "https://observa-brasil-data.vercel.app"
 
-# Campos do contrato que ainda não têm fonte oficial integrada. O aviso da interface lê esta lista.
+# Campos do contrato que ainda não têm fonte oficial integrada. O site mostra "sem dado" para eles
+# (nunca um número estimado) e lista estes nomes na Metodologia. O nome da chave
+# (metadata.camposSimulados) ficou do tempo do mock e foi mantido por compatibilidade.
 CAMPOS_SIMULADOS = [
     "IDHM",
     "IDEB",
