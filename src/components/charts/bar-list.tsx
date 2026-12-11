@@ -42,9 +42,11 @@ export function BarList({
       {rows.map((item) => {
         const pct = top > 0 ? Math.max(0, (item.value / top) * 100) : 0;
         return (
-          <li key={item.label} className="grid gap-1">
+          <li key={item.label} className="grid grid-cols-[minmax(0,1fr)] gap-1">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate text-foreground">{item.label}</span>
+              <span className="line-clamp-2 min-w-0 break-words text-foreground" title={item.label}>
+                {item.label}
+              </span>
               <span className="font-numeric shrink-0 text-[0.8125rem] font-bold text-foreground">
                 {format(item.value)}
               </span>

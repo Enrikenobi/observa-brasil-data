@@ -14,7 +14,7 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
     dados.fornecedoresQtd,
   );
   return (
-    <Card className="flex flex-col gap-4 p-5 lg:col-span-2">
+    <Card className="flex min-w-0 flex-col gap-4 p-5 lg:col-span-2">
       <div className="flex flex-col gap-1">
         <h3 className="text-base font-semibold">Para quem a prefeitura pagou em {dados.ano}</h3>
         <p className="text-sm text-muted-foreground">
@@ -27,7 +27,8 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
           {frase}
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* min-w-0: sem ele, nome longo de fornecedor alarga a coluna e estoura a tela do celular. */}
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="flex flex-col gap-2">
           <h4 className="text-sm font-medium text-muted-foreground">Maiores fornecedores</h4>
           <BarList
@@ -50,19 +51,17 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
                   className="flex flex-col gap-0.5 py-2 text-sm"
                 >
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-numeric font-bold">
-                      {formatReais(c.valor)}
-                      {c.suspeito && (
-                        <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
-                          a conferir: desproporcional à receita, provável erro de digitação; fora da
-                          soma
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="font-numeric font-bold">{formatReais(c.valor)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                       {c.data.split("-").reverse().join("/")}
                     </span>
                   </div>
+                  {c.suspeito && (
+                    <span className="text-xs text-muted-foreground">
+                      A conferir: desproporcional à receita, provável erro de digitação; fora da
+                      soma
+                    </span>
+                  )}
                   <p className="font-medium">{c.fornecedor}</p>
                   <p className="line-clamp-2 text-muted-foreground">{c.objeto}</p>
                   {link && (
