@@ -1,0 +1,53 @@
+name: Contratos só no banco
+
+# Lê no PNCP os contratos de prefeituras de um ano e grava só no banco (Neon) da busca do site,
+# sem mexer nos arquivos publicados (que seguem com o ano escolhido no ETL principal).
+# Serve para o ano corrente, que ainda não fechou.
+on:
+  workflow_dispatch:
+    inputs:
+      ano:
+        description: "Ano dos contratos"
+        required: true
+      meses:
+        description: "Meses, em JSON (ex.: [1,2,3]). Padrão: o ano inteiro"
+        required: false
+        default: "[1,2,3,4,5,6,7,8,9,10,11,12]"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contratos-banco
+  cancel-in-progress: false
+
+jobs:
+  mes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        mes: ${{ fromJson(inputs.meses) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar psycopg
+        run: pip install --quiet "psycopg[binary]==3.2.*"
+
+      - name: PNCP contratos ${{ inputs.ano }}-${{ matrix.mes }}
+        working-directory: etl
+        run: python -m observa_etl contratos --ano ${{ inputs.ano }} --mes ${{ matrix.mes }} --out ../work/contratos-${{ matrix.mes }}.json --linhas ../work/linhas-${{ matrix.mes }}.jsonl.gz
+
+      - name: Carregar no banco
+        working-directory: etl
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ]; then echo "Sem NEON_DATABASE_URL"; exit 1; fi
+          python -m observa_etl banco --linhas ../work/linhas-${{ matrix.mes }}.jsonl.gz
