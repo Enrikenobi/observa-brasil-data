@@ -35,3 +35,9 @@ create table if not exists contratos (
 create index if not exists contratos_ibge_valor on contratos (ibge, ano, valor desc);
 create index if not exists contratos_fornecedor on contratos (fornecedor_ni, valor desc);
 create index if not exists contratos_busca on contratos using gin (busca);
+
+-- Papéis criados no console do Neon: observa_etl grava (ETL) e observa_site só lê (site).
+grant select, insert, update, delete on all tables in schema public to observa_etl;
+grant select on all tables in schema public to observa_site;
+alter default privileges in schema public grant select, insert, update, delete on tables to observa_etl;
+alter default privileges in schema public grant select on tables to observa_site;
