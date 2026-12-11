@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Paginacao, usePaginacao } from "@/components/paginacao";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -23,7 +23,25 @@ export type ColunaMunicipio = {
 
 const POR_PAGINA = 25;
 
-/** Tabela paginada de municípios com colunas livres. A lista já chega ordenada. */
+function NomeMunicipio({ m }: { m: Municipio }) {
+  return (
+    <>
+      <Link
+        to="/municipios/$id"
+        params={{ id: municipioPathParam(m) }}
+        className="text-primary underline-offset-4 hover:underline"
+      >
+        {m.nome}
+      </Link>
+      <span className="ml-1.5 text-xs text-muted-foreground">{m.uf}</span>
+    </>
+  );
+}
+
+/**
+ * Lista paginada de municípios com colunas livres. A lista já chega ordenada.
+ * No celular vira cartões (nome em cima, valores em pares rótulo/valor); a partir de md, tabela.
+ */
 export function TabelaMunicipios({
   linhas,
   colunas,
@@ -33,10 +51,7 @@ export function TabelaMunicipios({
   colunas: ColunaMunicipio[];
   vazio?: string;
 }) {
-  const [pagina, setPagina] = useState(1);
-  const total = Math.max(1, Math.ceil(linhas.length / POR_PAGINA));
-  const atual = Math.min(pagina, total);
-  const visiveis = linhas.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA);
+  const { atual, total, inicio, visiveis, setPagina } = usePaginacao(linhas, POR_PAGINA);
 
   if (!linhas.length) {
     return <Card className="p-6 text-sm text-muted-foreground">{vazio}</Card>;
@@ -44,7 +59,32 @@ export function TabelaMunicipios({
 
   return (
     <Card className="overflow-hidden p-0">
-      <div className="overflow-x-auto">
+      <ol className="divide-y divide-border md:hidden">
+        {visiveis.map((m, i) => (
+          <li key={m.id} className="flex flex-col gap-2 px-4 py-3">
+            <div className="flex items-baseline gap-2 text-[0.9375rem] font-medium">
+              <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
+                {inicio + i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <NomeMunicipio m={m} />
+              </span>
+              <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                {formatNum(m.populacao)} hab.
+              </span>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 pl-8 text-sm">
+              {colunas.map((c) => (
+                <div key={c.titulo} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{c.titulo}</dt>
+                  <dd className="tabular-nums">{c.valor(m)}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ol>
+      <div className="hidden overflow-x-auto md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -62,17 +102,10 @@ export function TabelaMunicipios({
             {visiveis.map((m, i) => (
               <TableRow key={m.id} className="hover:bg-muted/40">
                 <TableCell className="tabular-nums text-muted-foreground">
-                  {(atual - 1) * POR_PAGINA + i + 1}
+                  {inicio + i + 1}
                 </TableCell>
                 <TableCell className="font-medium">
-                  <Link
-                    to="/municipios/$id"
-                    params={{ id: municipioPathParam(m) }}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    {m.nome}
-                  </Link>
-                  <span className="ml-1.5 text-xs text-muted-foreground">{m.uf}</span>
+                  <NomeMunicipio m={m} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{formatNum(m.populacao)}</TableCell>
                 {colunas.map((c) => (
@@ -88,32 +121,7 @@ export function TabelaMunicipios({
           </TableBody>
         </Table>
       </div>
-      <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
-        <span>{formatNum(linhas.length)} municípios</span>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8"
-            disabled={atual <= 1}
-            onClick={() => setPagina(atual - 1)}
-          >
-            Anterior
-          </Button>
-          <span className="tabular-nums">
-            Página {atual} de {total}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8"
-            disabled={atual >= total}
-            onClick={() => setPagina(atual + 1)}
-          >
-            Próxima
-          </Button>
-        </div>
-      </div>
+      <Paginacao atual={atual} total={total} quantidade={linhas.length} onChange={setPagina} />
     </Card>
   );
 }

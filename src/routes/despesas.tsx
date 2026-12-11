@@ -232,55 +232,59 @@ function DespesasPage() {
       </div>
 
       <Card className="overflow-hidden p-0">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
-                Função
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
-                Participação
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
-                Valor
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
-                Classificação
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
-                Atenção
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {despesas.map((despesa) => {
-              const participation = totalDespesa
-                ? Math.round((despesa.valor / totalDespesa) * 100)
-                : 0;
-              const isSocial = socialFunctions.includes(despesa.funcao);
-              const isPressure = despesa.funcao === "Pessoal" && participation >= 45;
-              return (
-                <tr key={despesa.funcao} className="border-t border-border">
-                  <td className="px-4 py-3 font-medium">{despesa.funcao}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{participation}%</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatBRL(despesa.valor)}</td>
-                  <td className="px-4 py-3">
-                    <Badge variant="secondary" className="text-xs">
-                      {isSocial
-                        ? "Social"
-                        : despesa.funcao === "Pessoal"
-                          ? "Custeio"
-                          : "Operacional"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <SeverityBadge level={isPressure ? "Atenção" : "Saudável"} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-sm">
+            <thead className="bg-muted/40">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Função
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                  Participação
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                  Valor
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Classificação
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Atenção
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {despesas.map((despesa) => {
+                const participation = totalDespesa
+                  ? Math.round((despesa.valor / totalDespesa) * 100)
+                  : 0;
+                const isSocial = socialFunctions.includes(despesa.funcao);
+                const isPressure = despesa.funcao === "Pessoal" && participation >= 45;
+                return (
+                  <tr key={despesa.funcao} className="border-t border-border">
+                    <td className="px-4 py-3 font-medium">{despesa.funcao}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{participation}%</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatBRL(despesa.valor)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="secondary" className="text-xs">
+                        {isSocial
+                          ? "Social"
+                          : despesa.funcao === "Pessoal"
+                            ? "Custeio"
+                            : "Operacional"}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <SeverityBadge level={isPressure ? "Atenção" : "Saudável"} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <Card className="grid gap-3 p-4 md:grid-cols-3">

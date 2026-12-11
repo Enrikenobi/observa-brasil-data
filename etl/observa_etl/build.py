@@ -208,7 +208,8 @@ def fetch_rgf_resumo(codigo: str, ano: int, periodicidade: str, esfera: str = "M
 def dca_consistente(dca: dict[int, dict]) -> dict[int, dict]:
     """Descarta balanços entregues pela metade: receita zerada ou abaixo de 20% da mediana dos outros anos.
 
-    Ex.: Epitaciolândia/AC declarou R$ 132 de receita e R$ 18 mi de despesa na DCA 2025.
+    Ex.: Epitaciolândia/AC declarou R$ 132 de receita e R$ 18 mi de despesa na DCA 2025, e
+    Ronda Alta/RS R$ 20 mi de receita (contra R$ 66 mi em 2024) e R$ 62 mi de despesa.
     """
     def receita(d: dict) -> float:
         return d["receitas"]["total"]
@@ -217,7 +218,13 @@ def dca_consistente(dca: dict[int, dict]) -> dict[int, dict]:
     for ano, d in dca.items():
         outros = sorted(receita(v) for a, v in dca.items() if a != ano and receita(v) > 0)
         mediana = outros[len(outros) // 2] if outros else 0.0
-        if receita(d) <= 0 or (mediana and receita(d) < 0.2 * mediana):
+        # Receita muito abaixo do normal: abaixo de 20% da mediana, ou abaixo de 50% com a despesa
+        # passando de 1,5 vez a receita (sinal de linhas de receita faltando no balanço).
+        despesa = d["despesas"]["total"]
+        incompleta = mediana and (
+            receita(d) < 0.2 * mediana or (receita(d) < 0.5 * mediana and despesa > 1.5 * receita(d))
+        )
+        if receita(d) <= 0 or incompleta:
             log.warning("DCA %s descartada: receita %.2f contra mediana %.2f", ano, receita(d), mediana)
             continue
         out[ano] = d

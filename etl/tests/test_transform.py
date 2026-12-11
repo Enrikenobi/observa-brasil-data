@@ -312,13 +312,20 @@ class DcaConsistenteTest(unittest.TestCase):
     def test_descarta_balanco_pela_metade(self):
         from observa_etl.build import dca_consistente
 
-        def ano(receita):
-            return {"receitas": {"total": receita}}
+        def ano(receita, despesa=None):
+            return {"receitas": {"total": receita}, "despesas": {"total": despesa or receita}}
 
         dca = {2022: ano(67e6), 2023: ano(81e6), 2024: ano(101e6), 2025: ano(132.01)}
         with self.assertLogs("observa_etl", level="WARNING"):
             self.assertEqual(sorted(dca_consistente(dca)), [2022, 2023, 2024])
         self.assertEqual(sorted(dca_consistente({2024: ano(10e6), 2025: ano(9e6)})), [2024, 2025])
+        # Ronda Alta/RS: receita a 31% da mediana e despesa 3 vezes a receita.
+        ronda = {2022: ano(54e6), 2023: ano(66e6), 2024: ano(66e6), 2025: ano(20e6, 62e6)}
+        with self.assertLogs("observa_etl", level="WARNING"):
+            self.assertEqual(sorted(dca_consistente(ronda)), [2022, 2023, 2024])
+        # Queda real de receita com despesa ajustada continua valendo.
+        queda = {2023: ano(70e6), 2024: ano(100e6), 2025: ano(45e6, 50e6)}
+        self.assertEqual(sorted(dca_consistente(queda)), [2023, 2024, 2025])
 
 
 class TesouroDadosTest(unittest.TestCase):
