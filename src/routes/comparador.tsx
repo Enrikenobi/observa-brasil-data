@@ -140,38 +140,25 @@ function ComparadorPage() {
       );
   }, [a, b, c, contratosMunicipais, despesasMunicipais, municipios, receitasMunicipais]);
 
-  const radarData = [
-    {
-      axis: "Score",
-      A: selected[0]?.analytics.score ?? 0,
-      B: selected[1]?.analytics.score ?? 0,
-      C: selected[2]?.analytics.score ?? 0,
-    },
-    {
-      axis: "Fiscal",
-      A: selected[0]?.analytics.scoreBreakdown.gestaoFiscal ?? 0,
-      B: selected[1]?.analytics.scoreBreakdown.gestaoFiscal ?? 0,
-      C: selected[2]?.analytics.scoreBreakdown.gestaoFiscal ?? 0,
-    },
-    {
-      axis: "Educação",
-      A: selected[0]?.analytics.scoreBreakdown.educacao ?? 0,
-      B: selected[1]?.analytics.scoreBreakdown.educacao ?? 0,
-      C: selected[2]?.analytics.scoreBreakdown.educacao ?? 0,
-    },
-    {
-      axis: "Saúde",
-      A: selected[0]?.analytics.scoreBreakdown.saude ?? 0,
-      B: selected[1]?.analytics.scoreBreakdown.saude ?? 0,
-      C: selected[2]?.analytics.scoreBreakdown.saude ?? 0,
-    },
-    {
-      axis: "Transparência",
-      A: selected[0]?.municipio.transparencia ?? 0,
-      B: selected[1]?.municipio.transparencia ?? 0,
-      C: selected[2]?.municipio.transparencia ?? 0,
-    },
-  ];
+  // Eixo sem dado em todas as cidades escolhidas (ex.: educação e saúde nos dados reais, que
+  // ainda não têm fonte oficial) sai do gráfico em vez de virar zero.
+  const radarAxes: Array<{ axis: string; get: (col: (typeof selected)[number]) => number | null }> =
+    [
+      { axis: "Score", get: (col) => col.analytics.score },
+      { axis: "Fiscal", get: (col) => col.analytics.scoreBreakdown.gestaoFiscal },
+      { axis: "Autossuficiência", get: (col) => Math.round(col.analytics.autossuficiencia * 100) },
+      { axis: "Educação", get: (col) => col.analytics.scoreBreakdown.educacao },
+      { axis: "Saúde", get: (col) => col.analytics.scoreBreakdown.saude },
+      { axis: "Transparência", get: (col) => col.municipio.transparencia },
+    ];
+  const radarData = radarAxes
+    .filter(({ get }) => selected.some((col) => get(col) !== null))
+    .map(({ axis, get }) => ({
+      axis,
+      A: selected[0] ? get(selected[0]) : null,
+      B: selected[1] ? get(selected[1]) : null,
+      C: selected[2] ? get(selected[2]) : null,
+    }));
 
   const barData = selected.map((col) => ({
     municipio: `${col.municipio.nome}/${col.municipio.uf}`,
@@ -191,7 +178,9 @@ function ComparadorPage() {
     {
       label: "Score",
       get: (col: (typeof selected)[number]) =>
-        `${col.analytics.score} · ${getScoreLabel(col.analytics.score)}`,
+        col.analytics.score === null
+          ? "Ainda sem dado oficial"
+          : `${col.analytics.score} · ${getScoreLabel(col.analytics.score)}`,
     },
     {
       label: "Dependência fiscal",
@@ -222,7 +211,7 @@ function ComparadorPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Comparador"
-        description="Compare municípios por score, finanças, resultados sociais, alertas e contratos."
+        description="Compare municípios por finanças, dependência de repasses, alertas e contratos."
       />
 
       <DataFreshness source={source} onRetry={retry} />
@@ -281,9 +270,11 @@ function ComparadorPage() {
                       {col.analytics.regiao} · {col.municipio.porte}
                     </div>
                   </div>
-                  <Badge variant="secondary" className="tabular-nums">
-                    {col.analytics.score}
-                  </Badge>
+                  {col.analytics.score !== null && (
+                    <Badge variant="secondary" className="tabular-nums">
+                      {col.analytics.score}
+                    </Badge>
+                  )}
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <KpiCard
@@ -299,13 +290,15 @@ function ComparadorPage() {
                     icon={CircleDollarSign}
                   />
                 </div>
-                <div className="mt-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Score Municipal</span>
-                    <span className="font-medium tabular-nums">{col.analytics.score}</span>
+                {col.analytics.score !== null && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Score Municipal</span>
+                      <span className="font-medium tabular-nums">{col.analytics.score}</span>
+                    </div>
+                    <Progress value={col.analytics.score} />
                   </div>
-                  <Progress value={col.analytics.score} />
-                </div>
+                )}
                 <Button asChild variant="outline" size="sm" className="mt-4 w-full">
                   <Link to="/municipios/$id" params={{ id: municipioPathParam(col.municipio) }}>
                     Abrir perfil

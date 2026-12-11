@@ -121,7 +121,10 @@ export async function getObservaDomainData(
 
     return {
       data,
-      source: getApiDataSource(data.metadata),
+      source: getApiDataSource(
+        data.metadata,
+        data.municipios.some((municipio) => !municipio.codigoIbge),
+      ),
     };
   } catch (error) {
     snapshotPromises.delete(exercicio ?? 0);

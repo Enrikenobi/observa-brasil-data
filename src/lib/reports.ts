@@ -19,6 +19,10 @@ import {
   type ReceitaMunicipal,
 } from "@/lib/observa-data";
 
+// Dados reais: o score depende de educação e saúde, que ainda não têm fonte oficial integrada.
+const SCORE_PENDENTE =
+  "Score municipal ainda não calculado: faltam indicadores oficiais de educação e saúde para todas as cidades.";
+
 export type ReportKind = "Municipal" | "Comparativo" | "Executivo" | "Técnico";
 
 export type AnalyticReport = {
@@ -83,7 +87,9 @@ function municipalReport(municipio: Municipio, data: ReportsDomainData): Analyti
     pages: 36 + analytics.alerts.length * 2,
     subject: `${municipio.nome}/${municipio.uf}`,
     highlights: [
-      `Score municipal em ${analytics.score}, classificado como ${analytics.score >= 65 ? "favorável" : analytics.score >= 50 ? "regular" : "crítico"}.`,
+      analytics.score === null
+        ? SCORE_PENDENTE
+        : `Score municipal em ${analytics.score}, classificado como ${analytics.score >= 65 ? "favorável" : analytics.score >= 50 ? "regular" : "crítico"}.`,
       `Dependência fiscal de ${Math.round(analytics.dependenciaFiscal * 100)}%, com FPM estimado em ${formatBRL(fpm)}.`,
       `${analytics.alerts.length} alerta(s) analítico(s) ativo(s) para o município.`,
     ],
@@ -106,12 +112,12 @@ function executiveReport(data: ReportsDomainData): AnalyticReport {
   const regions = getRegionalAnalytics(data.municipios, { receitasByMunicipio });
   const totalReceita = data.municipios.reduce((sum, municipio) => sum + municipio.receita, 0);
   const totalDespesa = data.municipios.reduce((sum, municipio) => sum + municipio.despesa, 0);
-  const avgScore = Math.round(
-    data.municipios.reduce(
-      (sum, municipio) => sum + getMunicipioAnalytics(municipio, { receitasByMunicipio }).score,
-      0,
-    ) / Math.max(data.municipios.length, 1),
-  );
+  const scores = data.municipios
+    .map((municipio) => getMunicipioAnalytics(municipio, { receitasByMunicipio }).score)
+    .filter((score): score is number => score !== null);
+  const avgScore = scores.length
+    ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
+    : null;
   const topRegion = regions[0];
 
   return {
@@ -124,9 +130,13 @@ function executiveReport(data: ReportsDomainData): AnalyticReport {
     pages: 42,
     subject: "Brasil",
     highlights: [
-      `Score médio da amostra em ${avgScore}.`,
+      ...(avgScore === null
+        ? [SCORE_PENDENTE]
+        : [
+            `Score médio da amostra em ${avgScore}.`,
+            `${topRegion?.regiao ?? "Sem região"} lidera o ranking regional por score médio.`,
+          ]),
       `${alerts.length} alertas analíticos detectados, sendo ${alerts.filter((alert) => alert.level === "Crítico").length} críticos.`,
-      `${topRegion?.regiao ?? "Sem região"} lidera o ranking regional por score médio.`,
     ],
     metrics: [
       { label: "Municípios", value: String(data.municipios.length) },
@@ -141,15 +151,17 @@ function executiveReport(data: ReportsDomainData): AnalyticReport {
 function comparativeReport(data: ReportsDomainData): AnalyticReport {
   const receitasByMunicipio = groupByMunicipio(data.receitasMunicipais);
   const ranked = data.municipios
-    .map((municipio) => ({
-      municipio,
-      analytics: getMunicipioAnalytics(municipio, {
+    .map((municipio) => {
+      const analytics = getMunicipioAnalytics(municipio, {
         receitas: receitasByMunicipio.get(municipio.id) ?? [],
-      }),
-    }))
-    .sort((a, b) => b.analytics.score - a.analytics.score);
+      });
+      return { municipio, analytics, score: analytics.score };
+    })
+    .filter((row): row is typeof row & { score: number } => row.score !== null)
+    .sort((a, b) => b.score - a.score);
   const best = ranked[0];
   const worst = ranked[ranked.length - 1];
+  const semScore = !best || !worst;
 
   return {
     id: "comparativo-score",
@@ -160,18 +172,20 @@ function comparativeReport(data: ReportsDomainData): AnalyticReport {
     updatedAt: "2026-06-02",
     pages: 58,
     subject: "Ranking comparativo",
-    highlights: [
-      `${best?.municipio.nome ?? "Sem município"}/${best?.municipio.uf ?? "--"} aparece no topo com score ${best?.analytics.score ?? 0}.`,
-      `${worst?.municipio.nome ?? "Sem município"}/${worst?.municipio.uf ?? "--"} exige atenção com score ${worst?.analytics.score ?? 0}.`,
-      "A comparação usa pesos iniciais de educação, saúde, gestão fiscal, infraestrutura e transparência.",
-    ],
+    highlights: semScore
+      ? [SCORE_PENDENTE]
+      : [
+          `${best.municipio.nome}/${best.municipio.uf} aparece no topo com score ${best.score}.`,
+          `${worst.municipio.nome}/${worst.municipio.uf} exige atenção com score ${worst.score}.`,
+          "A comparação usa pesos iniciais de educação, saúde, gestão fiscal, infraestrutura e transparência.",
+        ],
     metrics: [
-      { label: "Maior score", value: String(best?.analytics.score ?? 0) },
-      { label: "Menor score", value: String(worst?.analytics.score ?? 0) },
-      { label: "Municípios comparados", value: String(data.municipios.length) },
+      { label: "Maior score", value: semScore ? "Sem dado" : String(best.score) },
+      { label: "Menor score", value: semScore ? "Sem dado" : String(worst.score) },
+      { label: "Municípios comparados", value: String(semScore ? 0 : ranked.length) },
       {
         label: "Amplitude",
-        value: String((best?.analytics.score ?? 0) - (worst?.analytics.score ?? 0)),
+        value: semScore ? "Sem dado" : String(best.score - worst.score),
       },
     ],
     sources: getSources(data),
