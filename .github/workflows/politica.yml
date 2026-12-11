@@ -1,0 +1,111 @@
+name: ETL prefeitos, vereadores e câmaras
+
+# Gera public/data/v2/politica (um arquivo por município + resumo.json) a partir do TSE
+# (eleitos 2008–2024, votos e bens) e do SICONFI (DCA já publicada + RGF do Legislativo).
+# Depende de public/data/v2/indice.json e municipios/*.json, gerados pelo etl.yml.
+#
+# Etapas: tse (um job) e camara (um job por UF) -> publicar (junta e faz o commit).
+on:
+  schedule:
+    # Dia 12 de cada mês, depois do ETL principal (dia 10).
+    - cron: "0 9 12 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: politica-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      ufs: ${{ steps.ufs.outputs.ufs }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testes do ETL
+        working-directory: etl
+        run: python -m unittest discover -s tests -t .
+
+      - name: Eleitos do TSE
+        working-directory: etl
+        run: python -m observa_etl.politica tse --out ../work/tse.json
+
+      - name: Lista de UFs para a matriz
+        id: ufs
+        run: echo "ufs=$(python -c "import json; d=json.load(open('public/data/v2/indice.json')); i=d['colunas']['municipio'].index('uf'); print(json.dumps(sorted({m[i] for m in d['municipios']})))")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tse
+          path: work/tse.json
+          retention-days: 7
+
+  camara:
+    needs: tse
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        uf: ${{ fromJson(needs.tse.outputs.ufs) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: RGF do Legislativo ${{ matrix.uf }}
+        working-directory: etl
+        run: python -m observa_etl.politica camara --data-dir ../public/data/v2 --uf ${{ matrix.uf }} --out ../work/camara-${{ matrix.uf }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: camara-${{ matrix.uf }}
+          path: work/camara-${{ matrix.uf }}.json
+          retention-days: 7
+
+  publicar:
+    needs: [tse, camara]
+    # Publica mesmo se alguma UF falhar: as câmaras dela ficam com o RGF anterior.
+    if: ${{ always() && needs.tse.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: work
+          merge-multiple: true
+
+      - name: Gerar arquivos do site
+        working-directory: etl
+        run: python -m observa_etl.politica publicar --data-dir ../public/data/v2 --tse ../work/tse.json --camaras ../work/camara-*.json --out-dir ../public/data/v2/politica --minimo 5000
+
+      - name: Gravar dados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/data/v2/politica
+          if git diff --cached --quiet; then
+            echo "Dados sem mudanças."
+          else
+            git commit -q -m "data: atualiza prefeitos, vereadores e câmaras"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          fi

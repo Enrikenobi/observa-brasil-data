@@ -4,6 +4,7 @@ import {
   adaptIndiceV2,
   adaptMunicipioDetalhe,
 } from "@/lib/api/adapters";
+import { politicaMunicipioSchema, politicaResumoSchema } from "@/lib/api/contracts-politica";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
 type FetchOptions = {
@@ -65,5 +66,16 @@ export const observaApi = {
   },
   async getEstados(options?: FetchOptions) {
     return adaptEstados(await fetchJson("/estados.json", options));
+  },
+  async getPoliticaMunicipio(codigoIbge: string, options?: FetchOptions) {
+    if (!/^\d{7}$/.test(codigoIbge)) {
+      throw new ApiError("Código IBGE inválido.", 400, null);
+    }
+    return politicaMunicipioSchema.parse(
+      await fetchJson(`/politica/municipios/${codigoIbge}.json`, options),
+    );
+  },
+  async getPoliticaResumo(options?: FetchOptions) {
+    return politicaResumoSchema.parse(await fetchJson("/politica/resumo.json", options));
   },
 };
