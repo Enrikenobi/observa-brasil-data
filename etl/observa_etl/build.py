@@ -1003,6 +1003,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.etapa == "saude":
         consolidados = datasus.anos_consolidados(date.today().year)
         write_json(Path(args.out), datasus.build_saude(consolidados, [consolidados[-1] + 1]))
+        return 0
+
     if args.etapa == "contratos":
         write_json(Path(args.out), pncp_contratos.build_mes(args.ano, args.mes, ate=date.today()))
         return 0
