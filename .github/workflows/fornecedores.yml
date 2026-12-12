@@ -11,14 +11,11 @@ on:
     # Dia 14 de cada mês, depois dos contratos (dia 10) e dos sinais do PNCP (dia 13).
     - cron: "0 9 14 * *"
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-cbcenc]
-    paths: [.github/workflows/fornecedores.yml]
-
-env:
-  # Id de uma execução anterior: reaproveita os arquivos da Receita e as sanções dela e roda só o
-  # publicar (para refazer o cruzamento sem baixar 8 GB de novo). Vazio = carga completa.
-  REUSAR_RUN: "48984547171"
+    inputs:
+      reusar_run:
+        description: "Id de uma execução anterior (até 7 dias): reaproveita a Receita e as sanções dela e só refaz o cruzamento. Vazio = carga completa."
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -30,8 +27,7 @@ concurrency:
 
 jobs:
   preparar:
-    # Commit com "[reusar]" na mensagem: pula a Receita e reaproveita a execução REUSAR_RUN.
-    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[reusar]') }}
+    if: ${{ !inputs.reusar_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -156,7 +152,7 @@ jobs:
         with:
           path: work/
           merge-multiple: true
-          run-id: ${{ env.REUSAR_RUN }}
+          run-id: ${{ inputs.reusar_run }}
           github-token: ${{ github.token }}
 
       - name: Versão da Receita
