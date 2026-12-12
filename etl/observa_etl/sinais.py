@@ -131,8 +131,13 @@ def detalhe_publicado(s: dict) -> dict | None:
 
 
 def sinais_contrato(c: dict, det: dict | None, contrato: str | None) -> dict:
-    """Um contrato da lista de maiores da cidade -> sinais publicados (só o que se sabe)."""
+    """Um contrato da lista de maiores da cidade -> sinais publicados (só o que se sabe).
+
+    A lista sai na mesma ordem de contratosPncp.maiores; `ni` ajuda o site a não trocar contratos
+    de mesma contratação e mesmo valor."""
     out: dict = {"pncp": c.get("pncp"), "valor": c.get("valor")}
+    if c.get("ni"):
+        out["ni"] = c["ni"]
     if contrato:
         out["contrato"] = contrato
     if det:
@@ -293,15 +298,21 @@ select m.k, c.orgao, c.ano_pncp, c.seq
 from mx m
 join contratos_pncp c on c.ibge = m.ibge and c.ano = %s and c.compra_ano = m.ano and c.compra_seq = m.seq
   and coalesce(c.compra_orgao, c.orgao) = m.orgao and c.valor = m.valor
+join fornecedores f on f.id = c.fornecedor_id and f.ni = m.ni
+order by m.k, c.orgao, c.ano_pncp, c.seq
 """
 
 
 def consultar_banco(url: str, ano: int, compras: dict[str, list], maiores: list[tuple]) -> tuple[dict, dict]:
-    """-> ({ibge: [(mod, amparo, q, v)]}, {chave do maior: id do contrato}). Cruzamento feito no banco."""
+    """-> ({ibge: [(mod, amparo, q, v)]}, {chave do maior: [ids dos contratos]}). Cruzamento feito no banco.
+
+    A mesma contratação pode gerar vários contratos de mesmo valor (ex.: dois fornecedores de uma
+    ata): a chave inclui o fornecedor, e contratos idênticos até no fornecedor recebem um id cada.
+    """
     import psycopg  # só no Actions
 
     resumo: dict[str, list] = {}
-    contratos: dict[str, str] = {}
+    contratos: dict[str, list[str]] = {}
     with psycopg.connect(url, connect_timeout=30) as conn:
         conn.execute("set statement_timeout = '15min'")
         if compras:  # sem as listagens (execução só de detalhes), não refaz a contagem
@@ -314,13 +325,13 @@ def consultar_banco(url: str, ano: int, compras: dict[str, list], maiores: list[
             conn.execute("analyze sl")
             for ibge, mod, amparo, q, v in conn.execute(SQL_RESUMO, (ano,)):
                 resumo.setdefault(str(ibge), []).append((mod, amparo, q, float(v)))
-        conn.execute("create temp table mx (k text, ibge int, orgao bigint, ano int, seq int, valor numeric(16, 2))")
+        conn.execute("create temp table mx (k text, ibge int, orgao bigint, ano int, seq int, valor numeric(16, 2), ni text)")
         with conn.cursor().copy("copy mx from stdin") as cp:
             for linha in maiores:
                 cp.write_row(linha)
         conn.execute("analyze mx")
         for k, orgao, ano_pncp, seq in conn.execute(SQL_CONTRATOS, (ano,)):
-            contratos.setdefault(k, id_contrato(orgao, ano_pncp, seq))
+            contratos.setdefault(k, []).append(id_contrato(orgao, ano_pncp, seq))
     log.info("Banco: %d cidades no resumo, %d contratos ligados", len(resumo), len(contratos))
     return resumo, contratos
 
@@ -328,7 +339,7 @@ def consultar_banco(url: str, ano: int, compras: dict[str, list], maiores: list[
 # --------------------------------------------------------------------------- publicar
 
 def _chave_maior(ibge: str, c: dict) -> str:
-    return f"{ibge}|{c.get('pncp')}|{c.get('valor')}"
+    return f"{ibge}|{c.get('pncp')}|{c.get('valor')}|{c.get('ni') or ''}"
 
 
 def publicar(data_dir: Path, partes: list[Path], out_dir: Path, cache_path: Path, *,
@@ -350,6 +361,7 @@ def publicar(data_dir: Path, partes: list[Path], out_dir: Path, cache_path: Path
     ano = max(anos) if anos else date.today().year
 
     maiores_mx = []
+    vistos: set[str] = set()
     ordem: dict[str, tuple] = {}  # contratação -> (posição na lista da cidade, -valor): os primeiros antes
     for ibge, cp in cidades.items():
         for pos, c in enumerate(cp["maiores"]):
@@ -360,7 +372,10 @@ def publicar(data_dir: Path, partes: list[Path], out_dir: Path, cache_path: Path
             if m.group(2) == "1":
                 ordem[ident] = min(ordem.get(ident, (pos, -c["valor"])), (pos, -c["valor"]))
                 o, a, s = chave_compra(ident)
-                maiores_mx.append((_chave_maior(ibge, c), int(ibge), o, a, s, c["valor"]))
+                k = _chave_maior(ibge, c)
+                if k not in vistos:
+                    vistos.add(k)
+                    maiores_mx.append((k, int(ibge), o, a, s, c["valor"], c.get("ni")))
     lista_compras = sorted(ordem, key=lambda k: ordem[k])
 
     # Detalhes já conferidos: do cache do Actions e dos próprios arquivos publicados (assim uma
@@ -395,10 +410,16 @@ def publicar(data_dir: Path, partes: list[Path], out_dir: Path, cache_path: Path
     gravados = set()
     for ibge, cp in cidades.items():
         contratos = []
+        usados: dict[str, int] = {}
         for c in cp["maiores"]:
             ident = c.get("pncp") or ""
             m = _CONTROLE.match(ident)
-            contrato = ident if m and m.group(2) == "2" else ids.get(_chave_maior(ibge, c)) or ids_anteriores.get(_chave_maior(ibge, c))
+            k = _chave_maior(ibge, c)
+            n = usados[k] = usados.get(k, -1) + 1
+            achados = ids.get(k) or []
+            contrato = ident if m and m.group(2) == "2" else (achados[n] if n < len(achados) else None)
+            if contrato is None and not ids and n == 0:
+                contrato = ids_anteriores.get(k)  # sem banco nesta execução: mantém o já publicado
             det = cache.get(ident) or (detalhe_da_listagem(compras[ident], amparos) if ident in compras else None)
             if det is None and not compras and (ant := sinais_anteriores.get(_chave_maior(ibge, c))):
                 # Execução só de detalhes: o que veio das listagens na execução anterior continua.

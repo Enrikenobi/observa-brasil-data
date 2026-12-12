@@ -100,6 +100,7 @@ class PublicacaoTest(unittest.TestCase):
         self.assertTrue(out["semLicitacao"])
         self.assertEqual(out["sigilo"], "total")
         self.assertEqual(out["contrato"], "04274064000131-2-000001/2025")
+        self.assertEqual(sinais.sinais_contrato({**c, "ni": "123"}, None, None)["ni"], "123")
         licitada = sinais.sinais_contrato(c, {"mod": 6, "modalidade": "Pregão - Eletrônico", "lei": "x", "motivo": None, "sigilo": None}, None)
         self.assertEqual(licitada, {"pncp": c["pncp"], "valor": 10.0, "modalidade": "Pregão - Eletrônico"})
         self.assertEqual(sinais.sinais_contrato(c, None, None), {"pncp": c["pncp"], "valor": 10.0})

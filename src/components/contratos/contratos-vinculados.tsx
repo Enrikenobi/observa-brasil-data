@@ -34,8 +34,8 @@ export function ContratosVinculados({
         </p>
       ) : (
         <ol className="flex flex-col divide-y divide-border">
-          {contratos.map((c) => {
-            const sinal = sinaisDoContrato(sinais, c);
+          {contratos.map((c, i) => {
+            const sinal = sinaisDoContrato(sinais, c, i);
             const documento = formatarDocumento(c.ni);
             return (
               <li

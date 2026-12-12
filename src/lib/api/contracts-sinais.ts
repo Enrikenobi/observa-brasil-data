@@ -9,6 +9,8 @@ export const sinalContratoSchema = z.object({
   /** Número de controle da contratação (ou do contrato), como em contratosPncp.maiores. */
   pncp: z.string().nullable().optional(),
   valor: z.number().nullable().optional(),
+  /** CNPJ (ou CPF mascarado) do fornecedor, como em contratosPncp.maiores. */
+  ni: z.string().optional(),
   /** Número de controle do próprio contrato no PNCP (link direto). */
   contrato: z.string().optional(),
   modalidade: z.string().optional(),

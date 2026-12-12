@@ -78,6 +78,23 @@ describe("contratos-pncp", () => {
     expect(sinaisDoContrato(null, { pncp: "x", valor: 1 })).toBeNull();
   });
 
+  it("separa contratos de mesma contratação e mesmo valor", () => {
+    const base = { pncp: "95725024000114-1-000116/2025", valor: 190000 };
+    const dois: SinaisMunicipio = {
+      ano: 2025,
+      contratos: [
+        { ...base, ni: "82374646000101", contrato: "95725024000114-2-000415/2025" },
+        { ...base, ni: "59061490000189", contrato: "95725024000114-2-000621/2025" },
+      ],
+    };
+    expect(sinaisDoContrato(dois, { ...base, ni: "59061490000189" }, 1)?.contrato).toBe(
+      "95725024000114-2-000621/2025",
+    );
+    expect(sinaisDoContrato(dois, { ...base, ni: "59061490000189" })?.contrato).toBe(
+      "95725024000114-2-000621/2025",
+    );
+  });
+
   it("gera etiquetas factuais, sem palavras de acusação", () => {
     const etiquetas = etiquetasContrato(sinais.contratos[0]);
     expect(etiquetas.map((e) => e.rotulo)).toEqual([

@@ -16,15 +16,24 @@ export function linkContratoPncp(numeroControle?: string | null) {
   return `https://pncp.gov.br/app/contratos/${m[1]}/${m[3]}/${Number(m[2])}`;
 }
 
-/** Sinais de um contrato da lista de maiores, pela mesma contratação e o mesmo valor. */
+/**
+ * Sinais de um contrato da lista de maiores. O arquivo de sinais sai na mesma ordem da lista,
+ * então a posição decide (a mesma contratação pode ter vários contratos de mesmo valor); sem
+ * posição, ou se a posição não bate, procura pela contratação, o valor e o fornecedor.
+ */
 export function sinaisDoContrato(
   sinais: SinaisMunicipio | null | undefined,
-  contrato: { pncp?: string | null; valor: number },
+  contrato: { pncp?: string | null; valor: number; ni?: string | null },
+  posicao?: number,
 ): SinalContrato | null {
   if (!sinais || !contrato.pncp) return null;
-  return (
-    sinais.contratos.find((s) => s.pncp === contrato.pncp && s.valor === contrato.valor) ?? null
-  );
+  const bate = (s: SinalContrato) =>
+    s.pncp === contrato.pncp &&
+    s.valor === contrato.valor &&
+    (!s.ni || !contrato.ni || s.ni === contrato.ni);
+  const naPosicao = posicao != null ? sinais.contratos[posicao] : undefined;
+  if (naPosicao && bate(naPosicao)) return naPosicao;
+  return sinais.contratos.find(bate) ?? null;
 }
 
 export type Etiqueta = { chave: string; rotulo: string; explicacao: string; normal: string };

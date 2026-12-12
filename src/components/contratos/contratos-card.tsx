@@ -64,8 +64,8 @@ export function ContratosCard({
         <div className="flex flex-col gap-2">
           <h4 className="text-sm font-medium text-muted-foreground">Maiores contratos</h4>
           <ul className="flex flex-col divide-y divide-border">
-            {dados.maiores.slice(0, 5).map((c) => {
-              const sinal = sinaisDoContrato(sinais, c);
+            {dados.maiores.slice(0, 5).map((c, i) => {
+              const sinal = sinaisDoContrato(sinais, c, i);
               return (
                 <li
                   key={`${c.pncp}-${c.data}-${c.valor}`}
