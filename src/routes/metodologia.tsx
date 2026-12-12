@@ -90,6 +90,40 @@ const sinaisContratos = [
       "A Lei 14.133 (art. 24) permite o sigilo do orçamento estimado para não orientar os preços das propostas.",
   },
   {
+    titulo: "Sanção em vigor na data",
+    regra:
+      "O CNPJ do fornecedor está no CEIS ou no CNEP da CGU com uma sanção cujo período cobre a data de assinatura do contrato. Atualizado todo mês com o arquivo mais recente da CGU.",
+    normal:
+      "Muitas sanções valem só para o órgão que puniu ou para outra esfera de governo; o registro da CGU diz a abrangência.",
+  },
+  {
+    titulo: "Empresa aberta pouco antes",
+    regra:
+      "A matriz da empresa foi aberta até 6 meses antes da assinatura do contrato, segundo o cadastro do CNPJ na Receita Federal.",
+    normal:
+      "Empresas novas podem vencer contratos de forma legítima, e às vezes uma empresa antiga é reaberta com outro CNPJ.",
+  },
+  {
+    titulo: "Contrato muito maior que o capital",
+    regra: "O valor do contrato passa de 10 vezes o capital social declarado na Receita.",
+    normal:
+      "Capital social baixo é comum e legal; ele não mede faturamento nem capacidade de entregar.",
+  },
+  {
+    titulo: "Sócio com nome de candidato",
+    regra:
+      "Um sócio pessoa física tem o mesmo nome de um candidato do TSE (2016 a 2024). Até 2022 o TSE publicava o CPF: só mostramos se os 6 dígitos do CPF que a Receita divulga batem. Em 2024 o TSE não publica CPF, então só vale o mesmo nome na própria cidade que contratou, ou alguém já confirmado pelo CPF em outra eleição.",
+    normal:
+      'Ser sócio e ter sido candidato não é proibido. As restrições valem para quem tem cargo ou mandato ligado à prefeitura que contrata, e nome igual pode ser outra pessoa: o site diz "mesmo nome", nunca que é a mesma pessoa.',
+  },
+  {
+    titulo: "Sócio na folha da cidade",
+    regra:
+      "Um sócio pessoa física tem o mesmo nome e os mesmos 6 dígitos do CPF de alguém na folha de pagamento da prefeitura ou da câmara da cidade que contratou. Por enquanto só na Paraíba, onde o TCE-PB publica a folha de todos os municípios.",
+    normal:
+      "A Lei 14.133 (arts. 9º e 14) restringe contratar empresa de quem trabalha no órgão contratante, mas não em todos os casos; só o processo da contratação mostra se havia impedimento. Aposentados e pensionistas não entram.",
+  },
+  {
     titulo: "Fornecedor concentra o gasto",
     regra:
       "Um só fornecedor ficou com 30% ou mais do valor contratado pela prefeitura no ano, ou os cinco maiores com 80% ou mais.",
@@ -290,7 +324,11 @@ function MetodologiaPage() {
               mínimo: lemos as dispensas e inexigibilidades publicadas a partir de outubro do ano
               anterior. O orçamento sigiloso é conferido contrato a contrato, a partir dos maiores
               de cada cidade, porque a API do PNCP limita as consultas; contratos ainda não
-              conferidos aparecem sem essa etiqueta. Achou um erro?{" "}
+              conferidos aparecem sem essa etiqueta. Cadastro, sanções e sócios valem para os
+              maiores fornecedores de cada cidade e usam a versão mensal mais recente da Receita e o
+              último arquivo da CGU; a situação de hoje pode ser diferente da data do contrato. CPF
+              de sócio aparece só como a Receita publica, mascarado, e não mostramos endereços.
+              Achou um erro?{" "}
               <a
                 href="https://github.com/Enrikenobi/observa-brasil-data/issues/new/choose"
                 target="_blank"

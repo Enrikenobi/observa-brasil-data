@@ -63,6 +63,15 @@ inexigibilidades municipais (um job por mês de publicação), cruza com os cont
 listado no site (modalidade, amparo legal e orçamento sigiloso). Os detalhes já consultados ficam no
 cache do Actions entre execuções. Textos neutros: nada afirma irregularidade.
 
+`.github/workflows/fornecedores.yml` roda no dia 14 e gera
+`public/data/v2/sinais/fornecedores/municipios/{ibge}.json` (fases 2 a 4, `observa_etl/fornecedores.py`)
+com o que os dados oficiais mostram dos fornecedores publicados no site: abertura, situação e capital
+social (CNPJ da Receita, versão mensal mais recente, 10 partes baixadas em paralelo e filtradas só
+pelos CNPJs do site), sanções do CEIS e do CNEP (último arquivo publicado pela CGU), sócios com o mesmo
+nome de candidatos do TSE (2016–2024; quando o TSE publica o CPF, só vale se os 6 dígitos que a Receita
+mostra batem) e, só na Paraíba, sócios na folha municipal publicada pelo TCE-PB (nome e 6 dígitos do
+CPF). Nada vai para o banco; os arquivos brutos ficam no runner.
+
 Municípios sem DCA entregue no período ficam em `semDados` no índice, para a
 cobertura ser contada, e não aparecem nas telas de finanças.
 

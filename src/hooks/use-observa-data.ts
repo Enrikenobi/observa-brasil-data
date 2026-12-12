@@ -397,6 +397,20 @@ export function useSinaisMunicipio(id: string | null) {
   return { sinais: query.data ?? null };
 }
 
+// Fornecedores (Receita, CEIS/CNEP e TSE). Cidade sem arquivo = bloco não aparece.
+export function useFornecedoresMunicipio(id: string | null) {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = Boolean(id) && usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-fornecedores", getObservaApiBaseUrl() ?? "", id],
+    queryFn: ({ signal }) => observaApi.getFornecedoresMunicipio(id as string, { signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 0,
+  });
+  return { fornecedores: query.data ?? null };
+}
+
 export function usePoliticaResumo() {
   const domainQuery = useObservaDomainQuery();
   const enabled = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
