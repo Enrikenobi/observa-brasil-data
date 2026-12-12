@@ -22,6 +22,7 @@ import { useMemo } from "react";
 
 import { BrandMark } from "@/components/app-sidebar";
 import { BuscaGlobal } from "@/components/busca-global";
+import { DataSourceBanner } from "@/components/data-source-banner";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useEmendasResumo, useFontesDadosData, useMunicipiosData } from "@/hooks/use-observa-data";
 import { contagensContas, temContas } from "@/lib/contas";
@@ -52,9 +53,14 @@ function useNumeros() {
   const emendas = useEmendasResumo();
 
   const real = source.kind === "api" && !isLoading;
+  const ano = source.fiscalYear;
+  // Só os balanços do ano exibido: cidades cujo último balanço é de anos anteriores ficam de fora.
   const contas = useMemo(
-    () => (real ? contagensContas(municipios.filter(temContas)) : null),
-    [municipios, real],
+    () =>
+      real
+        ? contagensContas(municipios.filter((m) => temContas(m) && (!ano || m.exercicio === ano)))
+        : null,
+    [municipios, real, ano],
   );
   const shows = useMemo(() => (real ? resumoShows(municipios) : null), [municipios, real]);
 
@@ -68,7 +74,9 @@ function useNumeros() {
     emendasAno !== undefined ? (emendas.data?.totais[String(emendasAno)]?.total ?? null) : null;
 
   return {
-    ano: source.fiscalYear,
+    ano,
+    // Carga terminou sem os dados oficiais (falha da API): o aviso do topo explica e oferece repetir.
+    falhou: !isLoading && !source.isPending && source.kind !== "api",
     municipiosComDados: real ? municipios.length : null,
     contas,
     shows,
@@ -83,6 +91,7 @@ function LandingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <LandingHeader />
+      <DataSourceBanner />
       <main id="conteudo">
         <Hero n={n} />
         <NumerosFaixa n={n} />
@@ -188,7 +197,7 @@ function Hero({ n }: { n: Numeros }) {
             {n.ano ? `Contas de ${n.ano}` : "Contas do último ano"}
           </p>
           <p className="mt-2 font-numeric text-5xl font-bold leading-none text-primary md:text-6xl">
-            <Valor v={c ? formatNum(c.deficitUltimoAno) : null} largura="w-40" />
+            <Valor v={c ? formatNum(c.deficitUltimoAno) : null} largura="w-40" falhou={n.falhou} />
           </p>
           <p className="mt-3 text-lg font-semibold leading-snug">
             prefeituras gastaram mais do que arrecadaram
@@ -205,11 +214,13 @@ function Hero({ n }: { n: Numeros }) {
             {c ? (
               <>
                 {Math.round(pctVermelho ?? 0)}% das {formatNum(c.comDados)} cidades com balanço
-                entregue ao Tesouro.{" "}
+                {n.ano ? `de ${n.ano} ` : ""}entregue ao Tesouro.{" "}
                 <span className="whitespace-nowrap">
                   {formatNum(c.deficitCronico)} fecharam no vermelho em 3 anos ou mais.
                 </span>
               </>
+            ) : n.falhou ? (
+              "Os dados oficiais não carregaram agora. Tente de novo pelo aviso no topo."
             ) : (
               <span className="inline-block h-4 w-64 max-w-full animate-pulse rounded bg-muted" />
             )}
@@ -227,7 +238,16 @@ function Hero({ n }: { n: Numeros }) {
 }
 
 /** Número real ou um traço pulsando enquanto os dados públicos carregam. */
-function Valor({ v, largura = "w-24" }: { v: string | null; largura?: string }) {
+function Valor({
+  v,
+  largura = "w-24",
+  falhou = false,
+}: {
+  v: string | null;
+  largura?: string;
+  falhou?: boolean;
+}) {
+  if (v === null && falhou) return <span aria-label="indisponível">—</span>;
   if (v === null)
     return (
       <span
@@ -287,7 +307,7 @@ function NumerosFaixa({ n }: { n: Numeros }) {
             )}
           >
             <dd className="order-1 font-numeric text-3xl font-bold leading-tight text-primary">
-              <Valor v={i.valor} />
+              <Valor v={i.valor} falhou={n.falhou} />
             </dd>
             <dt className="order-2 text-[0.9375rem] font-medium leading-snug">{i.rotulo}</dt>
             <dd className="order-3 text-xs text-muted-foreground">Fonte: {i.fonte}</dd>
