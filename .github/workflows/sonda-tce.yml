@@ -8,11 +8,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sSL https://dados-abertos.tce.pb.gov.br/ -o index.html; head -c 1500 index.html; echo
-          for js in $(grep -o 'src="[^"]*\.js"' index.html | cut -d'"' -f2); do
-            u=$js; case $u in http*) ;; *) u="https://dados-abertos.tce.pb.gov.br/${u#/}";; esac
-            curl -sSL "$u" -o b.js; echo "== $u $(wc -c < b.js)"
-            grep -o '"[^"]*\(api\|download\|arquivo\|folha\|Folha\)[^"]*"' b.js | sort -u | head -60
+          curl -sSL https://dados-abertos.tce.pb.gov.br/assets/index-Cq25HyE6.js -o b.js
+          grep -oi '.\{200\}folha.\{300\}' b.js | head -8
+          echo ====; grep -o 'id:"[a-z0-9_-]*"' b.js | sort -u | head -80
+          echo ====; grep -o '.\{300\}dados-consolidados.\{100\}' b.js | head -3
+          for id in folha-de-pessoal folha_pessoal pessoal folha; do
+            for y in 2025 2024; do
+              u="https://download.tce.pb.gov.br/dados-abertos/dados-consolidados/$id/$id-$y.zip"
+              echo "$u $(curl -sSI -o /dev/null -w '%{http_code} %{size_download}' $u) $(curl -sSI $u | grep -i content-length)"
+            done
           done
-          curl -sSL https://dados-abertos.tce.pb.gov.br/api/datasets | head -c 2000; echo
-          curl -sSL https://dados-abertos.tce.pb.gov.br/api/3/action/package_list | head -c 2000; echo
