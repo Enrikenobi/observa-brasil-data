@@ -1,4 +1,4 @@
-# Observa Brasil
+# Bem-te-vi
 
 **Para onde vai o dinheiro das prefeituras e dos estados, contado com dados públicos oficiais.**
 
@@ -9,7 +9,7 @@
 
 🌐 **Site:** <https://observa-brasil-data.vercel.app>
 
-O Observa Brasil junta as contas dos **5.569 municípios** e dos **27 estados** num só
+O Bem-te-vi junta as contas dos **5.569 municípios** e dos **27 estados** num só
 lugar e responde perguntas que qualquer pessoa deveria conseguir responder sobre a
 própria cidade:
 
@@ -80,7 +80,7 @@ curl -s https://observa-brasil-data.vercel.app/data/v2/municipios/3550308.json |
 
 O formato está tipado em [`src/lib/api/contracts-v2.ts`](src/lib/api/contracts-v2.ts).
 Os dados são publicados sob [CC BY 4.0](LICENSE-DADOS.md): pode usar em reportagem,
-pesquisa ou outro site, desde que cite o Observa Brasil e as fontes oficiais.
+pesquisa ou outro site, desde que cite o Bem-te-vi e as fontes oficiais.
 
 ## Rodar o site localmente
 
@@ -156,4 +156,4 @@ um número que não bate com a fonte oficial? Abra uma
 - **Dados publicados** em `public/data/`: [CC BY 4.0](LICENSE-DADOS.md). As bases de origem
   são dados abertos do governo federal; cite também a fonte oficial de cada número.
 
-O Observa Brasil é um projeto independente e não tem vínculo com nenhum órgão público.
+O Bem-te-vi é um projeto independente e não tem vínculo com nenhum órgão público.

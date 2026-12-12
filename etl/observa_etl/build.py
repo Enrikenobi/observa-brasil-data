@@ -940,7 +940,7 @@ def publicar(indice: dict, detalhes: dict[str, dict], sitemap: str, out_dir: Pat
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="ETL de dados públicos do Observa Brasil.")
+    parser = argparse.ArgumentParser(description="ETL de dados públicos do Bem-te-vi.")
     sub = parser.add_subparsers(dest="etapa", required=True)
 
     p_base = sub.add_parser("base", help="IBGE + FPM de todos os municípios")
