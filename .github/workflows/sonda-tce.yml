@@ -1,0 +1,18 @@
+name: Sonda TCE (temporário)
+on:
+  push:
+    branches: [claude/project-thread-cbcenc]
+    paths: [.github/workflows/sonda-tce.yml]
+jobs:
+  tcepb:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sSL https://dados-abertos.tce.pb.gov.br/ -o index.html; head -c 1500 index.html; echo
+          for js in $(grep -o 'src="[^"]*\.js"' index.html | cut -d'"' -f2); do
+            u=$js; case $u in http*) ;; *) u="https://dados-abertos.tce.pb.gov.br/${u#/}";; esac
+            curl -sSL "$u" -o b.js; echo "== $u $(wc -c < b.js)"
+            grep -o '"[^"]*\(api\|download\|arquivo\|folha\|Folha\)[^"]*"' b.js | sort -u | head -60
+          done
+          curl -sSL https://dados-abertos.tce.pb.gov.br/api/datasets | head -c 2000; echo
+          curl -sSL https://dados-abertos.tce.pb.gov.br/api/3/action/package_list | head -c 2000; echo
