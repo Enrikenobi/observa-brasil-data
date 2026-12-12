@@ -4,52 +4,19 @@ on:
     branches: [claude/project-thread-cbcenc]
     paths: [.github/workflows/sonda-fontes.yml]
 jobs:
-  receita:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - name: Receita
-        run: |
-          T=YggdBLfdninEJX9
-          B=https://arquivos.receitafederal.gov.br/public.php/webdav/2026-11
-          for f in Socios1 Empresas1 Estabelecimentos1; do
-            s=$(date +%s)
-            curl -sSf --retry 3 -u "$T:" -o $f.zip $B/$f.zip || echo "falhou $f"
-            e=$(date +%s); ls -l $f.zip; echo "$f levou $((e-s)) s"
-            unzip -p $f.zip | head -3 | iconv -f latin1 -t utf-8
-            unzip -l $f.zip
-          done
-          unzip -p Estabelecimentos1.zip | wc -l
   ceis:
     runs-on: ubuntu-latest
     steps:
       - name: CEIS e CNEP
         run: |
-          d=$(TZ=America/Sao_Paulo date +%Y%m%d)
-          for b in ceis cnep; do
-            curl -sSL --retry 3 -o $b.zip https://portaldatransparencia.gov.br/download-de-dados/$b/$d || true
-            ls -l $b.zip; unzip -l $b.zip || true
-            unzip -p $b.zip | head -3 | iconv -f latin1 -t utf-8 || true
-            unzip -p $b.zip | wc -l || true
+          for n in 0 1 2 3; do
+            d=$(TZ=America/Sao_Paulo date -d "-$n day" +%Y%m%d)
+            for b in ceis cnep; do
+              echo "== $b $d"
+              curl -sSL -o $b.zip -w '%{http_code} %{url_effective} %{size_download}\n' https://portaldatransparencia.gov.br/download-de-dados/$b/$d || true
+              head -c 300 $b.zip | strings | head -5
+              if unzip -l $b.zip >/dev/null 2>&1; then unzip -l $b.zip; unzip -p $b.zip | head -3 | iconv -f latin1 -t utf-8; unzip -p $b.zip | wc -l; fi
+            done
           done
-  tse:
-    runs-on: ubuntu-latest
-    steps:
-      - name: CPF por ano
-        run: |
-          for a in 2016 2018 2020 2022; do
-            curl -sSf --retry 3 -o c$a.zip https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_$a.zip || { echo "falhou $a"; continue; }
-            f=$(unzip -Z1 c$a.zip | grep -i '_AC.csv' | head -1)
-            echo "== $a $f"
-            unzip -p c$a.zip "$f" | iconv -f latin1 -t utf-8 | python3 -c '
-          import csv,sys,collections
-          r=csv.DictReader(sys.stdin,delimiter=";")
-          c=collections.Counter(); ex=[]
-          for row in r:
-              v=row.get("NR_CPF_CANDIDATO","?")
-              k="11dig" if v.isdigit() and len(v)==11 else v[:4]
-              c[k]+=1
-              if len(ex)<2 and k=="11dig": ex.append(v[:3]+"*****"+v[-3:])
-          print(c.most_common(5), ex)
-          '
-          done
+          curl -sSI https://portaldatransparencia.gov.br/download-de-dados/ceis | head -20
+          curl -sSL https://portaldatransparencia.gov.br/download-de-dados/ceis | grep -io 'arquivos\.push[^;]*\|"ano"[^}]*' | head -5
