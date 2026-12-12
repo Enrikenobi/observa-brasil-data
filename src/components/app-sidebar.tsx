@@ -18,6 +18,7 @@ import {
   Landmark,
   Music,
   Users,
+  Vote,
 } from "lucide-react";
 
 import {
@@ -49,6 +50,7 @@ const groups = [
     items: [
       { title: "Quem gasta mais", url: "/contas", icon: Scale },
       { title: "Quem financia", url: "/quem-financia", icon: HandCoins },
+      { title: "Quem manda emendas", url: "/emendas", icon: Vote },
       { title: "Gasto com shows", url: "/shows", icon: Music },
       { title: "Estados", url: "/estados", icon: Landmark },
       { title: "Câmaras e eleitos", url: "/camaras", icon: Users },

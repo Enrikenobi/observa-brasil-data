@@ -5,6 +5,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  emendasAutorSchema,
+  emendasMunicipioSchema,
+  emendasResumoSchema,
+} from "@/lib/api/contracts-emendas";
+import {
   contratosNacionalSchema,
   indiceV2Schema,
   municipioDetalheSchema,
@@ -35,5 +40,25 @@ describe.runIf(existsSync(`${pasta}/contratos.json`))("contratos publicados", ()
   it("contratos.json segue o schema", () => {
     const r = contratosNacionalSchema.safeParse(ler("contratos.json"));
     expect(r.success ? [] : r.error.issues.slice(0, 3)).toEqual([]);
+  });
+});
+
+describe.runIf(existsSync(`${pasta}/emendas/resumo.json`))("emendas publicadas", () => {
+  it("resumo.json segue o schema", () => {
+    const r = emendasResumoSchema.safeParse(ler("emendas/resumo.json"));
+    expect(r.success ? [] : r.error.issues.slice(0, 3)).toEqual([]);
+  });
+
+  it("amostra de cidades e autores segue o schema", () => {
+    for (const [dir, schema] of [
+      ["municipios", emendasMunicipioSchema],
+      ["autores", emendasAutorSchema],
+    ] as const) {
+      const arquivos = readdirSync(`${pasta}/emendas/${dir}`);
+      for (const f of arquivos.filter((_, i) => i % 100 === 0)) {
+        const r = schema.safeParse(ler(`emendas/${dir}/${f}`));
+        expect(r.success ? [] : [f, r.error.issues.slice(0, 3)]).toEqual([]);
+      }
+    }
   });
 });
