@@ -341,6 +341,9 @@ def ler_servidores_pb(linhas: Iterable[dict], chaves: set[tuple[str, str]], muni
         chave = (normalize_name(l.get("nome_servidor") or ""), meio)
         if chave not in chaves:
             continue
+        vinculo = (l.get("tipo_cargo") or "").strip()
+        if re.search(r"inativ|pension", vinculo, re.I):
+            continue  # aposentado ou pensionista não trabalha no órgão
         ibge = municipios.get(normalize_name(l.get("nome_municipio") or ""))
         orgao = (l.get("descricao_unidade_gestora") or "").strip()
         cargo = re.sub(r"^\d+\s*-\s*", "", (l.get("descricao_cargo") or "").strip()).capitalize()
@@ -348,7 +351,7 @@ def ler_servidores_pb(linhas: Iterable[dict], chaves: set[tuple[str, str]], muni
         k = (ibge, orgao, cargo)
         v = out.setdefault(chave, {}).setdefault(k, {
             "ibge": ibge, "municipio": (l.get("nome_municipio") or "").strip(), "uf": "PB", "orgao": orgao,
-            "cargo": cargo, "vinculo": (l.get("tipo_cargo") or "").strip(), "de": mes, "ate": mes})
+            "cargo": cargo, "vinculo": vinculo, "de": mes, "ate": mes})
         if mes and (not v["de"] or mes < v["de"]):
             v["de"] = mes
         if mes and mes > v["ate"]:

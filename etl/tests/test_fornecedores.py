@@ -168,6 +168,8 @@ class ServidoresTest(unittest.TestCase):
              "cpf_cnpj": "***.249.529-**", "nome_servidor": "JOSE DA SILVA", "tipo_cargo": "Comissionados",
              "descricao_cargo": "00000014 - SECRETARIO DE OBRAS", "ano_mes": "202507"},
             {"nome_municipio": "Agua Branca", "cpf_cnpj": "***.111.111-**", "nome_servidor": "JOSE DA SILVA"},
+            {"nome_municipio": "Agua Branca", "cpf_cnpj": "***.249.529-**", "nome_servidor": "JOSE DA SILVA",
+             "tipo_cargo": "Inativos/Pensionistas", "descricao_cargo": "APOSENTADORIA", "ano_mes": "202501"},
         ]
         out = fo.ler_servidores_pb(linhas, {("jose da silva", "249529")}, {"agua branca": "2500106"})
         v = out["jose da silva|249529"]

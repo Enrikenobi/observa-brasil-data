@@ -121,7 +121,7 @@ const sinaisContratos = [
     regra:
       "Um sócio pessoa física tem o mesmo nome e os mesmos 6 dígitos do CPF de alguém na folha de pagamento da prefeitura ou da câmara da cidade que contratou. Por enquanto só na Paraíba, onde o TCE-PB publica a folha de todos os municípios.",
     normal:
-      "A Lei 14.133 (art. 14) impede contratar empresa de quem trabalha no órgão contratante em vários casos, mas não em todos; só o processo da contratação mostra se havia impedimento.",
+      "A Lei 14.133 (arts. 9º e 14) restringe contratar empresa de quem trabalha no órgão contratante, mas não em todos os casos; só o processo da contratação mostra se havia impedimento. Aposentados e pensionistas não entram.",
   },
   {
     titulo: "Fornecedor concentra o gasto",

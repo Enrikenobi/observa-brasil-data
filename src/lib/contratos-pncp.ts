@@ -253,7 +253,7 @@ export function etiquetasFornecedor(
       rotulo: "Sócio na folha da cidade",
       explicacao: `O sócio ${s.nome} tem o mesmo nome e os mesmos 6 dígitos do CPF de uma pessoa na folha de pagamento desta cidade: ${textoVinculo(v)}.`,
       normal:
-        "A Lei 14.133 (art. 14) proíbe contratar empresa de quem trabalha no órgão contratante ou tem vínculo com quem decide a compra, mas há cargos e situações fora dessa regra. Só o processo da contratação mostra se havia impedimento.",
+        "A Lei 14.133 (arts. 9º e 14) restringe contratar empresa de quem trabalha no órgão contratante, mas há exceções e cargos fora dessa regra, e o vínculo pode ser em outro órgão da cidade. Só o processo da contratação mostra se havia impedimento.",
       fonte: "quadro de sócios da Receita Federal e folha dos municípios publicada pelo TCE-PB",
     });
   }
