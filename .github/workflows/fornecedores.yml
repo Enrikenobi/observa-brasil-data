@@ -87,7 +87,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 5
       matrix:
         parte: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     env:
@@ -108,15 +108,15 @@ jobs:
         run: |
           mkdir -p rf
           for f in Empresas Estabelecimentos Socios; do
-            url="https://arquivos.receitafederal.gov.br/public.php/webdav/$MES/$f${{ matrix.parte }}.zip"
+            url="https://arquivos.receitafederal.gov.br/public.php/webdav/$MES/${f}${{ matrix.parte }}.zip"
             s=$(date +%s)
             for t in 1 2 3 4 5; do
-              code=$(curl -sS -u "YggdBLfdninEJX9:" -o "rf/$f${{ matrix.parte }}.zip" -w '%{http_code}' "$url" || echo erro)
+              code=$(curl -sS -u "YggdBLfdninEJX9:" -o "rf/${f}${{ matrix.parte }}.zip" -w '%{http_code}' "$url" || echo erro)
               [ "$code" = 200 ] && break
               echo "tentativa $t: HTTP $code"; sleep $((t * 120))
             done
             [ "$code" = 200 ]
-            echo "$f${{ matrix.parte }}: $(du -h rf/$f${{ matrix.parte }}.zip | cut -f1) em $(( $(date +%s) - s )) s"
+            echo "${f}${{ matrix.parte }}: $(du -h rf/${f}${{ matrix.parte }}.zip | cut -f1) em $(( $(date +%s) - s )) s"
           done
 
       - name: Filtrar os fornecedores
