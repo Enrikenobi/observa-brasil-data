@@ -2,15 +2,31 @@ import { Link } from "@tanstack/react-router";
 import { ExternalLink, Info } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { SinalContrato } from "@/lib/api/contracts-sinais";
-import { etiquetasContrato, linkCompraPncp, linkContratoPncp } from "@/lib/contratos-pncp";
+import type { FichaFornecedor, SinalContrato } from "@/lib/api/contracts-sinais";
+import {
+  etiquetasContrato,
+  etiquetasFornecedor,
+  linkCompraPncp,
+  linkContratoPncp,
+} from "@/lib/contratos-pncp";
 
 /**
  * Etiquetas de sinais de alerta de um contrato. Cor de aviso neutra (nunca vermelho), e cada
  * etiqueta abre a explicação: o que foi declarado, por que pode ser normal e a fonte.
  */
-export function EtiquetasSinais({ sinal }: { sinal: SinalContrato | null }) {
-  const etiquetas = etiquetasContrato(sinal);
+export function EtiquetasSinais({
+  sinal,
+  contrato,
+  ficha,
+}: {
+  sinal: SinalContrato | null;
+  contrato?: { data?: string | null; valor: number };
+  ficha?: FichaFornecedor | null;
+}) {
+  const etiquetas = [
+    ...etiquetasContrato(sinal),
+    ...(contrato ? etiquetasFornecedor(contrato, ficha) : []),
+  ];
   if (etiquetas.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -32,8 +48,8 @@ export function EtiquetasSinais({ sinal }: { sinal: SinalContrato | null }) {
               {e.normal}
             </p>
             <p className="text-xs text-muted-foreground">
-              Fonte: declaração da prefeitura no PNCP. Um sinal de alerta indica onde vale olhar com
-              atenção, não uma irregularidade.{" "}
+              Fonte: {e.fonte}. Um sinal de alerta indica onde vale olhar com atenção, não uma
+              irregularidade.{" "}
               <Link
                 to="/metodologia"
                 hash="sinais"

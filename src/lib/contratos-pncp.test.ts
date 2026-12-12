@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import {
+  diasDeEmpresa,
   etiquetasContrato,
+  etiquetasFornecedor,
+  resumoFornecedores,
+  sancoesNaData,
   formatarDocumento,
   fraseConcentracao,
   fraseSemLicitacao,
@@ -114,5 +118,67 @@ describe("contratos-pncp", () => {
       "Pelo menos 12 dos 65 contratos de 2025 saíram sem licitação (10 por dispensa e 2 por inexigibilidade), somando 40% do valor contratado.",
     );
     expect(fraseSemLicitacao({ ano: 2025, contratos: [] })).toBeNull();
+  });
+});
+
+describe("sinais dos fornecedores", () => {
+  const ficha = {
+    nome: "ALFA LTDA",
+    abertura: "2025-01-10",
+    situacao: "ativa",
+    capital: 10_000,
+    socios: [
+      {
+        nome: "JOSE DA SILVA",
+        tipo: "PF",
+        qualificacao: "Sócio-Administrador",
+        candidaturas: [
+          {
+            ano: 2024,
+            cargo: "Vereador",
+            municipio: "Manacapuru",
+            uf: "AM",
+            eleito: true,
+            cpfConfere: false,
+            mesmaCidade: true,
+          },
+        ],
+      },
+    ],
+    sancoes: [{ cadastro: "CEIS", categoria: "Inidoneidade", inicio: "2025-01-01", orgao: "X" }],
+  };
+
+  it("marca sanção, empresa nova, capital e sócio candidato", () => {
+    const e = etiquetasFornecedor({ data: "2025-03-01", valor: 200_000 }, ficha);
+    expect(e.map((x) => x.chave)).toEqual(["sancao", "empresa-nova", "capital", "socio-candidato"]);
+    expect(e[3].explicacao).toContain("mesmo nome");
+    expect(e[3].explicacao).not.toMatch(/suspeit|corrup|irregular/i);
+  });
+
+  it("não marca nada para empresa antiga, sem sanção e contrato proporcional", () => {
+    const e = etiquetasFornecedor(
+      { data: "2026-03-01", valor: 50_000 },
+      { ...ficha, sancoes: [], socios: [] },
+    );
+    expect(e).toEqual([]);
+    expect(etiquetasFornecedor({ data: "2026-03-01", valor: 1 }, null)).toEqual([]);
+  });
+
+  it("sanção só vale dentro do período", () => {
+    const s = [
+      { cadastro: "CEIS", categoria: "x", orgao: "y", inicio: "2024-01-01", fim: "2024-12-31" },
+    ];
+    expect(sancoesNaData(s, "2024-06-01")).toHaveLength(1);
+    expect(sancoesNaData(s, "2025-06-01")).toHaveLength(0);
+    expect(diasDeEmpresa("2025-01-01", "2025-01-31")).toBe(30);
+  });
+
+  it("resume a cidade sem nota de risco", () => {
+    expect(resumoFornecedores({ a: ficha }, "2026-12-12")).toEqual({
+      total: 1,
+      sancaoHoje: 1,
+      socioCandidato: 1,
+      inativas: 0,
+    });
   });
 });

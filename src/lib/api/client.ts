@@ -10,7 +10,7 @@ import {
   emendasResumoSchema,
 } from "@/lib/api/contracts-emendas";
 import { politicaMunicipioSchema, politicaResumoSchema } from "@/lib/api/contracts-politica";
-import { sinaisMunicipioSchema } from "@/lib/api/contracts-sinais";
+import { fornecedoresMunicipioSchema, sinaisMunicipioSchema } from "@/lib/api/contracts-sinais";
 import { contratosNacionalSchema } from "@/lib/api/contracts-v2";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
 
@@ -91,6 +91,14 @@ export const observaApi = {
     }
     return sinaisMunicipioSchema.parse(
       await fetchJson(`/sinais/municipios/${codigoIbge}.json`, options),
+    );
+  },
+  async getFornecedoresMunicipio(codigoIbge: string, options?: FetchOptions) {
+    if (!/^\d{7}$/.test(codigoIbge)) {
+      throw new ApiError("Código IBGE inválido.", 400, null);
+    }
+    return fornecedoresMunicipioSchema.parse(
+      await fetchJson(`/sinais/fornecedores/municipios/${codigoIbge}.json`, options),
     );
   },
   async getPoliticaResumo(options?: FetchOptions) {

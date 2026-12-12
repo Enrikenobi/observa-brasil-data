@@ -42,6 +42,7 @@ import { ShowsCard } from "@/components/contas/shows-card";
 import { MortalidadeCard } from "@/components/saude/mortalidade-card";
 import { ContratosCard } from "@/components/contratos/contratos-card";
 import { ContratosVinculados } from "@/components/contratos/contratos-vinculados";
+import { FornecedoresOficiais } from "@/components/contratos/fornecedores-oficiais";
 import { PoliticaSection } from "@/components/politica/politica-section";
 import { SectionHeading } from "@/components/section-heading";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -57,8 +58,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useMunicipioProfileData, useSinaisMunicipio } from "@/hooks/use-observa-data";
-import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
+import {
+  useFornecedoresMunicipio,
+  useMunicipioProfileData,
+  useSinaisMunicipio,
+} from "@/hooks/use-observa-data";
+import type { FornecedoresMunicipio, SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import { municipioIdFromParam, municipioPathParam } from "@/lib/municipio-url";
 import { fraseEstrutura, resumoCidade, semaforo, ultimoAnoFontes } from "@/lib/contas";
 import { getScoreLabel } from "@/lib/analytics";
@@ -116,6 +121,7 @@ function ContasSection({
   shows,
   contratosPncp,
   sinais,
+  fornecedores,
   despesasAno,
 }: {
   municipioId: string;
@@ -128,6 +134,7 @@ function ContasSection({
   shows: ReturnType<typeof useMunicipioProfileData>["data"]["shows"];
   contratosPncp: ReturnType<typeof useMunicipioProfileData>["data"]["contratosPncp"];
   sinais: SinaisMunicipio | null;
+  fornecedores: FornecedoresMunicipio | null;
   despesasAno: Record<string, number>;
 }) {
   const ultimo = ultimoAnoFontes(fontes);
@@ -163,7 +170,9 @@ function ContasSection({
         {shows && (
           <ShowsCard shows={shows} exercicio={contas.exercicio} despesasAno={despesasAno} />
         )}
-        {contratosPncp && <ContratosCard dados={contratosPncp} sinais={sinais} />}
+        {contratosPncp && (
+          <ContratosCard dados={contratosPncp} sinais={sinais} fornecedores={fornecedores} />
+        )}
       </div>
       <Compartilhar
         titulo={nome}
@@ -196,6 +205,9 @@ function MunicipioProfilePage() {
   } = data;
   // Sinais de alerta dos contratos: arquivo à parte, só para cidade real com contratos.
   const { sinais } = useSinaisMunicipio(contratosPncp ? (municipio?.codigoIbge ?? null) : null);
+  const { fornecedores } = useFornecedoresMunicipio(
+    contratosPncp ? (municipio?.codigoIbge ?? null) : null,
+  );
 
   if (isLoading) {
     return (
@@ -351,13 +363,14 @@ function MunicipioProfilePage() {
           shows={shows}
           contratosPncp={contratosPncp}
           sinais={sinais}
+          fornecedores={fornecedores}
           despesasAno={Object.fromEntries(despesas.map((d) => [d.funcao, d.valor]))}
         />
       )}
 
       {!contas && contratosPncp && (
         <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-          <ContratosCard dados={contratosPncp} sinais={sinais} />
+          <ContratosCard dados={contratosPncp} sinais={sinais} fornecedores={fornecedores} />
         </div>
       )}
 
@@ -603,7 +616,10 @@ function MunicipioProfilePage() {
 
       {/* Cidade real (código IBGE): contratos do PNCP. Os dados fictícios só existem no modo mock. */}
       {municipio.codigoIbge ? (
-        <ContratosVinculados dados={contratosPncp} sinais={sinais} />
+        <>
+          <ContratosVinculados dados={contratosPncp} sinais={sinais} fornecedores={fornecedores} />
+          <FornecedoresOficiais dados={fornecedores} contratos={contratosPncp} />
+        </>
       ) : (
         <ChartCard
           title="Contratos vinculados"

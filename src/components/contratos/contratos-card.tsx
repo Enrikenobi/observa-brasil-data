@@ -1,7 +1,7 @@
 import { BarList } from "@/components/charts/bar-list";
 import { EtiquetasSinais, LinksPncp } from "@/components/contratos/sinais-contrato";
 import { Card } from "@/components/ui/card";
-import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
+import type { FornecedoresMunicipio, SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import type { ContratosPncp } from "@/lib/api/contracts-v2";
 import {
   formatarDocumento,
@@ -15,9 +15,11 @@ import { formatReais } from "@/lib/format";
 export function ContratosCard({
   dados,
   sinais,
+  fornecedores,
 }: {
   dados: ContratosPncp;
   sinais?: SinaisMunicipio | null;
+  fornecedores?: FornecedoresMunicipio | null;
 }) {
   const frase = fraseConcentracao(
     dados.concentracaoTop1,
@@ -85,7 +87,11 @@ export function ContratosCard({
                   )}
                   <p className="font-medium">{c.fornecedor}</p>
                   <p className="line-clamp-2 text-muted-foreground">{c.objeto}</p>
-                  <EtiquetasSinais sinal={sinal} />
+                  <EtiquetasSinais
+                    sinal={sinal}
+                    contrato={c}
+                    ficha={c.ni ? fornecedores?.fornecedores[c.ni] : null}
+                  />
                   <LinksPncp pncp={c.pncp} sinal={sinal} />
                 </li>
               );

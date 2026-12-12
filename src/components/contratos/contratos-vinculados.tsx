@@ -1,7 +1,7 @@
 import { ChartCard } from "@/components/chart-card";
 import { EtiquetasSinais, LinksPncp } from "@/components/contratos/sinais-contrato";
 import { Badge } from "@/components/ui/badge";
-import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
+import type { FornecedoresMunicipio, SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import type { ContratosPncp } from "@/lib/api/contracts-v2";
 import { formatarDocumento, sinaisDoContrato } from "@/lib/contratos-pncp";
 import { formatReais } from "@/lib/format";
@@ -13,9 +13,11 @@ import { formatReais } from "@/lib/format";
 export function ContratosVinculados({
   dados,
   sinais,
+  fornecedores,
 }: {
   dados: ContratosPncp | null;
   sinais?: SinaisMunicipio | null;
+  fornecedores?: FornecedoresMunicipio | null;
 }) {
   const contratos = dados?.maiores ?? [];
   return (
@@ -65,7 +67,11 @@ export function ContratosVinculados({
                   <span className="tabular-nums">{c.data.split("-").reverse().join("/")}</span>
                   <LinksPncp pncp={c.pncp} sinal={sinal} />
                 </div>
-                <EtiquetasSinais sinal={sinal} />
+                <EtiquetasSinais
+                  sinal={sinal}
+                  contrato={c}
+                  ficha={c.ni ? fornecedores?.fornecedores[c.ni] : null}
+                />
                 {c.suspeito && (
                   <p className="text-xs text-muted-foreground">
                     Valor fora do padrão: desproporcional à receita, provável erro de digitação;
