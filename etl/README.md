@@ -56,6 +56,13 @@ Só usa a biblioteca padrão do Python 3.12. As respostas ficam em `etl/.cache`
 Actions → "ETL dados públicos" → Run workflow, com opção de rodar só algumas UFs)
 e faz commit dos arquivos na branch. Na `main`, esse commit dispara o deploy da Vercel.
 
+`.github/workflows/sinais.yml` roda no dia 13 e gera `public/data/v2/sinais/municipios/{ibge}.json`
+(sinais de alerta dos contratos, fase 1, `observa_etl/sinais.py`): lê no PNCP as dispensas e
+inexigibilidades municipais (um job por mês de publicação), cruza com os contratos do ano no banco
+(Neon) para contar quantos saíram sem licitação, e consulta o detalhe da contratação de cada contrato
+listado no site (modalidade, amparo legal e orçamento sigiloso). Os detalhes já consultados ficam no
+cache do Actions entre execuções. Textos neutros: nada afirma irregularidade.
+
 Municípios sem DCA entregue no período ficam em `semDados` no índice, para a
 cobertura ser contada, e não aparecem nas telas de finanças.
 

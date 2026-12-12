@@ -383,6 +383,20 @@ export function usePoliticaMunicipio(id: string | null) {
   };
 }
 
+// Sinais de alerta dos contratos (ETL sinais). Cidade sem arquivo = sem sinais, sem erro na tela.
+export function useSinaisMunicipio(id: string | null) {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = Boolean(id) && usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-sinais", getObservaApiBaseUrl() ?? "", id],
+    queryFn: ({ signal }) => observaApi.getSinaisMunicipio(id as string, { signal }),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 0,
+  });
+  return { sinais: query.data ?? null };
+}
+
 export function usePoliticaResumo() {
   const domainQuery = useObservaDomainQuery();
   const enabled = usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;

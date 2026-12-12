@@ -57,7 +57,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useMunicipioProfileData } from "@/hooks/use-observa-data";
+import { useMunicipioProfileData, useSinaisMunicipio } from "@/hooks/use-observa-data";
+import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import { municipioIdFromParam, municipioPathParam } from "@/lib/municipio-url";
 import { fraseEstrutura, resumoCidade, semaforo, ultimoAnoFontes } from "@/lib/contas";
 import { getScoreLabel } from "@/lib/analytics";
@@ -114,6 +115,7 @@ function ContasSection({
   emendas,
   shows,
   contratosPncp,
+  sinais,
   despesasAno,
 }: {
   municipioId: string;
@@ -125,6 +127,7 @@ function ContasSection({
   emendas: ReturnType<typeof useMunicipioProfileData>["data"]["emendas"];
   shows: ReturnType<typeof useMunicipioProfileData>["data"]["shows"];
   contratosPncp: ReturnType<typeof useMunicipioProfileData>["data"]["contratosPncp"];
+  sinais: SinaisMunicipio | null;
   despesasAno: Record<string, number>;
 }) {
   const ultimo = ultimoAnoFontes(fontes);
@@ -160,7 +163,7 @@ function ContasSection({
         {shows && (
           <ShowsCard shows={shows} exercicio={contas.exercicio} despesasAno={despesasAno} />
         )}
-        {contratosPncp && <ContratosCard dados={contratosPncp} />}
+        {contratosPncp && <ContratosCard dados={contratosPncp} sinais={sinais} />}
       </div>
       <Compartilhar
         titulo={nome}
@@ -191,6 +194,8 @@ function MunicipioProfilePage() {
     shows,
     contratosPncp,
   } = data;
+  // Sinais de alerta dos contratos: arquivo à parte, só para cidade real com contratos.
+  const { sinais } = useSinaisMunicipio(contratosPncp ? (municipio?.codigoIbge ?? null) : null);
 
   if (isLoading) {
     return (
@@ -345,13 +350,14 @@ function MunicipioProfilePage() {
           emendas={emendas}
           shows={shows}
           contratosPncp={contratosPncp}
+          sinais={sinais}
           despesasAno={Object.fromEntries(despesas.map((d) => [d.funcao, d.valor]))}
         />
       )}
 
       {!contas && contratosPncp && (
         <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-          <ContratosCard dados={contratosPncp} />
+          <ContratosCard dados={contratosPncp} sinais={sinais} />
         </div>
       )}
 
@@ -597,7 +603,7 @@ function MunicipioProfilePage() {
 
       {/* Cidade real (código IBGE): contratos do PNCP. Os dados fictícios só existem no modo mock. */}
       {municipio.codigoIbge ? (
-        <ContratosVinculados dados={contratosPncp} />
+        <ContratosVinculados dados={contratosPncp} sinais={sinais} />
       ) : (
         <ChartCard
           title="Contratos vinculados"

@@ -189,8 +189,8 @@ function ContratosPage() {
               <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               Contratos de {nacional.ano}. Só entra o que a prefeitura publicou no PNCP; cidades com
               até 20 mil habitantes têm até 2027 para publicar tudo lá. Contrato acima de 20% da
-              receita do ano da prefeitura (fora concessões e PPPs) fica marcado "a conferir" e fora
-              das somas: quase sempre é erro de digitação no PNCP.
+              receita do ano da prefeitura (fora concessões e PPPs) fica marcado como "valor fora do
+              padrão" e fora das somas: quase sempre é erro de digitação no PNCP.
             </p>
             {lista !== "fornecedores" && (
               <Select value={uf} onValueChange={setUf}>

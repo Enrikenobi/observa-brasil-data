@@ -1,0 +1,132 @@
+name: ETL sinais de alerta dos contratos
+
+# Gera public/data/v2/sinais (um arquivo por município) com o que o próprio PNCP diz de cada
+# contratação: sem licitação (dispensa ou inexigibilidade, com o motivo legal), orçamento sigiloso
+# e o número do contrato para o link direto. Depende de public/data/v2/municipios/*.json
+# (contratos publicados pelo etl.yml) e lê o banco (Neon) só para contar e ligar contratos.
+#
+# Etapas: meses -> compras (um job por mês de publicação) -> publicar (detalhes + commit).
+on:
+  schedule:
+    # Dia 13 de cada mês, depois do ETL principal (dia 10) e do político (dia 12): carga completa.
+    - cron: "0 9 13 * *"
+    # Toda segunda: só o detalhe das contratações que faltam. A API do PNCP limita os pedidos
+    # (429 depois de uns 10 seguidos), então o detalhe de todas leva várias execuções.
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      so_detalhes:
+        description: "Só o detalhe das contratações que faltam (sem ler as listagens do mês)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sinais-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      meses: ${{ steps.meses.outputs.meses }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testes do ETL
+        working-directory: etl
+        run: python -m unittest discover -s tests -t .
+
+      - name: Meses de publicação a ler
+        id: meses
+        working-directory: etl
+        run: echo "meses=$(python -m observa_etl.sinais meses --data-dir ../public/data/v2)" >> "$GITHUB_OUTPUT"
+
+  compras:
+    needs: meses
+    if: ${{ !inputs.so_detalhes && github.event.schedule != '0 3 * * 1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        mes: ${{ fromJson(needs.meses.outputs.meses) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PNCP dispensas e inexigibilidades ${{ matrix.mes }}
+        working-directory: etl
+        run: python -m observa_etl.sinais compras --mes ${{ matrix.mes }} --out ../work/compras-${{ matrix.mes }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compras-${{ matrix.mes }}
+          path: work/compras-${{ matrix.mes }}.json
+          retention-days: 7
+
+  publicar:
+    needs: [meses, compras]
+    # Publica mesmo se algum mês falhar (a contagem de "sem licitação" fica menor, nunca maior)
+    # e quando as listagens são puladas (só detalhes).
+    if: ${{ always() && needs.meses.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: work
+          merge-multiple: true
+
+      # Detalhe de cada contratação já consultada (modalidade, amparo e sigilo): não muda,
+      # então fica guardado entre execuções e só as novas são consultadas no PNCP.
+      - uses: actions/cache/restore@v4
+        with:
+          path: work/detalhes.json.gz
+          key: sinais-detalhes-${{ github.run_id }}
+          restore-keys: sinais-detalhes-
+
+      - name: Dependência do banco
+        run: pip install "psycopg[binary]>=3.2"
+
+      - name: Gerar arquivos do site
+        working-directory: etl
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: python -m observa_etl.sinais publicar --data-dir ../public/data/v2 --compras ../work/compras-*.json --out-dir ../public/data/v2/sinais --cache ../work/detalhes.json.gz --minutos 270
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: work/detalhes.json.gz
+          key: sinais-detalhes-${{ github.run_id }}
+
+      - name: Gravar dados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/data/v2/sinais
+          if git diff --cached --quiet; then
+            echo "Dados sem mudanças."
+          else
+            git commit -q -m "data: atualiza sinais de alerta dos contratos"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          fi
