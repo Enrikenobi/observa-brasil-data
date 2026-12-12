@@ -316,6 +316,84 @@ def carregar_tse(nomes: set[str], anos: Iterable[int] = ANOS_TSE) -> dict[str, l
     return por_nome
 
 
+# --------------------------------------------------------------------------- servidores (fase 4)
+# Não há base nacional de servidores municipais. Piloto com a Paraíba: o TCE-PB publica a folha de
+# todos os municípios com o CPF mascarado do mesmo jeito que a Receita (***.956.804-**), então o
+# casamento usa nome e os 6 dígitos do meio, como no TSE.
+
+TCE_PB = "https://download.tce.pb.gov.br/dados-abertos/dados-consolidados/servidores/servidores-{ano}.zip"
+
+
+def municipios_por_nome(data_dir: Path, uf: str) -> dict[str, str]:
+    indice = read_json(data_dir / "indice.json")
+    cols = indice["colunas"]["municipio"]
+    i_cod, i_nome, i_uf = cols.index("codigoIbge"), cols.index("nome"), cols.index("uf")
+    return {normalize_name(m[i_nome]): m[i_cod] for m in indice["municipios"] if m[i_uf] == uf}
+
+
+def ler_servidores_pb(linhas: Iterable[dict], chaves: set[tuple[str, str]], municipios: dict[str, str]) -> dict:
+    """(nome normalizado, 6 dígitos do CPF) -> vínculos com a prefeitura ou câmara, por órgão e cargo."""
+    out: dict[tuple[str, str], dict[tuple, dict]] = {}
+    for l in linhas:
+        meio = cpf_meio(l.get("cpf_cnpj"))
+        if not meio:
+            continue
+        chave = (normalize_name(l.get("nome_servidor") or ""), meio)
+        if chave not in chaves:
+            continue
+        ibge = municipios.get(normalize_name(l.get("nome_municipio") or ""))
+        orgao = (l.get("descricao_unidade_gestora") or "").strip()
+        cargo = re.sub(r"^\d+\s*-\s*", "", (l.get("descricao_cargo") or "").strip()).capitalize()
+        mes = (l.get("ano_mes") or "").strip()
+        k = (ibge, orgao, cargo)
+        v = out.setdefault(chave, {}).setdefault(k, {
+            "ibge": ibge, "municipio": (l.get("nome_municipio") or "").strip(), "uf": "PB", "orgao": orgao,
+            "cargo": cargo, "vinculo": (l.get("tipo_cargo") or "").strip(), "de": mes, "ate": mes})
+        if mes and (not v["de"] or mes < v["de"]):
+            v["de"] = mes
+        if mes and mes > v["ate"]:
+            v["ate"] = mes
+    return {f"{n}|{c}": list(vs.values()) for (n, c), vs in out.items()}
+
+
+def carregar_servidores_pb(data_dir: Path, chaves: set[tuple[str, str]], anos: Iterable[int]) -> dict:
+    municipios = municipios_por_nome(data_dir, "PB")
+    total: dict[str, list] = {}
+    for ano in anos:
+        try:
+            conteudo = fetch_bytes(TCE_PB.format(ano=ano), timeout=900, retries=3)
+        except RuntimeError as erro:
+            log.warning("TCE-PB %s: %s", ano, erro)
+            continue
+        with zipfile.ZipFile(io.BytesIO(conteudo)) as zf:
+            for nome in zf.namelist():
+                with zf.open(nome) as h:
+                    leitor = csv.DictReader(io.TextIOWrapper(h, encoding="utf-8-sig", errors="replace"), delimiter=";")
+                    for k, vs in ler_servidores_pb(leitor, chaves, municipios).items():
+                        total.setdefault(k, []).extend(vs)
+        log.info("TCE-PB %s: %s sócios com vínculo", ano, len(total))
+    # Mesmo vínculo em dois anos: junta o período.
+    for k, vs in total.items():
+        junto: dict[tuple, dict] = {}
+        for v in vs:
+            c = (v["ibge"], v["orgao"], v["cargo"])
+            if c in junto:
+                junto[c]["de"] = min(junto[c]["de"], v["de"])
+                junto[c]["ate"] = max(junto[c]["ate"], v["ate"])
+            else:
+                junto[c] = dict(v)
+        total[k] = sorted(junto.values(), key=lambda v: v["ate"], reverse=True)
+    return total
+
+
+def vinculos_do_socio(socio: dict, servidores: dict, ibge_contratante: str) -> list[dict]:
+    if not socio.get("cpf"):
+        return []
+    vs = servidores.get(f"{normalize_name(socio['nome'])}|{socio['cpf']}", [])
+    return [{**{k: v[k] for k in ("municipio", "uf", "orgao", "cargo", "vinculo", "de", "ate")},
+             "mesmaCidade": v["ibge"] == ibge_contratante} for v in vs]
+
+
 # --------------------------------------------------------------------------- publicação
 
 def juntar_partes(arquivos: Iterable[Path]) -> dict:
@@ -331,7 +409,8 @@ def juntar_partes(arquivos: Iterable[Path]) -> dict:
     return total
 
 
-def ficha(cnpj: str, receita: dict, sancoes: dict, tse: dict, ibge: str, qualif: dict, naturezas: dict) -> dict | None:
+def ficha(cnpj: str, receita: dict, sancoes: dict, tse: dict, ibge: str, qualif: dict, naturezas: dict,
+          servidores: dict | None = None) -> dict | None:
     basico = cnpj[:8]
     emp = receita["empresas"].get(basico)
     est = receita["estabelecimentos"].get(cnpj) or receita["estabelecimentos"].get(basico)
@@ -340,22 +419,19 @@ def ficha(cnpj: str, receita: dict, sancoes: dict, tse: dict, ibge: str, qualif:
         return None
     socios_out = []
     lista = receita["socios"].get(basico, [])
-    for s in lista[:MAX_SOCIOS]:
+    for i, s in enumerate(lista):
         item = {"nome": s["nome"], "tipo": s["tipo"],
                 "qualificacao": qualif.get(s["qualificacao"], s["qualificacao"]), "entrada": s["entrada"]}
         if s["tipo"] == "PF":
             cands = casar_socio(s, tse.get(normalize_name(s["nome"]), []), ibge)
             if cands:
                 item["candidaturas"] = cands
-        socios_out.append(item)
-    # Sócio com candidatura que ficou fora dos primeiros MAX_SOCIOS também aparece.
-    for s in lista[MAX_SOCIOS:]:
-        if s["tipo"] == "PF":
-            cands = casar_socio(s, tse.get(normalize_name(s["nome"]), []), ibge)
-            if cands:
-                socios_out.append({"nome": s["nome"], "tipo": s["tipo"],
-                                   "qualificacao": qualif.get(s["qualificacao"], s["qualificacao"]),
-                                   "entrada": s["entrada"], "candidaturas": cands})
+            vinc = vinculos_do_socio(s, servidores or {}, ibge)
+            if vinc:
+                item["servidor"] = vinc
+        # Depois dos MAX_SOCIOS primeiros, só entra quem tem candidatura ou vínculo.
+        if i < MAX_SOCIOS or "candidaturas" in item or "servidor" in item:
+            socios_out.append(item)
     out = {
         "nome": (emp or {}).get("nome"),
         # Idade da empresa = abertura da matriz (uma filial nova de empresa antiga não é empresa nova).
@@ -392,12 +468,15 @@ def sinais_do_contrato(contrato: dict, f: dict | None) -> list[str]:
         sinais.append("capital")
     if any(s.get("candidaturas") for s in f.get("socios") or []):
         sinais.append("socioCandidato")
+    if any(v.get("mesmaCidade") for s in f.get("socios") or [] for v in s.get("servidor") or []):
+        sinais.append("socioServidor")
     return sinais
 
 
 def publicar(data_dir: Path, receita: dict, sancoes: dict, tse: dict, out_dir: Path, fonte: dict,
-             qualif: dict, naturezas: dict) -> dict:
-    stats = {"municipios": 0, "fichas": 0, "sancao": 0, "empresaNova": 0, "capital": 0, "socioCandidato": 0}
+             qualif: dict, naturezas: dict, servidores: dict | None = None) -> dict:
+    stats = {"municipios": 0, "fichas": 0, "sancao": 0, "empresaNova": 0, "capital": 0, "socioCandidato": 0,
+             "socioServidor": 0}
     for f in sorted((data_dir / "municipios").glob("*.json")):
         ibge = f.stem
         cp = read_json(f).get("contratosPncp") or {}
@@ -406,7 +485,7 @@ def publicar(data_dir: Path, receita: dict, sancoes: dict, tse: dict, out_dir: P
         nis = {so_digitos(x.get("ni")) for k in ("fornecedores", "maiores") for x in cp.get(k) or []}
         fichas = {}
         for ni in sorted(n for n in nis if len(n) == 14):
-            fi = ficha(ni, receita, sancoes, tse, ibge, qualif, naturezas)
+            fi = ficha(ni, receita, sancoes, tse, ibge, qualif, naturezas, servidores)
             if fi:
                 fichas[ni] = fi
         contratos = []
@@ -432,6 +511,9 @@ def amostra_casamentos(out_dir: Path, limite: int = 40) -> list[str]:
                 for c in s.get("candidaturas") or []:
                     linhas.append(f"{f.stem} {fi.get('nome')} | {s['nome']} | {c['ano']} {c['cargo']} "
                                   f"{c.get('municipio') or c['uf']} eleito={c['eleito']} cpf={c['cpfConfere']}")
+                for v in s.get("servidor") or []:
+                    linhas.append(f"{f.stem} {fi.get('nome')} | {s['nome']} | SERVIDOR {v['municipio']} "
+                                  f"{v['orgao']} {v['cargo']} {v['vinculo']} {v['de']}-{v['ate']} mesma={v['mesmaCidade']}")
     return linhas[:: max(1, len(linhas) // limite)][:limite] + [f"total: {len(linhas)}"]
 
 
@@ -486,11 +568,16 @@ def main(argv: list[str] | None = None) -> int:
         nomes = {normalize_name(s["nome"]) for lista in receita["socios"].values() for s in lista if s["tipo"] == "PF"}
         log.info("%s empresas, %s sócios PF distintos", len(receita["empresas"]), len(nomes))
         tse = carregar_tse(nomes)
+        chaves = {(normalize_name(s["nome"]), s["cpf"]) for lista in receita["socios"].values() for s in lista
+                  if s["tipo"] == "PF" and s.get("cpf")}
+        ano_atual = datetime.now(timezone.utc).year
+        servidores = carregar_servidores_pb(Path(args.data_dir), chaves, range(ano_atual - 1, ano_atual + 1))
         tab = Path(args.tabelas)
         fonte = {"receita": args.mes, **{k.lower(): v for k, v in sanc["fonte"].items()},
-                 "tse": list(ANOS_TSE), "geradoEm": datetime.now(timezone.utc).date().isoformat()}
+                 "tse": list(ANOS_TSE), "servidores": ["PB"], "geradoEm": datetime.now(timezone.utc).date().isoformat()}
         stats = publicar(Path(args.data_dir), receita, sanc["sancoes"], tse, Path(args.out_dir), fonte,
-                         tabela_codigos(tab / "Qualificacoes.zip"), tabela_codigos(tab / "Naturezas.zip"))
+                         tabela_codigos(tab / "Qualificacoes.zip"), tabela_codigos(tab / "Naturezas.zip"),
+                         servidores)
         log.info("publicado: %s", stats)
         for linha in amostra_casamentos(Path(args.out_dir)):
             print("AMOSTRA", linha)

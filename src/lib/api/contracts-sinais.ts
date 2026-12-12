@@ -51,6 +51,18 @@ export const candidaturaSchema = z.object({
   mesmaCidade: z.boolean(),
 });
 
+export const vinculoServidorSchema = z.object({
+  municipio: z.string(),
+  uf: z.string(),
+  orgao: z.string(),
+  cargo: z.string(),
+  vinculo: z.string(),
+  /** AAAAMM do primeiro e do último mês na folha. */
+  de: z.string(),
+  ate: z.string(),
+  mesmaCidade: z.boolean(),
+});
+
 export const sancaoSchema = z.object({
   cadastro: z.string(),
   categoria: z.string(),
@@ -77,6 +89,7 @@ export const fichaFornecedorSchema = z.object({
       qualificacao: z.string(),
       entrada: z.string().nullable().optional(),
       candidaturas: z.array(candidaturaSchema).optional(),
+      servidor: z.array(vinculoServidorSchema).optional(),
     }),
   ),
   maisSocios: z.number().int().optional(),
@@ -92,6 +105,7 @@ export const fornecedoresMunicipioSchema = z.object({
       receita: z.string().optional(),
       ceis: z.string().optional(),
       cnep: z.string().optional(),
+      servidores: z.array(z.string()).optional(),
       geradoEm: z.string().optional(),
     })
     .passthrough(),
@@ -108,5 +122,6 @@ export const fornecedoresMunicipioSchema = z.object({
 
 export type Candidatura = z.infer<typeof candidaturaSchema>;
 export type Sancao = z.infer<typeof sancaoSchema>;
+export type VinculoServidor = z.infer<typeof vinculoServidorSchema>;
 export type FichaFornecedor = z.infer<typeof fichaFornecedorSchema>;
 export type FornecedoresMunicipio = z.infer<typeof fornecedoresMunicipioSchema>;

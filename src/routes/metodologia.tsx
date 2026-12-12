@@ -117,6 +117,13 @@ const sinaisContratos = [
       'Ser sócio e ter sido candidato não é proibido. As restrições valem para quem tem cargo ou mandato ligado à prefeitura que contrata, e nome igual pode ser outra pessoa: o site diz "mesmo nome", nunca que é a mesma pessoa.',
   },
   {
+    titulo: "Sócio na folha da cidade",
+    regra:
+      "Um sócio pessoa física tem o mesmo nome e os mesmos 6 dígitos do CPF de alguém na folha de pagamento da prefeitura ou da câmara da cidade que contratou. Por enquanto só na Paraíba, onde o TCE-PB publica a folha de todos os municípios.",
+    normal:
+      "A Lei 14.133 (art. 14) impede contratar empresa de quem trabalha no órgão contratante em vários casos, mas não em todos; só o processo da contratação mostra se havia impedimento.",
+  },
+  {
     titulo: "Fornecedor concentra o gasto",
     regra:
       "Um só fornecedor ficou com 30% ou mais do valor contratado pela prefeitura no ano, ou os cinco maiores com 80% ou mais.",

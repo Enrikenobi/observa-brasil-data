@@ -10,6 +10,7 @@ import {
   resumoFornecedores,
   sancoesNaData,
   textoCandidatura,
+  textoVinculo,
 } from "@/lib/contratos-pncp";
 import { formatReais } from "@/lib/format";
 
@@ -99,6 +100,12 @@ function Ficha({ ficha, hoje }: { ficha: FichaFornecedor; hoje: string }) {
                     {textoCandidatura(c)}. Casamento: {comoCasou(c)}.
                   </p>
                 ))}
+                {s.servidor?.map((v, j) => (
+                  <p key={`s${j}`} className="text-xs text-warning-ink">
+                    Na folha de {v.municipio} ({v.uf}): {textoVinculo(v)}. Casamento: mesmo nome e
+                    mesmos 6 dígitos do CPF.
+                  </p>
+                ))}
               </li>
             ))}
           </ul>
@@ -137,6 +144,8 @@ export function FornecedoresOficiais({
       `${r.sancaoHoje} ${r.sancaoHoje === 1 ? "tem sanção em vigor hoje" : "têm sanção em vigor hoje"}`,
     r.socioCandidato > 0 &&
       `${r.socioCandidato} ${r.socioCandidato === 1 ? "tem sócio" : "têm sócios"} com nome de candidato`,
+    r.socioServidor > 0 &&
+      `${r.socioServidor} ${r.socioServidor === 1 ? "tem sócio" : "têm sócios"} na folha da prefeitura ou da câmara`,
     r.inativas > 0 &&
       `${r.inativas} não ${r.inativas === 1 ? "está ativa" : "estão ativas"} na Receita`,
   ].filter(Boolean);
@@ -152,12 +161,15 @@ export function FornecedoresOficiais({
       }. Toque em cada empresa para ver o cadastro.`}
       source={`Fontes: CNPJ da Receita Federal (versão ${fonte.receita ?? "-"}), CEIS e CNEP da CGU (${dataBr(
         fonte.ceis,
-      )}) e candidaturas do TSE de 2016 a 2024.`}
+      )}) e candidaturas do TSE de 2016 a 2024${
+        dados.fonte.servidores ? "; folha municipal do TCE-PB (só Paraíba, por enquanto)" : ""
+      }.`}
     >
       <ul className="flex flex-col divide-y divide-border">
         {lista.map((f) => {
           const sancaoHoje = sancoesNaData(f.ficha.sancoes, hoje).length > 0;
           const candidato = f.ficha.socios.some((s) => s.candidaturas?.length);
+          const servidor = f.ficha.socios.some((s) => s.servidor?.some((v) => v.mesmaCidade));
           return (
             <li key={f.ni} className="py-2 first:pt-0 last:pb-0">
               <details className="group">
@@ -175,6 +187,7 @@ export function FornecedoresOficiais({
                       <span className="flex flex-wrap gap-1.5">
                         {sancaoHoje && <Aviso>Sanção em vigor hoje</Aviso>}
                         {candidato && <Aviso>Sócio com nome de candidato</Aviso>}
+                        {servidor && <Aviso>Sócio na folha da cidade</Aviso>}
                         {f.ficha.situacao && f.ficha.situacao !== "ativa" && (
                           <Aviso>CNPJ {f.ficha.situacao}</Aviso>
                         )}

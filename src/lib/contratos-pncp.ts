@@ -6,6 +6,7 @@ import type {
   Sancao,
   SinaisMunicipio,
   SinalContrato,
+  VinculoServidor,
 } from "@/lib/api/contracts-sinais";
 
 /** "02362976000130-1-000023/2025" (compra) -> página no PNCP. */
@@ -169,6 +170,15 @@ export function comoCasou(c: Candidatura) {
     : "mesmo nome; o TSE não publica o CPF desta eleição";
 }
 
+const mesAno = (aaaamm: string) =>
+  aaaamm.length === 6 ? `${aaaamm.slice(4)}/${aaaamm.slice(0, 4)}` : aaaamm;
+
+/** "Secretario de obras (comissionados) na Prefeitura de X, de 02/2025 a 07/2025". */
+export function textoVinculo(v: VinculoServidor) {
+  const periodo = v.de === v.ate ? `em ${mesAno(v.de)}` : `de ${mesAno(v.de)} a ${mesAno(v.ate)}`;
+  return `${v.cargo} (${v.vinculo.toLowerCase()}) em ${v.orgao}, ${periodo}`;
+}
+
 /** Etiquetas de um contrato a partir do cadastro do fornecedor (Receita, CEIS/CNEP, TSE). */
 export function etiquetasFornecedor(
   contrato: { data?: string | null; valor: number },
@@ -230,6 +240,19 @@ export function etiquetasFornecedor(
       fonte: "quadro de sócios da Receita Federal e candidaturas do TSE",
     });
   }
+  const servidores = f.socios.filter((s) => s.servidor?.some((v) => v.mesmaCidade));
+  if (servidores.length > 0) {
+    const s = servidores[0];
+    const v = s.servidor!.find((x) => x.mesmaCidade)!;
+    out.push({
+      chave: "socio-servidor",
+      rotulo: "Sócio na folha da cidade",
+      explicacao: `O sócio ${s.nome} tem o mesmo nome e os mesmos 6 dígitos do CPF de uma pessoa na folha de pagamento desta cidade: ${textoVinculo(v)}.`,
+      normal:
+        "A Lei 14.133 (art. 14) proíbe contratar empresa de quem trabalha no órgão contratante ou tem vínculo com quem decide a compra, mas há cargos e situações fora dessa regra. Só o processo da contratação mostra se havia impedimento.",
+      fonte: "quadro de sócios da Receita Federal e folha dos municípios publicada pelo TCE-PB",
+    });
+  }
   return out;
 }
 
@@ -240,6 +263,8 @@ export function resumoFornecedores(fichas: Record<string, FichaFornecedor>, hoje
     total: lista.length,
     sancaoHoje: lista.filter((f) => sancoesNaData(f.sancoes, hoje).length > 0).length,
     socioCandidato: lista.filter((f) => f.socios.some((s) => s.candidaturas?.length)).length,
+    socioServidor: lista.filter((f) => f.socios.some((s) => s.servidor?.some((v) => v.mesmaCidade)))
+      .length,
     inativas: lista.filter((f) => f.situacao && f.situacao !== "ativa").length,
   };
 }

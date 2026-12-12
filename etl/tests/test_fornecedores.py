@@ -156,3 +156,23 @@ class PublicarTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServidoresTest(unittest.TestCase):
+    def test_casa_nome_e_cpf_e_junta_periodo(self):
+        linhas = [
+            {"nome_municipio": "Agua Branca", "descricao_unidade_gestora": "Prefeitura de Água Branca",
+             "cpf_cnpj": "***.249.529-**", "nome_servidor": "JOSÉ DA SILVA", "tipo_cargo": "Comissionados",
+             "descricao_cargo": "00000014 - SECRETARIO DE OBRAS", "ano_mes": "202502"},
+            {"nome_municipio": "Agua Branca", "descricao_unidade_gestora": "Prefeitura de Água Branca",
+             "cpf_cnpj": "***.249.529-**", "nome_servidor": "JOSE DA SILVA", "tipo_cargo": "Comissionados",
+             "descricao_cargo": "00000014 - SECRETARIO DE OBRAS", "ano_mes": "202507"},
+            {"nome_municipio": "Agua Branca", "cpf_cnpj": "***.111.111-**", "nome_servidor": "JOSE DA SILVA"},
+        ]
+        out = fo.ler_servidores_pb(linhas, {("jose da silva", "249529")}, {"agua branca": "2500106"})
+        v = out["jose da silva|249529"]
+        self.assertEqual(len(v), 1)
+        self.assertEqual((v[0]["de"], v[0]["ate"], v[0]["cargo"]), ("202502", "202507", "Secretario de obras"))
+        socio = {"nome": "José da Silva", "cpf": "249529"}
+        self.assertTrue(fo.vinculos_do_socio(socio, out, "2500106")[0]["mesmaCidade"])
+        self.assertEqual(fo.vinculos_do_socio({"nome": "José da Silva", "cpf": None}, out, "2500106"), [])

@@ -13,10 +13,16 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-cbcenc]
-    paths: [.github/workflows/fornecedores.yml, etl/observa_etl/fornecedores.py]
+    paths: [.github/workflows/fornecedores.yml]
+
+env:
+  # Id de uma execução anterior: reaproveita os arquivos da Receita e as sanções dela e roda só o
+  # publicar (para refazer o cruzamento sem baixar 8 GB de novo). Vazio = carga completa.
+  REUSAR_RUN: "48978539544"
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: fornecedores-${{ github.ref }}
@@ -24,6 +30,7 @@ concurrency:
 
 jobs:
   preparar:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -43,6 +50,9 @@ jobs:
         id: mes
         working-directory: etl
         run: echo "mes=$(python -m observa_etl.fornecedores mes)" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar a versão da Receita
+        run: mkdir -p work && echo "${{ steps.mes.outputs.mes }}" > work/mes.txt
 
       - name: CNPJs dos fornecedores publicados
         working-directory: etl
@@ -120,21 +130,36 @@ jobs:
 
   publicar:
     needs: [preparar, receita]
+    if: ${{ always() && (needs.receita.result == 'success' || needs.preparar.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      MES: ${{ needs.preparar.outputs.mes }}
     steps:
       - uses: actions/checkout@v4
+
+      # A branch pode ter andado desde o início da execução (outra carga já commitou).
+      - name: Atualizar a branch
+        run: git pull --ff-only origin "${{ github.ref_name }}"
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - uses: actions/download-artifact@v4
+        if: ${{ needs.preparar.result != 'skipped' }}
         with:
           path: work/
           merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.preparar.result == 'skipped' }}
+        with:
+          path: work/
+          merge-multiple: true
+          run-id: ${{ env.REUSAR_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Versão da Receita
+        run: echo "MES=$(cat work/mes.txt 2>/dev/null || echo 2026-11)" >> "$GITHUB_ENV"
 
       - name: Tabelas de códigos da Receita
         run: |

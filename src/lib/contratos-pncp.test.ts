@@ -178,7 +178,35 @@ describe("sinais dos fornecedores", () => {
       total: 1,
       sancaoHoje: 1,
       socioCandidato: 1,
+      socioServidor: 0,
       inativas: 0,
     });
+  });
+});
+
+describe("sócio na folha", () => {
+  it("marca só quando o vínculo é na cidade que contratou", () => {
+    const vinc = {
+      municipio: "Agua Branca",
+      uf: "PB",
+      orgao: "Prefeitura de Água Branca",
+      cargo: "Secretario de obras",
+      vinculo: "Comissionados",
+      de: "202502",
+      ate: "202507",
+      mesmaCidade: true,
+    };
+    const ficha = {
+      socios: [{ nome: "JOSE", tipo: "PF", qualificacao: "Sócio", servidor: [vinc] }],
+      sancoes: [],
+    };
+    const e = etiquetasFornecedor({ data: "2025-03-01", valor: 1 }, ficha);
+    expect(e.map((x) => x.chave)).toEqual(["socio-servidor"]);
+    expect(e[0].explicacao).toContain("de 02/2025 a 07/2025");
+    const fora = {
+      ...ficha,
+      socios: [{ ...ficha.socios[0], servidor: [{ ...vinc, mesmaCidade: false }] }],
+    };
+    expect(etiquetasFornecedor({ data: "2025-03-01", valor: 1 }, fora)).toEqual([]);
   });
 });
