@@ -1,0 +1,147 @@
+name: ETL fornecedores (Receita, CEIS/CNEP e TSE)
+
+# Gera public/data/v2/sinais/fornecedores (um arquivo por município) com o que os dados oficiais
+# mostram dos fornecedores que aparecem nos contratos publicados: abertura, situação e capital
+# social (Receita), sanções (CEIS/CNEP da CGU) e sócios com o mesmo nome de candidatos (TSE).
+# Os arquivos brutos (~8 GB da Receita) ficam só no runner; nada vai para o banco.
+#
+# Etapas: preparar (lista de CNPJs + sanções) -> receita (10 partes em paralelo) -> publicar.
+on:
+  schedule:
+    # Dia 14 de cada mês, depois dos contratos (dia 10) e dos sinais do PNCP (dia 13).
+    - cron: "0 9 14 * *"
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-cbcenc]
+    paths: [.github/workflows/fornecedores.yml, etl/observa_etl/fornecedores.py]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fornecedores-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      mes: ${{ steps.mes.outputs.mes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testes do ETL
+        working-directory: etl
+        run: python -m unittest discover -s tests -t .
+
+      - name: Versão mais recente da Receita
+        id: mes
+        working-directory: etl
+        run: echo "mes=$(python -m observa_etl.fornecedores mes)" >> "$GITHUB_OUTPUT"
+
+      - name: CNPJs dos fornecedores publicados
+        working-directory: etl
+        run: python -m observa_etl.fornecedores cnpjs --data-dir ../public/data/v2 --out ../work/cnpjs.txt
+
+      - name: CEIS e CNEP
+        working-directory: etl
+        run: python -m observa_etl.fornecedores sancoes --cnpjs ../work/cnpjs.txt --out ../work/sancoes.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preparar
+          path: work/
+          retention-days: 7
+
+  receita:
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      MES: ${{ needs.preparar.outputs.mes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: preparar
+          path: work/
+
+      - name: Baixar Empresas, Estabelecimentos e Sócios ${{ matrix.parte }} (${{ env.MES }})
+        run: |
+          sudo apt-get install -y -qq aria2 >/dev/null
+          mkdir -p rf
+          for f in Empresas Estabelecimentos Socios; do
+            url="https://arquivos.receitafederal.gov.br/public.php/webdav/$MES/$f${{ matrix.parte }}.zip"
+            s=$(date +%s)
+            aria2c -q -x 8 -s 8 -k 20M --max-tries=5 --retry-wait=30 --http-user=YggdBLfdninEJX9 --http-passwd= \
+              -d rf -o "$f${{ matrix.parte }}.zip" "$url" \
+              || curl -sSf --retry 5 --retry-delay 30 -u "YggdBLfdninEJX9:" -o "rf/$f${{ matrix.parte }}.zip" "$url"
+            echo "$f${{ matrix.parte }}: $(du -h rf/$f${{ matrix.parte }}.zip | cut -f1) em $(( $(date +%s) - s )) s"
+          done
+
+      - name: Filtrar os fornecedores
+        working-directory: etl
+        run: python -m observa_etl.fornecedores receita --parte ${{ matrix.parte }} --pasta ../rf --cnpjs ../work/cnpjs.txt --out ../work/receita-${{ matrix.parte }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receita-${{ matrix.parte }}
+          path: work/receita-${{ matrix.parte }}.json
+          retention-days: 7
+
+  publicar:
+    needs: [preparar, receita]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MES: ${{ needs.preparar.outputs.mes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: work/
+          merge-multiple: true
+
+      - name: Tabelas de códigos da Receita
+        run: |
+          mkdir -p tabelas
+          for f in Qualificacoes Naturezas; do
+            curl -sSf --retry 5 --retry-delay 30 -u "YggdBLfdninEJX9:" -o "tabelas/$f.zip" \
+              "https://arquivos.receitafederal.gov.br/public.php/webdav/$MES/$f.zip"
+          done
+
+      - name: Juntar, casar sócios com o TSE e gravar
+        working-directory: etl
+        run: |
+          rm -rf ../public/data/v2/sinais/fornecedores
+          python -m observa_etl.fornecedores publicar --data-dir ../public/data/v2 \
+            --receita ../work/receita-*.json --sancoes ../work/sancoes.json --tabelas ../tabelas \
+            --mes "$MES" --out-dir ../public/data/v2/sinais/fornecedores
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/v2/sinais/fornecedores
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git commit -m "Dados: fornecedores (Receita $MES, CEIS/CNEP e TSE)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 10; done
