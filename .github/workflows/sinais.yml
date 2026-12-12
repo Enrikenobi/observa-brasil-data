@@ -8,9 +8,17 @@ name: ETL sinais de alerta dos contratos
 # Etapas: meses -> compras (um job por mês de publicação) -> publicar (detalhes + commit).
 on:
   schedule:
-    # Dia 13 de cada mês, depois do ETL principal (dia 10) e do político (dia 12).
+    # Dia 13 de cada mês, depois do ETL principal (dia 10) e do político (dia 12): carga completa.
     - cron: "0 9 13 * *"
+    # Toda segunda: só o detalhe das contratações que faltam. A API do PNCP limita os pedidos
+    # (429 depois de uns 10 seguidos), então o detalhe de todas leva várias execuções.
+    - cron: "0 3 * * 1"
   workflow_dispatch:
+    inputs:
+      so_detalhes:
+        description: "Só o detalhe das contratações que faltam (sem ler as listagens do mês)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -43,6 +51,7 @@ jobs:
 
   compras:
     needs: meses
+    if: ${{ !inputs.so_detalhes && github.event.schedule != '0 3 * * 1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -69,7 +78,8 @@ jobs:
 
   publicar:
     needs: [meses, compras]
-    # Publica mesmo se algum mês falhar: a contagem de "sem licitação" fica menor, nunca maior.
+    # Publica mesmo se algum mês falhar (a contagem de "sem licitação" fica menor, nunca maior)
+    # e quando as listagens são puladas (só detalhes).
     if: ${{ always() && needs.meses.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330

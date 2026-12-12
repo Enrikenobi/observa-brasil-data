@@ -37,7 +37,7 @@ class CompraTest(unittest.TestCase):
         det = sinais.detalhe_compra({"modalidadeId": 8, "modalidadeNome": "Dispensa", "orcamentoSigilosoCodigo": 3,
                                      "amparoLegal": {"nome": EMERGENCIA[0], "descricao": EMERGENCIA[1]}})
         self.assertEqual(det, {"mod": 8, "modalidade": "Dispensa", "lei": EMERGENCIA[0],
-                               "motivo": "emergência ou calamidade", "sigilo": "total"})
+                               "motivo": "emergência ou calamidade", "sigilo": "total", "conferido": True})
         self.assertIsNone(sinais.detalhe_compra({"modalidadeId": 6, "orcamentoSigilosoCodigo": 1})["sigilo"])
 
 
@@ -72,6 +72,24 @@ class ListagemTest(unittest.TestCase):
                 sinais.build_compras_mes(2025, 1, buscar=buscar)
         finally:
             sinais._pagina.__defaults__ = original
+
+
+class CacheTest(unittest.TestCase):
+    def test_da_listagem_sem_sigilo(self):
+        det = sinais.detalhe_da_listagem([8, 38], {38: list(EMERGENCIA)})
+        self.assertEqual(det["motivo"], "emergência ou calamidade")
+        out = sinais.sinais_contrato({"pncp": "p", "valor": 1.0}, det, None)
+        self.assertTrue(out["semLicitacao"])
+        self.assertNotIn("conferido", out)
+
+    def test_volta_do_publicado(self):
+        det = sinais.detalhe_compra({"modalidadeId": 8, "modalidadeNome": "Dispensa", "orcamentoSigilosoCodigo": 3,
+                                     "amparoLegal": {"nome": EMERGENCIA[0], "descricao": EMERGENCIA[1]}})
+        publicado = sinais.sinais_contrato({"pncp": "p", "valor": 1.0}, det, "c")
+        self.assertEqual(sinais.detalhe_publicado(publicado), det)
+        licitado = sinais.detalhe_compra({"modalidadeId": 6, "modalidadeNome": "Pregão - Eletrônico", "orcamentoSigilosoCodigo": 1})
+        self.assertEqual(sinais.detalhe_publicado(sinais.sinais_contrato({"pncp": "p", "valor": 1.0}, licitado, None))["modalidade"], "Pregão - Eletrônico")
+        self.assertIsNone(sinais.detalhe_publicado({"pncp": "p", "modalidade": "Dispensa"}))
 
 
 class PublicacaoTest(unittest.TestCase):

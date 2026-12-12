@@ -110,7 +110,24 @@ def detalhe_compra(item: dict) -> dict:
         "lei": amparo.get("nome"),
         "motivo": motivo(amparo.get("nome"), amparo.get("descricao")),
         "sigilo": SIGILO.get(item.get("orcamentoSigilosoCodigo")),
+        "conferido": True,
     }
+
+
+def detalhe_da_listagem(valor: list, amparos: dict[int, list]) -> dict:
+    """Dispensa ou inexigibilidade lida na listagem: modalidade e amparo, sem o campo de sigilo."""
+    mod, amparo = valor[0], valor[1]
+    nome, descricao = (amparos.get(amparo) or [None, None])[:2]
+    return {"mod": mod, "modalidade": MODALIDADES.get(mod), "lei": nome, "motivo": motivo(nome, descricao), "sigilo": None}
+
+
+def detalhe_publicado(s: dict) -> dict | None:
+    """Volta um contrato já publicado com detalhe conferido para o formato do cache (não reconsulta)."""
+    if not s.get("conferido") or not s.get("pncp"):
+        return None
+    mod = {"Dispensa": 8, "Inexigibilidade": 9}.get(s.get("modalidade") or "") if s.get("semLicitacao") else None
+    return {"mod": mod, "modalidade": s.get("modalidade"), "lei": s.get("lei"), "motivo": s.get("motivo"),
+            "sigilo": s.get("sigilo"), "conferido": True}
 
 
 def sinais_contrato(c: dict, det: dict | None, contrato: str | None) -> dict:
@@ -129,6 +146,8 @@ def sinais_contrato(c: dict, det: dict | None, contrato: str | None) -> dict:
                 out["motivo"] = det["motivo"]
         if det.get("sigilo"):
             out["sigilo"] = det["sigilo"]
+        if det.get("conferido"):
+            out["conferido"] = True  # o sigilo foi conferido no detalhe da contratação
     return out
 
 
@@ -285,15 +304,16 @@ def consultar_banco(url: str, ano: int, compras: dict[str, list], maiores: list[
     contratos: dict[str, str] = {}
     with psycopg.connect(url, connect_timeout=30) as conn:
         conn.execute("set statement_timeout = '15min'")
-        conn.execute("create temp table sl (orgao bigint, ano int, seq int, mod smallint, amparo int)")
-        with conn.cursor().copy("copy sl from stdin") as cp:
-            for ident, (mod, amparo) in compras.items():
-                o, a, s = chave_compra(ident)
-                cp.write_row((o, a, s, mod, amparo))
-        conn.execute("create index on sl (orgao, ano, seq)")
-        conn.execute("analyze sl")
-        for ibge, mod, amparo, q, v in conn.execute(SQL_RESUMO, (ano,)):
-            resumo.setdefault(str(ibge), []).append((mod, amparo, q, float(v)))
+        if compras:  # sem as listagens (execução só de detalhes), não refaz a contagem
+            conn.execute("create temp table sl (orgao bigint, ano int, seq int, mod smallint, amparo int)")
+            with conn.cursor().copy("copy sl from stdin") as cp:
+                for ident, (mod, amparo) in compras.items():
+                    o, a, s = chave_compra(ident)
+                    cp.write_row((o, a, s, mod, amparo))
+            conn.execute("create index on sl (orgao, ano, seq)")
+            conn.execute("analyze sl")
+            for ibge, mod, amparo, q, v in conn.execute(SQL_RESUMO, (ano,)):
+                resumo.setdefault(str(ibge), []).append((mod, amparo, q, float(v)))
         conn.execute("create temp table mx (k text, ibge int, orgao bigint, ano int, seq int, valor numeric(16, 2))")
         with conn.cursor().copy("copy mx from stdin") as cp:
             for linha in maiores:
@@ -330,30 +350,47 @@ def publicar(data_dir: Path, partes: list[Path], out_dir: Path, cache_path: Path
     ano = max(anos) if anos else date.today().year
 
     maiores_mx = []
-    lista_compras = []
+    ordem: dict[str, tuple] = {}  # contratação -> (posição na lista da cidade, -valor): os primeiros antes
     for ibge, cp in cidades.items():
-        for c in cp["maiores"]:
+        for pos, c in enumerate(cp["maiores"]):
             ident = c.get("pncp") or ""
             m = _CONTROLE.match(ident)
             if not m:
                 continue
             if m.group(2) == "1":
-                lista_compras.append(ident)
+                ordem[ident] = min(ordem.get(ident, (pos, -c["valor"])), (pos, -c["valor"]))
                 o, a, s = chave_compra(ident)
                 maiores_mx.append((_chave_maior(ibge, c), int(ibge), o, a, s, c["valor"]))
+    lista_compras = sorted(ordem, key=lambda k: ordem[k])
 
-    cache = {}
+    # Detalhes já conferidos: do cache do Actions e dos próprios arquivos publicados (assim uma
+    # execução sem cache, como a primeira na main, não consulta de novo o que já foi publicado).
+    cache: dict = {}
     if cache_path.exists():
         cache = json.loads(gzip.decompress(cache_path.read_bytes()))
-    cache = buscar_detalhes(sorted(set(lista_compras)), cache, workers=workers, prazo=prazo)
+    anteriores: dict[str, dict] = {}
+    ids_anteriores: dict[str, str] = {}
+    sinais_anteriores: dict[str, dict] = {}
+    destino = out_dir / "municipios"
+    for f in destino.glob("*.json") if destino.exists() else []:
+        anterior = json.loads(f.read_text(encoding="utf-8"))
+        anteriores[f.stem] = anterior
+        for sc in anterior.get("contratos") or []:
+            sinais_anteriores[_chave_maior(f.stem, sc)] = sc
+            if sc.get("contrato"):
+                ids_anteriores[_chave_maior(f.stem, sc)] = sc["contrato"]
+            if (det := detalhe_publicado(sc)) and sc["pncp"] not in cache:
+                cache[sc["pncp"]] = det
+    # Taxa de pedidos do detalhe é baixa (a API devolve 429 depois de uns 10 seguidos): consulta
+    # primeiro os contratos do topo de cada cidade, e o resto fica para as próximas execuções.
+    cache = buscar_detalhes(lista_compras, cache, workers=workers, prazo=prazo)
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_bytes(gzip.compress(json.dumps(cache, ensure_ascii=False).encode()))
 
     resumo, ids = ({}, {})
-    if banco_url and compras:
+    if banco_url:
         resumo, ids = consultar_banco(banco_url, ano, compras, maiores_mx)
 
-    destino = out_dir / "municipios"
     destino.mkdir(parents=True, exist_ok=True)
     gravados = set()
     for ibge, cp in cidades.items():
@@ -361,18 +398,26 @@ def publicar(data_dir: Path, partes: list[Path], out_dir: Path, cache_path: Path
         for c in cp["maiores"]:
             ident = c.get("pncp") or ""
             m = _CONTROLE.match(ident)
-            contrato = ident if m and m.group(2) == "2" else ids.get(_chave_maior(ibge, c))
-            contratos.append(sinais_contrato(c, cache.get(ident), contrato))
+            contrato = ident if m and m.group(2) == "2" else ids.get(_chave_maior(ibge, c)) or ids_anteriores.get(_chave_maior(ibge, c))
+            det = cache.get(ident) or (detalhe_da_listagem(compras[ident], amparos) if ident in compras else None)
+            if det is None and not compras and (ant := sinais_anteriores.get(_chave_maior(ibge, c))):
+                # Execução só de detalhes: o que veio das listagens na execução anterior continua.
+                contratos.append({**ant, **({"contrato": contrato} if contrato else {})})
+                continue
+            contratos.append(sinais_contrato(c, det, contrato))
         arquivo = {"ano": cp["ano"], "contratos": contratos}
         if ibge in resumo and cp["ano"] == ano:
             arquivo.update(resumo_cidade(resumo[ibge], amparos))
+        elif not compras and (ant := anteriores.get(ibge)) and ant.get("ano") == cp["ano"] and ant.get("semLicitacao"):
+            # Execução só de detalhes (sem ler as listagens): mantém a contagem anterior.
+            arquivo.update({k: ant[k] for k in ("total", "semLicitacao") if k in ant})
         (destino / f"{ibge}.json").write_text(json.dumps(arquivo, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         gravados.add(f"{ibge}.json")
     for velho in destino.glob("*.json"):
         if velho.name not in gravados:
             velho.unlink()
-    com_det = sum(1 for c in set(lista_compras) if c in cache)
-    log.info("Sinais: %d cidades; detalhe de %d de %d contratações", len(gravados), com_det, len(set(lista_compras)))
+    com_det = sum(1 for c in lista_compras if c in cache)
+    log.info("Sinais: %d cidades; detalhe de %d de %d contratações", len(gravados), com_det, len(lista_compras))
     return len(gravados)
 
 

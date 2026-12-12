@@ -281,7 +281,9 @@ function MetodologiaPage() {
               Limites: o PNCP só tem o que a prefeitura publicou, e cidades com até 20 mil
               habitantes têm até 2027 para publicar tudo. A contagem de contratos sem licitação é um
               mínimo: lemos as dispensas e inexigibilidades publicadas a partir de outubro do ano
-              anterior. Achou um erro?{" "}
+              anterior. O orçamento sigiloso é conferido contrato a contrato, a partir dos maiores
+              de cada cidade, porque a API do PNCP limita as consultas; contratos ainda não
+              conferidos aparecem sem essa etiqueta. Achou um erro?{" "}
               <a
                 href="https://github.com/Enrikenobi/observa-brasil-data/issues/new/choose"
                 target="_blank"
