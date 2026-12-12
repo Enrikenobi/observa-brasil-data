@@ -20,6 +20,7 @@ import { Route as FpmRouteImport } from './routes/fpm'
 import { Route as IndicadoresRouteImport } from './routes/indicadores'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as MetodologiaRouteImport } from './routes/metodologia'
+import { Route as PainelRouteImport } from './routes/painel'
 import { Route as QuemFinanciaRouteImport } from './routes/quem-financia'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ReceitasRouteImport } from './routes/receitas'
@@ -85,6 +86,11 @@ const MapaRoute = MapaRouteImport.update({
 const MetodologiaRoute = MetodologiaRouteImport.update({
   id: '/metodologia',
   path: '/metodologia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PainelRoute = PainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuemFinanciaRoute = QuemFinanciaRouteImport.update({
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
+  '/painel': typeof PainelRoute
   '/quem-financia': typeof QuemFinanciaRoute
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
+  '/painel': typeof PainelRoute
   '/quem-financia': typeof QuemFinanciaRoute
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/indicadores': typeof IndicadoresRoute
   '/mapa': typeof MapaRoute
   '/metodologia': typeof MetodologiaRoute
+  '/painel': typeof PainelRoute
   '/quem-financia': typeof QuemFinanciaRoute
   '/ranking': typeof RankingRoute
   '/receitas': typeof ReceitasRoute
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
+    | '/painel'
     | '/quem-financia'
     | '/ranking'
     | '/receitas'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
+    | '/painel'
     | '/quem-financia'
     | '/ranking'
     | '/receitas'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/indicadores'
     | '/mapa'
     | '/metodologia'
+    | '/painel'
     | '/quem-financia'
     | '/ranking'
     | '/receitas'
@@ -303,6 +315,7 @@ export interface RootRouteChildren {
   IndicadoresRoute: typeof IndicadoresRoute
   MapaRoute: typeof MapaRoute
   MetodologiaRoute: typeof MetodologiaRoute
+  PainelRoute: typeof PainelRoute
   QuemFinanciaRoute: typeof QuemFinanciaRoute
   RankingRoute: typeof RankingRoute
   ReceitasRoute: typeof ReceitasRoute
@@ -393,6 +406,13 @@ declare module '@tanstack/react-router' {
       path: '/metodologia'
       fullPath: '/metodologia'
       preLoaderRoute: typeof MetodologiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/painel': {
+      id: '/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof PainelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quem-financia': {
@@ -487,6 +507,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndicadoresRoute: IndicadoresRoute,
   MapaRoute: MapaRoute,
   MetodologiaRoute: MetodologiaRoute,
+  PainelRoute: PainelRoute,
   QuemFinanciaRoute: QuemFinanciaRoute,
   RankingRoute: RankingRoute,
   ReceitasRoute: ReceitasRoute,
