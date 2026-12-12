@@ -131,11 +131,12 @@ function AutorPage() {
         soma.set(ibge, atual);
       }
     }
-    const destinos = [...soma.values()]
-      .filter((d) => d.valor > 0)
-      .sort((a, b) => b.valor - a.valor);
-    const total = destinos.reduce((s, d) => s + d.valor, 0);
-    const pix = destinos.reduce((s, d) => s + d.pix, 0);
+    // Totais com todos os saldos (estornos negativos inclusos), como no ranking nacional;
+    // a lista mostra só as cidades com saldo positivo.
+    const todos = [...soma.values()];
+    const total = todos.reduce((s, d) => s + d.valor, 0);
+    const pix = todos.reduce((s, d) => s + d.pix, 0);
+    const destinos = todos.filter((d) => d.valor > 0).sort((a, b) => b.valor - a.valor);
     const ufs = new Map<string, number>();
     for (const d of destinos) {
       const uf = nomes.get(d.ibge)?.uf;
