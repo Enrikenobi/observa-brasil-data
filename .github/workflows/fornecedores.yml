@@ -76,6 +76,7 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         parte: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     env:
@@ -94,14 +95,16 @@ jobs:
 
       - name: Baixar Empresas, Estabelecimentos e Sócios ${{ matrix.parte }} (${{ env.MES }})
         run: |
-          sudo apt-get install -y -qq aria2 >/dev/null
           mkdir -p rf
           for f in Empresas Estabelecimentos Socios; do
             url="https://arquivos.receitafederal.gov.br/public.php/webdav/$MES/$f${{ matrix.parte }}.zip"
             s=$(date +%s)
-            aria2c -q -x 8 -s 8 -k 20M --max-tries=5 --retry-wait=30 --http-user=YggdBLfdninEJX9 --http-passwd= \
-              -d rf -o "$f${{ matrix.parte }}.zip" "$url" \
-              || curl -sSf --retry 5 --retry-delay 30 -u "YggdBLfdninEJX9:" -o "rf/$f${{ matrix.parte }}.zip" "$url"
+            for t in 1 2 3 4 5; do
+              code=$(curl -sS -u "YggdBLfdninEJX9:" -o "rf/$f${{ matrix.parte }}.zip" -w '%{http_code}' "$url" || echo erro)
+              [ "$code" = 200 ] && break
+              echo "tentativa $t: HTTP $code"; sleep $((t * 60))
+            done
+            [ "$code" = 200 ]
             echo "$f${{ matrix.parte }}: $(du -h rf/$f${{ matrix.parte }}.zip | cut -f1) em $(( $(date +%s) - s )) s"
           done
 
