@@ -8,10 +8,6 @@ on:
     # Dia 13 de cada mês: o Portal atualiza o arquivo de emendas toda semana.
     - cron: "0 9 13 * *"
   workflow_dispatch:
-  # TEMPORÁRIO: roda na branch do PR para testar; sai antes do merge.
-  push:
-    branches: [claude/project-thread-rq4pwn]
-    paths: [etl/observa_etl/emendas.py, .github/workflows/emendas.yml]
 
 permissions:
   contents: write

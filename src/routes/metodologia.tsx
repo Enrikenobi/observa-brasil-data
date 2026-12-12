@@ -163,11 +163,11 @@ function MetodologiaPage() {
                 transferências especiais ("emenda Pix").
               </li>
               <li>
-                <strong className="text-foreground">Quem mandou cada emenda:</strong> pagamentos
-                por favorecido do Portal da Transparência (CGU), que trazem o autor (deputado,
-                senador, bancada ou comissão). Entram só pagamentos à prefeitura e aos fundos
-                municipais, pelo ano do pagamento; empresas, entidades e governos estaduais ficam de
-                fora. Por isso o total por cidade pode diferir do Tesouro Transparente.
+                <strong className="text-foreground">Quem mandou cada emenda:</strong> pagamentos por
+                favorecido do Portal da Transparência (CGU), que trazem o autor (deputado, senador,
+                bancada ou comissão). Entram só pagamentos à prefeitura e aos fundos municipais,
+                pelo ano do pagamento; empresas, entidades e governos estaduais ficam de fora. Por
+                isso o total por cidade pode diferir do Tesouro Transparente.
               </li>
             </ul>
           </Card>
