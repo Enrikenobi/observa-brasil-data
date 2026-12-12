@@ -30,7 +30,7 @@ import logging
 import re
 import urllib.request
 import zipfile
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -200,15 +200,34 @@ def tabela_codigos(path: Path) -> dict[str, str]:
 
 # --------------------------------------------------------------------------- CEIS e CNEP
 
-def ultimo_dia_cgu(origem: str) -> str:
-    """O arquivo do Portal da Transparência só existe para o último dia publicado (AAAAMMDD)."""
-    html = fetch_bytes(f"{TRANSPARENCIA}/{origem.lower()}", use_cache=False).decode("utf-8", "replace")
-    datas = [f"{a}{int(m):02d}{int(d):02d}" for a, m, d, o in re.findall(
-        r'"ano"\s*:\s*"(\d{4})"\s*,\s*"mes"\s*:\s*"(\d{1,2})"\s*,\s*"dia"\s*:\s*"(\d{1,2})"\s*,\s*"origem"\s*:\s*"(\w+)"', html)
-        if o.upper() == origem.upper()]
-    if not datas:
-        raise RuntimeError(f"Data do {origem} não encontrada na página de download")
-    return max(datas)
+def dias_cgu(origem: str) -> list[str]:
+    """Datas candidatas (AAAAMMDD), da mais recente: a da página de download, se ela disser, e os
+    últimos 10 dias. O arquivo só existe para o último dia publicado; os outros dão 403."""
+    datas: list[str] = []
+    try:
+        html = fetch_bytes(f"{TRANSPARENCIA}/{origem.lower()}", use_cache=False, retries=2).decode("utf-8", "replace")
+        datas = sorted({f"{a}{int(m):02d}{int(d):02d}" for a, m, d, o in re.findall(
+            r'"ano"\s*:\s*"(\d{4})"\s*,\s*"mes"\s*:\s*"(\d{1,2})"\s*,\s*"dia"\s*:\s*"(\d{1,2})"\s*,\s*"origem"\s*:\s*"(\w+)"',
+            html) if o.upper() == origem.upper()}, reverse=True)
+    except RuntimeError as erro:
+        log.warning("Página de download do %s: %s", origem, erro)
+    hoje = datetime.now(timezone.utc).date()
+    for n in range(10):
+        d = (hoje - timedelta(days=n)).strftime("%Y%m%d")
+        if d not in datas:
+            datas.append(d)
+    return datas
+
+
+def baixar_cgu(origem: str) -> tuple[str, bytes]:
+    for dia in dias_cgu(origem):
+        try:
+            conteudo = fetch_bytes(f"{TRANSPARENCIA}/{origem.lower()}/{dia}", timeout=300, use_cache=False, retries=2)
+        except RuntimeError:
+            continue
+        if conteudo[:2] == b"PK":
+            return dia, conteudo
+    raise RuntimeError(f"Nenhum arquivo do {origem} nos últimos 10 dias")
 
 
 def ler_sancoes(linhas: Iterable[dict], cnpjs: set[str]) -> dict[str, list[dict]]:
@@ -235,8 +254,7 @@ def ler_sancoes(linhas: Iterable[dict], cnpjs: set[str]) -> dict[str, list[dict]
 def baixar_sancoes(cnpjs: set[str]) -> dict:
     resultado: dict = {"fonte": {}, "sancoes": {}}
     for origem in ("CEIS", "CNEP"):
-        dia = ultimo_dia_cgu(origem)
-        conteudo = fetch_bytes(f"{TRANSPARENCIA}/{origem.lower()}/{dia}", timeout=300, use_cache=False)
+        dia, conteudo = baixar_cgu(origem)
         with zipfile.ZipFile(io.BytesIO(conteudo)) as zf:
             for nome in zf.namelist():
                 with zf.open(nome) as h:
