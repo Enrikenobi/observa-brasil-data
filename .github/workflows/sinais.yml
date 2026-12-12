@@ -11,10 +11,6 @@ on:
     # Dia 13 de cada mês, depois do ETL principal (dia 10) e do político (dia 12).
     - cron: "0 9 13 * *"
   workflow_dispatch:
-  # TEMPORÁRIO: roda na branch do PR para gerar os primeiros arquivos. Sai antes do merge.
-  push:
-    branches: [claude/project-thread-cbcenc]
-    paths: [".github/workflows/sinais.yml", "etl/observa_etl/sinais.py"]
 
 permissions:
   contents: write

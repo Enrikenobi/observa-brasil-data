@@ -41,6 +41,39 @@ class CompraTest(unittest.TestCase):
         self.assertIsNone(sinais.detalhe_compra({"modalidadeId": 6, "orcamentoSigilosoCodigo": 1})["sigilo"])
 
 
+class ListagemTest(unittest.TestCase):
+    def test_pula_pagina_fora_do_ar(self):
+        item = {"orgaoEntidade": {"esferaId": "M"}, "modalidadeId": 8, "amparoLegal": {"codigo": 38, "nome": "x"}}
+
+        def buscar(_path, params):
+            if params["pagina"] == 2:
+                raise RuntimeError("HTTP Error 503")
+            n = params["pagina"]
+            mod = params["codigoModalidadeContratacao"]
+            return {"totalPaginas": 3, "data": [{**item, "modalidadeId": mod, "numeroControlePNCP": f"04274064000131-1-{mod}{n:05d}/2025"}]}
+
+        original = sinais._pagina.__defaults__
+        sinais._pagina.__defaults__ = (2, 0)
+        try:
+            out = sinais.build_compras_mes(2025, 1, buscar=buscar)
+        finally:
+            sinais._pagina.__defaults__ = original
+        self.assertEqual(out["falhas"], ["8:2", "9:2"])
+        self.assertEqual(len(out["compras"]), 4)
+
+    def test_primeira_pagina_fora_do_ar_derruba(self):
+        def buscar(_path, _params):
+            raise RuntimeError("HTTP Error 503")
+
+        original = sinais._pagina.__defaults__
+        sinais._pagina.__defaults__ = (1, 0)
+        try:
+            with self.assertRaises(RuntimeError):
+                sinais.build_compras_mes(2025, 1, buscar=buscar)
+        finally:
+            sinais._pagina.__defaults__ = original
+
+
 class PublicacaoTest(unittest.TestCase):
     def test_sinais_contrato(self):
         c = {"pncp": "04274064000131-1-000001/2025", "valor": 10.0}

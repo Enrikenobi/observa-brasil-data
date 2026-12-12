@@ -183,6 +183,7 @@ def build_compras_mes(ano: int, mes: int, *, buscar=_get) -> dict:
     fim = min(date(ano, mes, calendar.monthrange(ano, mes)[1]), date.today())
     compras: dict[str, list] = {}
     amparos: dict[int, list] = {}
+    falhas: list[str] = []
     for mod in MODALIDADES:
         params = {
             "dataInicial": inicio.strftime("%Y%m%d"),
@@ -190,23 +191,45 @@ def build_compras_mes(ano: int, mes: int, *, buscar=_get) -> dict:
             "codigoModalidadeContratacao": mod,
             "tamanhoPagina": TAMANHO_PAGINA,
         }
-        pagina = 1
+        pagina, total = 1, 0
         while True:
-            data = buscar("contratacoes/publicacao", {**params, "pagina": pagina})
+            data = _pagina(buscar, {**params, "pagina": pagina}, total)
+            if data is None:  # página fora do ar mesmo depois das novas tentativas: segue sem ela
+                falhas.append(f"{mod}:{pagina}")
+                pagina += 1
+                continue
             for item in data.get("data") or []:
                 if r := compra_municipal(item):
                     compras[r[0]] = r[1]
                     a = item.get("amparoLegal") or {}
                     if a.get("codigo") is not None:
                         amparos[a["codigo"]] = [a.get("nome"), (a.get("descricao") or "")[:300]]
-            total = data.get("totalPaginas") or 0
+            total = data.get("totalPaginas") or total
             if pagina % 100 == 0:
                 log.info("PNCP %s %d-%02d: página %d de %d", MODALIDADES[mod], ano, mes, pagina, total)
             if pagina >= total:
                 break
             pagina += 1
+    if falhas:
+        log.warning("PNCP %d-%02d: %d páginas puladas (%s)", ano, mes, len(falhas), ", ".join(falhas[:20]))
     log.info("PNCP %d-%02d: %d contratações municipais sem licitação", ano, mes, len(compras))
-    return {"ano": ano, "mes": mes, "compras": compras, "amparos": amparos}
+    return {"ano": ano, "mes": mes, "compras": compras, "amparos": amparos, "falhas": falhas}
+
+
+def _pagina(buscar, params: dict, total: int, tentativas: int = 3, espera: float = 120.0) -> dict | None:
+    """Uma página da listagem. O PNCP às vezes fica fora do ar (503) por minutos: tenta de novo
+    depois de uma pausa e, se não voltar, pula a página (a contagem de "sem licitação" é um mínimo).
+    Sem saber o total de páginas (primeira página), a falha derruba o mês."""
+    for i in range(tentativas):
+        try:
+            return buscar("contratacoes/publicacao", params)
+        except RuntimeError as e:
+            log.warning("PNCP página %s: %s", params.get("pagina"), e)
+            if i + 1 < tentativas:
+                time.sleep(espera)
+    if not total:
+        raise RuntimeError(f"PNCP fora do ar na primeira página: {params}")
+    return None
 
 
 def buscar_detalhes(compras: list[str], cache: dict, *, workers: int = 4, prazo: float | None = None) -> dict:
