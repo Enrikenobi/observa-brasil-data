@@ -1,18 +1,30 @@
-import { ExternalLink } from "lucide-react";
-
 import { BarList } from "@/components/charts/bar-list";
+import { EtiquetasSinais, LinksPncp } from "@/components/contratos/sinais-contrato";
 import { Card } from "@/components/ui/card";
+import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import type { ContratosPncp } from "@/lib/api/contracts-v2";
-import { formatarDocumento, fraseConcentracao, linkCompraPncp } from "@/lib/contratos-pncp";
+import {
+  formatarDocumento,
+  fraseConcentracao,
+  fraseSemLicitacao,
+  sinaisDoContrato,
+} from "@/lib/contratos-pncp";
 import { formatReais } from "@/lib/format";
 
 /** Para quem a prefeitura paga: maiores fornecedores e maiores contratos publicados no PNCP. */
-export function ContratosCard({ dados }: { dados: ContratosPncp }) {
+export function ContratosCard({
+  dados,
+  sinais,
+}: {
+  dados: ContratosPncp;
+  sinais?: SinaisMunicipio | null;
+}) {
   const frase = fraseConcentracao(
     dados.concentracaoTop1,
     dados.concentracaoTop5,
     dados.fornecedoresQtd,
   );
+  const semLicitacao = sinais?.ano === dados.ano ? fraseSemLicitacao(sinais) : null;
   return (
     <Card className="flex min-w-0 flex-col gap-4 p-5 lg:col-span-2">
       <div className="flex flex-col gap-1">
@@ -22,10 +34,19 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
           {formatReais(dados.valor)}.
         </p>
       </div>
-      {frase && (
-        <p className="rounded-lg bg-muted/60 p-3 text-sm leading-relaxed text-foreground">
-          {frase}
-        </p>
+      {(frase || semLicitacao) && (
+        <div className="flex flex-col gap-1.5 rounded-lg bg-muted/60 p-3 text-sm leading-relaxed text-foreground">
+          {frase && <p>{frase}</p>}
+          {semLicitacao && (
+            <p>
+              {semLicitacao}{" "}
+              <span className="text-muted-foreground">
+                Dispensa e inexigibilidade são previstas em lei; contratos por emergência e de valor
+                baixo entram aqui.
+              </span>
+            </p>
+          )}
+        </div>
       )}
       {/* min-w-0: sem ele, nome longo de fornecedor alarga a coluna e estoura a tela do celular. */}
       <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
@@ -44,7 +65,7 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
           <h4 className="text-sm font-medium text-muted-foreground">Maiores contratos</h4>
           <ul className="flex flex-col divide-y divide-border">
             {dados.maiores.slice(0, 5).map((c) => {
-              const link = linkCompraPncp(c.pncp);
+              const sinal = sinaisDoContrato(sinais, c);
               return (
                 <li
                   key={`${c.pncp}-${c.data}-${c.valor}`}
@@ -58,22 +79,14 @@ export function ContratosCard({ dados }: { dados: ContratosPncp }) {
                   </div>
                   {c.suspeito && (
                     <span className="text-xs text-muted-foreground">
-                      A conferir: desproporcional à receita, provável erro de digitação; fora da
-                      soma
+                      Valor fora do padrão: desproporcional à receita, provável erro de digitação;
+                      fora da soma
                     </span>
                   )}
                   <p className="font-medium">{c.fornecedor}</p>
                   <p className="line-clamp-2 text-muted-foreground">{c.objeto}</p>
-                  {link && (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-8 items-center gap-1 self-start text-xs text-primary underline-offset-4 hover:underline"
-                    >
-                      Ver no PNCP <ExternalLink aria-hidden className="h-3 w-3" />
-                    </a>
-                  )}
+                  <EtiquetasSinais sinal={sinal} />
+                  <LinksPncp pncp={c.pncp} sinal={sinal} />
                 </li>
               );
             })}

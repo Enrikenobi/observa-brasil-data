@@ -1,16 +1,22 @@
-import { ExternalLink } from "lucide-react";
-
 import { ChartCard } from "@/components/chart-card";
+import { EtiquetasSinais, LinksPncp } from "@/components/contratos/sinais-contrato";
 import { Badge } from "@/components/ui/badge";
+import type { SinaisMunicipio } from "@/lib/api/contracts-sinais";
 import type { ContratosPncp } from "@/lib/api/contracts-v2";
-import { formatarDocumento, linkCompraPncp } from "@/lib/contratos-pncp";
+import { formatarDocumento, sinaisDoContrato } from "@/lib/contratos-pncp";
 import { formatReais } from "@/lib/format";
 
 /**
  * Lista dos maiores contratos da prefeitura no PNCP (dados reais). Substitui a tabela
  * antiga, que lia contratos fictícios e por isso ficava vazia em toda cidade real.
  */
-export function ContratosVinculados({ dados }: { dados: ContratosPncp | null }) {
+export function ContratosVinculados({
+  dados,
+  sinais,
+}: {
+  dados: ContratosPncp | null;
+  sinais?: SinaisMunicipio | null;
+}) {
   const contratos = dados?.maiores ?? [];
   return (
     <ChartCard
@@ -29,7 +35,7 @@ export function ContratosVinculados({ dados }: { dados: ContratosPncp | null }) 
       ) : (
         <ol className="flex flex-col divide-y divide-border">
           {contratos.map((c) => {
-            const link = linkCompraPncp(c.pncp);
+            const sinal = sinaisDoContrato(sinais, c);
             const documento = formatarDocumento(c.ni);
             return (
               <li
@@ -57,20 +63,13 @@ export function ContratosVinculados({ dados }: { dados: ContratosPncp | null }) 
                     </Badge>
                   )}
                   <span className="tabular-nums">{c.data.split("-").reverse().join("/")}</span>
-                  {link && (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-8 items-center gap-1 text-primary underline-offset-4 hover:underline"
-                    >
-                      Ver no PNCP <ExternalLink aria-hidden className="h-3 w-3" />
-                    </a>
-                  )}
+                  <LinksPncp pncp={c.pncp} sinal={sinal} />
                 </div>
+                <EtiquetasSinais sinal={sinal} />
                 {c.suspeito && (
                   <p className="text-xs text-muted-foreground">
-                    A conferir: desproporcional à receita, provável erro de digitação; fora da soma.
+                    Valor fora do padrão: desproporcional à receita, provável erro de digitação;
+                    fora da soma.
                   </p>
                 )}
               </li>

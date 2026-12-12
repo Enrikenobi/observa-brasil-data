@@ -1,5 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Calculator, Database, FileCheck, Scale, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Calculator,
+  Database,
+  FileCheck,
+  FileSearch,
+  Scale,
+  ShieldCheck,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +70,38 @@ const alertRules = [
     title: "Score municipal crítico",
     description: "Gera alerta crítico quando o score municipal fica abaixo de 45 pontos.",
     source: "Score Municipal Observa Brasil",
+  },
+];
+
+// Sinais de alerta dos contratos (fase 1): só o que a prefeitura declarou no PNCP.
+const sinaisContratos = [
+  {
+    titulo: "Sem licitação",
+    regra:
+      "O contrato saiu de uma dispensa ou inexigibilidade de licitação. Mostramos o artigo de lei que a prefeitura citou e um rótulo curto do motivo (emergência, valor baixo, artista, fornecedor exclusivo).",
+    normal:
+      "A Lei 14.133 prevê esses casos. Compras de valor baixo e contratações por emergência são comuns e legais.",
+  },
+  {
+    titulo: "Orçamento sigiloso",
+    regra:
+      "A prefeitura marcou a contratação como parcial ou totalmente sigilosa no PNCP. O valor do contrato continua público; fica oculta a estimativa de preço feita antes.",
+    normal:
+      "A Lei 14.133 (art. 24) permite o sigilo do orçamento estimado para não orientar os preços das propostas.",
+  },
+  {
+    titulo: "Fornecedor concentra o gasto",
+    regra:
+      "Um só fornecedor ficou com 30% ou mais do valor contratado pela prefeitura no ano, ou os cinco maiores com 80% ou mais.",
+    normal:
+      "Cidades pequenas têm poucos fornecedores, e uma obra grande pode dominar o ano sozinha.",
+  },
+  {
+    titulo: "Valor fora do padrão",
+    regra:
+      "Contrato acima de 20% da receita anual da prefeitura (fora concessões e PPPs) fica listado e fora das somas.",
+    normal:
+      "Quase sempre é erro de digitação no PNCP, como R$ 1,5 bilhão no lugar de R$ 1,5 milhão.",
   },
 ];
 
@@ -210,6 +250,48 @@ function MetodologiaPage() {
                 </div>
               ))}
             </div>
+          </Card>
+
+          <Card id="sinais" className="scroll-mt-24 p-6">
+            <div className="flex items-center gap-2">
+              <FileSearch className="h-5 w-5 text-primary" />
+              <h2 className="font-display text-xl font-semibold">Sinais de alerta nos contratos</h2>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Um sinal de alerta mostra um fato verificável que merece um olhar mais atento. Ele não
+              afirma irregularidade, e cada sinal traz o motivo pelo qual o fato pode ser normal.
+              Nesta primeira fase, todos os sinais repetem o que a própria prefeitura declarou no
+              PNCP (Portal Nacional de Contratações Públicas).
+            </p>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {sinaisContratos.map((sinal) => (
+                <div key={sinal.titulo} className="rounded-md border border-border p-4">
+                  <div className="font-display text-sm font-semibold">{sinal.titulo}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {sinal.regra}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    <span className="font-medium text-foreground">Pode ser normal: </span>
+                    {sinal.normal}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              Limites: o PNCP só tem o que a prefeitura publicou, e cidades com até 20 mil
+              habitantes têm até 2027 para publicar tudo. A contagem de contratos sem licitação é um
+              mínimo: lemos as dispensas e inexigibilidades publicadas a partir de outubro do ano
+              anterior. Achou um erro?{" "}
+              <a
+                href="https://github.com/Enrikenobi/observa-brasil-data/issues/new/choose"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                Avise pelo GitHub
+              </a>
+              .
+            </p>
           </Card>
 
           <Card className="p-6">
