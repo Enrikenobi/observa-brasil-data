@@ -1,0 +1,15 @@
+name: Sonda RF (temporário)
+on:
+  push:
+    branches: [claude/project-thread-cbcenc]
+    paths: [.github/workflows/sonda-rf.yml]
+jobs:
+  rf:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          T=YggdBLfdninEJX9; D=https://arquivos.receitafederal.gov.br/public.php/webdav
+          curl -sS -u "$T:" -X PROPFIND -H "Depth: 1" $D/ | grep -o '<d:href>[^<]*' | head -20
+          curl -sS -u "$T:" -X PROPFIND -H "Depth: 1" $D/2026-11/ | grep -o '<d:href>[^<]*\|<d:getcontentlength>[^<]*' | head -80
+          curl -sS -u "$T:" -o /dev/null -w '%{http_code}\n' -r 0-100 $D/2026-11/Empresas1.zip
+          curl -sS -o /dev/null -w '%{http_code}\n' -r 0-100 "https://arquivos.receitafederal.gov.br/index.php/s/$T/download?path=%2F2026-11&files=Empresas1.zip"
