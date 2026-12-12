@@ -194,7 +194,11 @@ export function etiquetasFornecedor(
       rotulo: "Sanção em vigor na data",
       explicacao: `Na data do contrato, a empresa constava no ${s.cadastro} com "${s.categoria}", aplicada por ${s.orgao}${
         s.inicio ? ` a partir de ${dataBr(s.inicio)}` : ""
-      }${s.fim ? ` até ${dataBr(s.fim)}` : ", sem data de fim"}.`,
+      }${s.fim ? ` até ${dataBr(s.fim)}` : ", sem data de fim"}.${
+        s.abrangencia && s.abrangencia !== "Sem Informação"
+          ? ` Abrangência informada: ${s.abrangencia.toLowerCase()}.`
+          : ""
+      }`,
       normal:
         "Algumas sanções valem só para o órgão que puniu ou para outra esfera de governo; a abrangência está no registro da CGU.",
       fonte: "CEIS e CNEP da CGU (Portal da Transparência)",
