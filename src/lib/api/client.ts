@@ -4,6 +4,11 @@ import {
   adaptIndiceV2,
   adaptMunicipioDetalhe,
 } from "@/lib/api/adapters";
+import {
+  emendasAutorSchema,
+  emendasMunicipioSchema,
+  emendasResumoSchema,
+} from "@/lib/api/contracts-emendas";
 import { politicaMunicipioSchema, politicaResumoSchema } from "@/lib/api/contracts-politica";
 import { contratosNacionalSchema } from "@/lib/api/contracts-v2";
 import { getObservaApiBaseUrl } from "@/lib/data-source";
@@ -81,5 +86,28 @@ export const observaApi = {
   },
   async getPoliticaResumo(options?: FetchOptions) {
     return politicaResumoSchema.parse(await fetchJson("/politica/resumo.json", options));
+  },
+  async getEmendasResumo(options?: FetchOptions) {
+    return emendasResumoSchema.parse(await fetchJson("/emendas/resumo.json", options));
+  },
+  // Cidade sem nenhuma emenda paga não tem arquivo: devolve null em vez de erro.
+  async getEmendasMunicipio(codigoIbge: string, options?: FetchOptions) {
+    if (!/^\d{7}$/.test(codigoIbge)) {
+      throw new ApiError("Código IBGE inválido.", 400, null);
+    }
+    try {
+      return emendasMunicipioSchema.parse(
+        await fetchJson(`/emendas/municipios/${codigoIbge}.json`, options),
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+  async getEmendasAutor(codigo: string, options?: FetchOptions) {
+    if (!/^[\w-]+$/.test(codigo)) {
+      throw new ApiError("Código de autor inválido.", 400, null);
+    }
+    return emendasAutorSchema.parse(await fetchJson(`/emendas/autores/${codigo}.json`, options));
   },
 };

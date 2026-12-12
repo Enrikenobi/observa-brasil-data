@@ -36,7 +36,7 @@ import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { CadaCem } from "@/components/contas/cada-cem";
 import { Compartilhar } from "@/components/contas/compartilhar";
-import { EmendasLista } from "@/components/contas/emendas-lista";
+import { EmendasPorAutor } from "@/components/contas/emendas-por-autor";
 import { SemaforoFiscal } from "@/components/contas/semaforo-fiscal";
 import { ShowsCard } from "@/components/contas/shows-card";
 import { MortalidadeCard } from "@/components/saude/mortalidade-card";
@@ -105,6 +105,7 @@ function ScoreBar({ label, value }: { label: string; value: number | null }) {
 }
 
 function ContasSection({
+  municipioId,
   nome,
   caminho,
   populacao,
@@ -115,6 +116,7 @@ function ContasSection({
   contratosPncp,
   despesasAno,
 }: {
+  municipioId: string;
   nome: string;
   caminho: string;
   populacao: number;
@@ -148,7 +150,12 @@ function ContasSection({
         )}
         <Card className="flex flex-col gap-3 p-5">
           <h3 className="text-base font-semibold">Emendas parlamentares recebidas</h3>
-          <EmendasLista emendas={emendas} populacao={populacao} anoReferencia={contas.emendasAno} />
+          <EmendasPorAutor
+            municipioId={municipioId}
+            emendasTesouro={emendas}
+            populacao={populacao}
+            anoReferencia={contas.emendasAno}
+          />
         </Card>
         {shows && (
           <ShowsCard shows={shows} exercicio={contas.exercicio} despesasAno={despesasAno} />
@@ -329,6 +336,7 @@ function MunicipioProfilePage() {
 
       {contas && (
         <ContasSection
+          municipioId={municipio.codigoIbge ?? municipio.id}
           nome={`${municipio.nome}/${municipio.uf}`}
           caminho={`/municipios/${municipioPathParam(municipio)}`}
           populacao={municipio.populacao}

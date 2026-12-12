@@ -26,6 +26,8 @@ class EmendasTest(unittest.TestCase):
         self.assertEqual(emendas.nome_bonito("BANCADA DE RONDONIA"), "Bancada de Rondônia")
         self.assertEqual(emendas.nome_bonito("TADEU VENERI"), "Tadeu Veneri")
         self.assertEqual(emendas.nome_bonito("MARIA DO ROSARIO"), "Maria do Rosario")
+        self.assertEqual(emendas.nome_bonito("COM. DA SAUDE"), "Comissão da Saude")
+        self.assertEqual(emendas.nome_bonito("COM. DESENV. URBANO"), "Comissão de Desenv. Urbano")
 
     def test_casa_municipio_com_apelido_e_aproximacao(self):
         self.assertEqual(MAPA.codigo("SP", "EMBU"), "3515004")

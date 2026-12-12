@@ -90,6 +90,13 @@ def nome_bonito(value: str) -> str:
     m = re.match(r"(?i)bancada (?:de|da|do|dos|das) (.+)$", value)
     if m and normalize_name(m.group(1)) in ESTADOS:
         return f"Bancada {value.split()[1].lower()} {ESTADOS[normalize_name(m.group(1))]}"
+    m = re.match(r"(?i)com\.\s*(.+)$", value)
+    if m:
+        resto = nome_bonito(m.group(1))
+        primeira, _, demais = resto.partition(" ")
+        if primeira.lower() in {"de", "da", "do", "das", "dos"}:
+            return f"Comissão {primeira.lower()} {demais}"
+        return f"Comissão de {resto}"
     palavras = value.lower().split(" ")
     return " ".join(
         p if i and p in MINUSCULAS else p[:1].upper() + p[1:] for i, p in enumerate(palavras)

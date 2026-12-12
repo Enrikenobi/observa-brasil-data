@@ -25,6 +25,8 @@ import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ShowsRouteImport } from './routes/shows'
+import { Route as EmendasIndexRouteImport } from './routes/emendas/index'
+import { Route as EmendasCodigoRouteImport } from './routes/emendas/$codigo'
 import { Route as EstadosIndexRouteImport } from './routes/estados/index'
 import { Route as EstadosUfRouteImport } from './routes/estados/$uf'
 import { Route as MunicipiosIndexRouteImport } from './routes/municipios/index'
@@ -110,6 +112,16 @@ const ShowsRoute = ShowsRouteImport.update({
   path: '/shows',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmendasIndexRoute = EmendasIndexRouteImport.update({
+  id: '/emendas/',
+  path: '/emendas/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmendasCodigoRoute = EmendasCodigoRouteImport.update({
+  id: '/emendas/$codigo',
+  path: '/emendas/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EstadosIndexRoute = EstadosIndexRouteImport.update({
   id: '/estados/',
   path: '/estados/',
@@ -148,8 +160,10 @@ export interface FileRoutesByFullPath {
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
   '/shows': typeof ShowsRoute
+  '/emendas/$codigo': typeof EmendasCodigoRoute
   '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/emendas/': typeof EmendasIndexRoute
   '/estados/': typeof EstadosIndexRoute
   '/municipios/': typeof MunicipiosIndexRoute
 }
@@ -170,8 +184,10 @@ export interface FileRoutesByTo {
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
   '/shows': typeof ShowsRoute
+  '/emendas/$codigo': typeof EmendasCodigoRoute
   '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/emendas': typeof EmendasIndexRoute
   '/estados': typeof EstadosIndexRoute
   '/municipios': typeof MunicipiosIndexRoute
 }
@@ -193,8 +209,10 @@ export interface FileRoutesById {
   '/receitas': typeof ReceitasRoute
   '/relatorios': typeof RelatoriosRoute
   '/shows': typeof ShowsRoute
+  '/emendas/$codigo': typeof EmendasCodigoRoute
   '/estados/$uf': typeof EstadosUfRoute
   '/municipios/$id': typeof MunicipiosIdRoute
+  '/emendas/': typeof EmendasIndexRoute
   '/estados/': typeof EstadosIndexRoute
   '/municipios/': typeof MunicipiosIndexRoute
 }
@@ -217,8 +235,10 @@ export interface FileRouteTypes {
     | '/receitas'
     | '/relatorios'
     | '/shows'
+    | '/emendas/$codigo'
     | '/estados/$uf'
     | '/municipios/$id'
+    | '/emendas/'
     | '/estados/'
     | '/municipios/'
   fileRoutesByTo: FileRoutesByTo
@@ -239,8 +259,10 @@ export interface FileRouteTypes {
     | '/receitas'
     | '/relatorios'
     | '/shows'
+    | '/emendas/$codigo'
     | '/estados/$uf'
     | '/municipios/$id'
+    | '/emendas'
     | '/estados'
     | '/municipios'
   id:
@@ -261,8 +283,10 @@ export interface FileRouteTypes {
     | '/receitas'
     | '/relatorios'
     | '/shows'
+    | '/emendas/$codigo'
     | '/estados/$uf'
     | '/municipios/$id'
+    | '/emendas/'
     | '/estados/'
     | '/municipios/'
   fileRoutesById: FileRoutesById
@@ -284,8 +308,10 @@ export interface RootRouteChildren {
   ReceitasRoute: typeof ReceitasRoute
   RelatoriosRoute: typeof RelatoriosRoute
   ShowsRoute: typeof ShowsRoute
+  EmendasCodigoRoute: typeof EmendasCodigoRoute
   EstadosUfRoute: typeof EstadosUfRoute
   MunicipiosIdRoute: typeof MunicipiosIdRoute
+  EmendasIndexRoute: typeof EmendasIndexRoute
   EstadosIndexRoute: typeof EstadosIndexRoute
   MunicipiosIndexRoute: typeof MunicipiosIndexRoute
 }
@@ -404,6 +430,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShowsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/emendas/': {
+      id: '/emendas/'
+      path: '/emendas'
+      fullPath: '/emendas/'
+      preLoaderRoute: typeof EmendasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/emendas/$codigo': {
+      id: '/emendas/$codigo'
+      path: '/emendas/$codigo'
+      fullPath: '/emendas/$codigo'
+      preLoaderRoute: typeof EmendasCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/estados/': {
       id: '/estados/'
       path: '/estados'
@@ -452,8 +492,10 @@ const rootRouteChildren: RootRouteChildren = {
   ReceitasRoute: ReceitasRoute,
   RelatoriosRoute: RelatoriosRoute,
   ShowsRoute: ShowsRoute,
+  EmendasCodigoRoute: EmendasCodigoRoute,
   EstadosUfRoute: EstadosUfRoute,
   MunicipiosIdRoute: MunicipiosIdRoute,
+  EmendasIndexRoute: EmendasIndexRoute,
   EstadosIndexRoute: EstadosIndexRoute,
   MunicipiosIndexRoute: MunicipiosIndexRoute,
 }

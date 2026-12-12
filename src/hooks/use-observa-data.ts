@@ -582,3 +582,43 @@ export function useStateAnalyticsData() {
     return repositoryState(query.data, states, query.error, query.isLoading, retry);
   }, [query.data, query.error, query.isLoading, retry]);
 }
+
+// Emendas parlamentares por autor (ETL emendas, Portal da Transparência). Só no formato v2.
+function useEmendasQuery<T>(key: unknown[], fn: (signal: AbortSignal) => Promise<T>, ativo = true) {
+  const domainQuery = useObservaDomainQuery();
+  const enabled = ativo && usesPerMunicipioFiles() && !domainQuery.data.source.isFallback;
+  const query = useQuery({
+    queryKey: ["observa-emendas", getObservaApiBaseUrl() ?? "", ...key],
+    queryFn: ({ signal }) => fn(signal),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+  return {
+    data: query.data ?? null,
+    disponivel: enabled,
+    error: toError(query.error),
+    isLoading: domainQuery.isLoading || (enabled && query.isLoading),
+    retry: () => void query.refetch(),
+  };
+}
+
+export function useEmendasResumo() {
+  return useEmendasQuery(["resumo"], (signal) => observaApi.getEmendasResumo({ signal }));
+}
+
+export function useEmendasMunicipio(id: string | null) {
+  return useEmendasQuery(
+    ["municipio", id],
+    (signal) => observaApi.getEmendasMunicipio(id as string, { signal }),
+    Boolean(id),
+  );
+}
+
+export function useEmendasAutor(codigo: string | null) {
+  return useEmendasQuery(
+    ["autor", codigo],
+    (signal) => observaApi.getEmendasAutor(codigo as string, { signal }),
+    Boolean(codigo),
+  );
+}
