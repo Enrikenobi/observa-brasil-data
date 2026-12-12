@@ -19,7 +19,10 @@ import {
   Music,
   Users,
   Vote,
+  Github,
 } from "lucide-react";
+
+import { REPO_URL } from "@/lib/site";
 
 import {
   Sidebar,
@@ -38,7 +41,7 @@ const groups = [
   {
     label: "Panorama",
     items: [
-      { title: "Visão Geral", url: "/", icon: LayoutDashboard },
+      { title: "Visão Geral", url: "/painel", icon: LayoutDashboard },
       { title: "Municípios", url: "/municipios", icon: Building2 },
       { title: "Ranking Nacional", url: "/ranking", icon: Trophy },
       { title: "Mapa Interativo", url: "/mapa", icon: Map },
@@ -135,13 +138,22 @@ export function AppSidebar() {
           >
             Metodologia e fontes
           </Link>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 flex items-center gap-1.5 underline underline-offset-2 hover:text-sidebar-foreground"
+          >
+            <Github aria-hidden className="h-3.5 w-3.5" />
+            Código aberto no GitHub
+          </a>
         </div>
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-function BrandMark({ className }: { className?: string }) {
+export function BrandMark({ className }: { className?: string }) {
   // Três barras crescentes: leitura de dados sobre o território.
   return (
     <svg viewBox="0 0 28 28" className={className} aria-hidden>

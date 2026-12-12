@@ -870,7 +870,7 @@ def build_contratos_nacional(contratos: dict, base: dict, partes: list[dict]) ->
 
 
 def build_sitemap(resumos: list[dict], hoje: str, ufs: list[str] | None = None) -> str:
-    paginas = ["", "municipios", "contas", "quem-financia", "shows", "estados", "mapa", "ranking", "comparador", "receitas", "despesas", "fpm", "indicadores", "alertas", "metodologia"]
+    paginas = ["", "painel", "municipios", "contas", "quem-financia", "shows", "estados", "mapa", "ranking", "comparador", "receitas", "despesas", "fpm", "indicadores", "alertas", "metodologia"]
     urls = [f"{SITE_URL}/{p}" for p in paginas]
     urls += [f"{SITE_URL}/estados/{uf.lower()}" for uf in ufs or []]
     urls += [f"{SITE_URL}/municipios/{r['codigoIbge']}-{slugify(r['nome'])}" for r in resumos]
