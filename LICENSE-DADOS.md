@@ -1,14 +1,14 @@
 # Licença dos dados
 
 Os arquivos gerados pelo ETL e publicados em `public/data/` (e servidos em
-`https://observa-brasil-data.vercel.app/data/`) estão disponíveis sob a licença
+`https://bemtevi-br.vercel.app/data/`) estão disponíveis sob a licença
 **Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)**:
 <https://creativecommons.org/licenses/by/4.0/deed.pt-br>
 
 Você pode copiar, redistribuir, adaptar e usar os dados para qualquer finalidade,
 inclusive comercial, desde que dê o crédito. Uma citação suficiente:
 
-> Fonte: Bem-te-vi (https://observa-brasil-data.vercel.app), a partir de dados
+> Fonte: Bem-te-vi (https://bemtevi-br.vercel.app), a partir de dados
 > do IBGE, Tesouro Nacional/SICONFI, Tesouro Transparente, PNCP e DATASUS.
 
 Os dados de origem são dados abertos publicados por órgãos do governo federal e

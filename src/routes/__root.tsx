@@ -106,11 +106,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         property: "og:image",
-        content: "https://observa-brasil-data.vercel.app/og.png",
+        content: "https://bemtevi-br.vercel.app/og.png",
       },
       {
         name: "twitter:image",
-        content: "https://observa-brasil-data.vercel.app/og.png",
+        content: "https://bemtevi-br.vercel.app/og.png",
       },
       { name: "twitter:card", content: "summary_large_image" },
     ],
