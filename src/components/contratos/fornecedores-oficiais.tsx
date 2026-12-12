@@ -183,6 +183,7 @@ export function FornecedoresOficiais({
                     </span>
                     {(sancaoHoje ||
                       candidato ||
+                      servidor ||
                       (f.ficha.situacao && f.ficha.situacao !== "ativa")) && (
                       <span className="flex flex-wrap gap-1.5">
                         {sancaoHoje && <Aviso>Sanção em vigor hoje</Aviso>}

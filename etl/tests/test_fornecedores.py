@@ -103,6 +103,14 @@ class TseTest(unittest.TestCase):
         out = fo.casar_socio({"cpf": "249529"}, [antes, depois], "1302504")
         self.assertEqual([o["ano"] for o in out], [2024, 2020])
 
+    def test_segundo_turno_vale_o_resultado_final(self):
+        base = {"NM_CANDIDATO": "JOSE DA SILVA", "NR_CPF_CANDIDATO": "-4", "SG_UE": "02550", "SG_UF": "AM",
+                "DS_CARGO": "PREFEITO"}
+        linhas = [{**base, "DS_SIT_TOT_TURNO": "2º TURNO"}, {**base, "DS_SIT_TOT_TURNO": "ELEITO"}]
+        out = list(fo.candidatos_tse(linhas, {"jose da silva"}, 2024, {"02550": "1302504"}))
+        self.assertEqual(len(out), 1)
+        self.assertTrue(out[0]["eleito"])
+
     def test_candidatos_tse_filtra_nomes(self):
         linhas = [
             {"NM_CANDIDATO": "JOSÉ DA SILVA", "NR_CPF_CANDIDATO": "-4", "SG_UE": "02550", "NM_UE": "MANACAPURU",

@@ -246,8 +246,11 @@ def sancao_na_data(sancoes: list[dict], dia: str | None) -> list[dict]:
 # --------------------------------------------------------------------------- TSE
 
 def candidatos_tse(linhas: Iterable[dict], nomes: set[str], ano: int, mapa: dict[str, str]) -> Iterator[dict]:
-    """Candidatos cujo nome normalizado está em `nomes` (os sócios PF dos fornecedores)."""
-    vistos: set[tuple] = set()
+    """Candidatos cujo nome normalizado está em `nomes` (os sócios PF dos fornecedores).
+
+    O mesmo candidato aparece uma vez por turno: as linhas são juntadas e vale o resultado final
+    (eleito em qualquer turno = eleito), não a primeira linha lida."""
+    juntos: dict[tuple, dict] = {}
     for l in linhas:
         nome = normalize_name(l.get("NM_CANDIDATO") or "")
         if nome not in nomes:
@@ -255,12 +258,12 @@ def candidatos_tse(linhas: Iterable[dict], nomes: set[str], ano: int, mapa: dict
         cpf = so_digitos(l.get("NR_CPF_CANDIDATO"))
         ue = (l.get("SG_UE") or "").strip()
         cargo = (l.get("DS_CARGO") or "").strip().title()
+        eleito = (l.get("DS_SIT_TOT_TURNO") or "").upper() in ELEITO
         chave = (nome, cpf, cargo, ue)
-        sit = (l.get("DS_SIT_TOT_TURNO") or "").upper()
-        if chave in vistos:
+        if chave in juntos:
+            juntos[chave]["eleito"] = juntos[chave]["eleito"] or eleito
             continue
-        vistos.add(chave)
-        yield {
+        juntos[chave] = {
             "nome": nome,
             "cpf": cpf if len(cpf) == 11 else None,
             "ano": ano,
@@ -268,8 +271,9 @@ def candidatos_tse(linhas: Iterable[dict], nomes: set[str], ano: int, mapa: dict
             "ibge": mapa.get(ue.zfill(5)) if ue.isdigit() else None,
             "municipio": (l.get("NM_UE") or "").strip().title() if ue.isdigit() else None,
             "uf": (l.get("SG_UF") or "").strip(),
-            "eleito": sit in ELEITO,
+            "eleito": eleito,
         }
+    yield from juntos.values()
 
 
 def casar_socio(socio: dict, candidatos: list[dict], ibge_contratante: str) -> list[dict]:
