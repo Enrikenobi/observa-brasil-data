@@ -30,7 +30,7 @@ import logging
 import re
 import urllib.request
 import zipfile
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -41,7 +41,6 @@ log = logging.getLogger(__name__)
 
 RECEITA_SHARE = "YggdBLfdninEJX9"
 RECEITA_DAV = "https://arquivos.receitafederal.gov.br/public.php/webdav"
-TRANSPARENCIA = "https://portaldatransparencia.gov.br/download-de-dados"
 TSE = "https://cdn.tse.jus.br/estatistica/sead/odsele"
 ANOS_TSE = (2016, 2018, 2020, 2022, 2024)
 
@@ -200,36 +199,6 @@ def tabela_codigos(path: Path) -> dict[str, str]:
 
 # --------------------------------------------------------------------------- CEIS e CNEP
 
-def dias_cgu(origem: str) -> list[str]:
-    """Datas candidatas (AAAAMMDD), da mais recente: a da página de download, se ela disser, e os
-    últimos 10 dias. O arquivo só existe para o último dia publicado; os outros dão 403."""
-    datas: list[str] = []
-    try:
-        html = fetch_bytes(f"{TRANSPARENCIA}/{origem.lower()}", use_cache=False, retries=2).decode("utf-8", "replace")
-        datas = sorted({f"{a}{int(m):02d}{int(d):02d}" for a, m, d, o in re.findall(
-            r'"ano"\s*:\s*"(\d{4})"\s*,\s*"mes"\s*:\s*"(\d{1,2})"\s*,\s*"dia"\s*:\s*"(\d{1,2})"\s*,\s*"origem"\s*:\s*"(\w+)"',
-            html) if o.upper() == origem.upper()}, reverse=True)
-    except RuntimeError as erro:
-        log.warning("Página de download do %s: %s", origem, erro)
-    hoje = datetime.now(timezone.utc).date()
-    for n in range(10):
-        d = (hoje - timedelta(days=n)).strftime("%Y%m%d")
-        if d not in datas:
-            datas.append(d)
-    return datas
-
-
-def baixar_cgu(origem: str) -> tuple[str, bytes]:
-    for dia in dias_cgu(origem):
-        try:
-            conteudo = fetch_bytes(f"{TRANSPARENCIA}/{origem.lower()}/{dia}", timeout=300, use_cache=False, retries=2)
-        except RuntimeError:
-            continue
-        if conteudo[:2] == b"PK":
-            return dia, conteudo
-    raise RuntimeError(f"Nenhum arquivo do {origem} nos últimos 10 dias")
-
-
 def ler_sancoes(linhas: Iterable[dict], cnpjs: set[str]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for l in linhas:
@@ -251,17 +220,19 @@ def ler_sancoes(linhas: Iterable[dict], cnpjs: set[str]) -> dict[str, list[dict]
     return out
 
 
-def baixar_sancoes(cnpjs: set[str]) -> dict:
+def ler_sancoes_zips(arquivos: dict[str, Path], cnpjs: set[str]) -> dict:
+    """CEIS e CNEP já baixados (o workflow baixa com curl o último dia publicado)."""
     resultado: dict = {"fonte": {}, "sancoes": {}}
-    for origem in ("CEIS", "CNEP"):
-        dia, conteudo = baixar_cgu(origem)
-        with zipfile.ZipFile(io.BytesIO(conteudo)) as zf:
+    for origem, path in arquivos.items():
+        with zipfile.ZipFile(path) as zf:
             for nome in zf.namelist():
+                m = re.match(r"(\d{4})(\d{2})(\d{2})_", Path(nome).name)
+                if m:
+                    resultado["fonte"][origem] = f"{m[1]}-{m[2]}-{m[3]}"
                 with zf.open(nome) as h:
                     leitor = csv.DictReader(io.TextIOWrapper(h, encoding="latin-1"), delimiter=";")
                     for cnpj, itens in ler_sancoes(leitor, cnpjs).items():
                         resultado["sancoes"].setdefault(cnpj, []).extend(itens)
-        resultado["fonte"][origem] = f"{dia[:4]}-{dia[4:6]}-{dia[6:]}"
     return resultado
 
 
@@ -479,6 +450,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", required=True)
     p = sub.add_parser("sancoes")
     p.add_argument("--cnpjs", required=True)
+    p.add_argument("--ceis", required=True)
+    p.add_argument("--cnep", required=True)
     p.add_argument("--out", required=True)
     p = sub.add_parser("publicar")
     p.add_argument("--data-dir", required=True)
@@ -504,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
         write_json(Path(args.out), dados)
     elif args.etapa == "sancoes":
         cnpjs = set(Path(args.cnpjs).read_text(encoding="utf-8").split())
-        dados = baixar_sancoes(cnpjs)
+        dados = ler_sancoes_zips({"CEIS": Path(args.ceis), "CNEP": Path(args.cnep)}, cnpjs)
         log.info("%s fornecedores com sanção registrada (%s)", len(dados["sancoes"]), dados["fonte"])
         write_json(Path(args.out), dados)
     elif args.etapa == "publicar":

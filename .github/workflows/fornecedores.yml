@@ -48,9 +48,21 @@ jobs:
         working-directory: etl
         run: python -m observa_etl.fornecedores cnpjs --data-dir ../public/data/v2 --out ../work/cnpjs.txt
 
-      - name: CEIS e CNEP
+      - name: Baixar CEIS e CNEP (o arquivo só existe para o último dia publicado)
+        run: |
+          mkdir -p cgu
+          for b in ceis cnep; do
+            for n in 0 1 2 3 4 5 6 7 8 9; do
+              d=$(TZ=America/Sao_Paulo date -d "-$n day" +%Y%m%d)
+              curl -sSL --retry 3 -o cgu/$b.zip "https://portaldatransparencia.gov.br/download-de-dados/$b/$d" || true
+              if unzip -tq cgu/$b.zip >/dev/null 2>&1; then echo "$b: $d"; break; fi
+            done
+            unzip -tq cgu/$b.zip
+          done
+
+      - name: CEIS e CNEP dos fornecedores
         working-directory: etl
-        run: python -m observa_etl.fornecedores sancoes --cnpjs ../work/cnpjs.txt --out ../work/sancoes.json
+        run: python -m observa_etl.fornecedores sancoes --cnpjs ../work/cnpjs.txt --ceis ../cgu/ceis.zip --cnep ../cgu/cnep.zip --out ../work/sancoes.json
 
       - uses: actions/upload-artifact@v4
         with:
